@@ -6,10 +6,11 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import { consultar } from "../lib/db.js";
-import { RAIZ_WEB, arrancarWeb, proveedorFalso } from "./apoyo.mjs";
+import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
-const PAGINAS = ["/", "/prioridades", "/prediccion", "/datos", "/asistente", "/metodologia"];
+const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1", "/datos",
+  "/asistente", "/metodologia"];
 /* Base migrada y sin datos. Sin DB_VACIA se crea con load.migrate, que necesita Python con requirements.txt, y se borra
    al terminar. */
 const PROPIA = !process.env.DB_VACIA;
@@ -22,6 +23,7 @@ const web = {};
 
 before(async () => {
   if (omitir) return;
+  await sembrarPrecios();
   if (PROPIA) {
     await consultar(`CREATE DATABASE ${VACIA}`, [], { reintentar: false });
     await promisify(execFile)("python", ["-m", "load.migrate"], {
@@ -310,6 +312,116 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   const q = await abrir("datos", "/prioridades", { ancho: 375, alto: 812 });
   assert.ok(await q.evaluar(() => document.querySelector(".prior-fila .link-arrow").offsetHeight) >= 44, "«Ver pronóstico» debe poder tocarse con el dedo");
   await q.cerrar();
+});
+
+/* Espera a que la dirección cambie: el buscador la actualiza cuando se deja de escribir. */
+const conDireccion = async (p, esperada) => {
+  const leer = () => p.evaluar(() => location.pathname + location.search);
+  for (let i = 0; i < 60 && (await leer()) !== esperada; i++) await new Promise((listo) => setTimeout(listo, 50));
+  assert.equal(await leer(), esperada);
+  await p.reposo();
+};
+
+test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.match(await texto(p, ".precios-resumen"), /^8 precios de 4 productos en 3 mercados\. Último boletín: \d+ de \w+ de \d{4}\./);
+  assert.match(await texto(p, "main"), /No es el que recibe quien produce/);
+
+  await escribir(p, "#pr-buscar", "name");
+  await conDireccion(p, "/precios?buscar=name");
+  assert.match((await filas()).join(), /^Ñame espino Tubérculos, raíces y plátanos Central sintética Tolima \$3\.000 entre \$2\.800 y \$3\.100 .+Sin dato Sin dato Sin dato$/);
+  await escribir(p, "#pr-buscar", "zzz");
+  await conDireccion(p, "/precios?buscar=zzz");
+  assert.match(await texto(p, ".precios-resumen"), /^Ningún precio reciente cumple esos filtros/);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga")), null, "sin filas no hay nada que descargar");
+
+  await pulsar(p, ".quitar-filtros");
+  await conDireccion(p, "/precios");
+  await escribir(p, "#pr-orden", "sube");
+  await escribir(p, "#pr-depto", "73");
+  await conDireccion(p, "/precios?orden=sube&departamento=73");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelector("#pr-mercado").options].map((o) => o.text)), ["Todos los mercados", "Central sintética"]);
+  const [primera] = await filas();
+  assert.match(primera, /^Papa parda .+\$2\.200 entre \$1\.980 y \$2\.420 .+▲ Subió 10 % desde el .+▲ Subió 25 % ▼ Bajó 20 %$/);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/precios?orden=sube&departamento=73&formato=csv");
+  await revisar(p, "precios filtrados");
+
+  await pulsar(p, ".enlace-serie", "Papa parda");
+  assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  await p.evaluar(() => history.back());
+  await conDireccion(p, "/precios?orden=sube&departamento=73");
+  assert.equal((await filas())[0], primera);
+  await p.cerrar();
+});
+
+test("un enlace a precios que no existen lo dice en palabras simples", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios?grupo=Nada&mercado=999&buscar=papa");
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un grupo y un mercado con precios recientes\. Quitamos esos filtros\.$/);
+  await conDireccion(p, "/precios?buscar=papa");
+  for (const ruta of ["/precios/serie?producto=1&mercado=99999", "/precios/serie?producto=1", "/precios/serie?producto=x&mercado=1"]) {
+    await p.ir(web.datos.url + ruta);
+    assert.equal(await texto(p, "h1"), "Precio de un producto", ruta);
+    assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios");
+    await revisar(p, ruta);
+  }
+  await p.cerrar();
+});
+
+test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
+  const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
+  const ruta = (nombre) => { const f = filas.find((x) => x.producto.nombre === nombre); return `/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}`; };
+  const p = await abrir("datos", ruta("Papa parda"), { ancho: 375, alto: 812 });
+  assert.match(await texto(p, ".precio-hoy"), /^\$2\.200 por kilo[\s\S]*entre \$1\.980 y \$2\.420 ese día/);
+  assert.match(await texto(p, ".precio-detalle"), /se espera cerca de \$2\.300 por kilo, entre \$1\.840 y \$2\.760\. Ese rango incluye el último precio/);
+  assert.match(await texto(p, ".precio-detalle"), /En las pruebas con este producto, el modelo se equivocó en promedio 8,1 % y suponer que no cambia, 10,4 %/);
+
+  await p.evaluar(() => document.querySelector("[role=slider]").focus());
+  const leido = () => p.evaluar(() => [document.querySelector("[role=slider]").getAttribute("aria-valuetext"), document.querySelector(".precio-lectura")?.innerText ?? ""]);
+  assert.match((await leido())[0], /: \$2\.200, entre/, "empieza en el último precio reportado");
+  await p.tecla("End");
+  assert.match((await leido()).join(" | "), /: \$2\.300 esperado, entre \$1\.840 y \$2\.760 \| \$2\.300\s[\s\S]*· pronóstico/);
+  await p.tecla("ArrowLeft");
+  assert.match((await leido())[0], /: \$2\.290 esperado/);
+  await p.tecla("Escape");
+  assert.equal((await leido())[1], "");
+
+  await pulsar(p, ".chip", "1 año");
+  await conDireccion(p, `${ruta("Papa parda")}&dias=365`);
+  await revisar(p, "serie de un año");
+
+  await p.ir(web.datos.url + ruta("Tomate chonto"));
+  assert.match(await texto(p, ".precio-detalle"), /No pronosticamos un cambio: con este producto, el modelo no acierta más que suponer que el precio sigue igual/);
+  assert.match(await texto(p, ".chart-legend"), /Si el precio no cambia/);
+  await p.ir(web.datos.url + ruta("Ñame espino"));
+  assert.match(await texto(p, "main"), /Solo hay un precio en este periodo[\s\S]*No hay pronóstico de este producto en este mercado/);
+  await revisar(p, "serie de un solo precio");
+  await p.cerrar();
+});
+
+test("si el boletín de precios está atrasado, la página lo avisa", { skip: omitir }, async () => {
+  const ruta = "/api/precios?limite=30";
+  const real = await fetch(web.datos.url + ruta).then((r) => r.json());
+  assert.equal(real.actualizacion.atrasado, false);
+  const atrasada = { ...real, actualizacion: { fecha: "2026-12-01", dias_habiles: 21, atrasado: true } };
+  const p = await abrir("datos", "/precios", { respuestas: { [ruta]: atrasada } });
+  assert.match(await texto(p, "main .notice-bar"), /^El último boletín cargado es del 1 de diciembre de 2026 y ya pasaron 21 días hábiles\. Confirma el precio antes de decidir\.$/);
+  await p.cerrar();
+});
+
+test("el informe del día enlaza cada precio y se puede pedir el de otra fecha", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  await pulsar(p, "[role=tab]", "Informe del día");
+  const [hoy, antes] = await p.evaluar(() => [...document.querySelector("[role=tabpanel]:not([hidden]) select").options].map((o) => o.value));
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /7 precios reportados ese día en 3 de 3 mercados[\s\S]*Papa parda[\s\S]*▲[\s\S]*10 %[\s\S]*de \$2\.000 a \$2\.200/);
+  await pulsar(p, ".chip", "En una semana");
+  assert.match(await texto(p, ".movimientos-grid"), /25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
+  await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
+  assert.ok(hoy > antes);
+  await pulsar(p, ".movimientos a", "Papa parda");
+  assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  await p.cerrar();
 });
 
 test("una fuente sin versión dice cuándo se consultó, no desde cuándo está disponible", { skip: omitir }, async () => {

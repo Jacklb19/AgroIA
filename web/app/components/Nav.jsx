@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/",            label: "Inicio" },
   { href: "/prioridades", label: "Qué revisar primero" },
   { href: "/prediccion",  label: "Predicción" },
+  { href: "/precios",     label: "Precios" },
   { href: "/datos",       label: "Explorar datos" },
   { href: "/asistente",   label: "Asistente" },
   { href: "/metodologia", label: "Cómo funciona" },

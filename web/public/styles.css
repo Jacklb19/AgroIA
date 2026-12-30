@@ -1105,3 +1105,87 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .prior-datos > :last-child { grid-column: 1 / -1; }
   .prior-fila .link-arrow { grid-column: 1; grid-row: auto; min-height: 44px; }
 }
+
+/* ════════════ Precios ════════════ */
+.precios-filtros .quitar-filtros { align-self: end; justify-self: start; min-height: 44px; }
+.precios-resumen, .informe-head, .precio-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
+.precios-resumen .prior-balance { margin: 0; flex: 1 1 320px; }
+.precio-pie { margin: 16px 0 0; }
+.precio-pie .panel-foot { margin: 0; }
+.descarga { min-height: 44px; }
+.precios-mas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; font-size: 13.5px; color: var(--ink-600); }
+.enlace-serie { color: var(--green-700); text-decoration: underline; text-decoration-color: var(--green-300); text-underline-offset: 3px; }
+.enlace-serie:hover { text-decoration-color: currentColor; }
+.precio { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink-900); }
+.cambio { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table th small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-600); }
+.fichas :is(td, th) { font-size: 13.5px !important; line-height: 1.4; }
+.fichas thead th { font-size: 11px !important; }
+@media (min-width: 901px) {
+  .fichas :is(td, th) { padding-inline: 16px !important; }
+  .fichas :is(td:not(.ancha), th) small { white-space: nowrap; }
+}
+
+.informe-head { align-items: end; margin-bottom: 18px; }
+.informe-head h2 { font-size: 22px; }
+.informe-head .field { min-width: 240px; }
+.card-titulo { font-size: 16px; font-weight: 600; }
+.movimientos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.movimientos { list-style: none; margin: 0; padding: 0; }
+.movimientos li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--ink-200); font-size: 14px; }
+.movimientos li:last-child { border-bottom: none; }
+.movimientos small { display: block; font-size: 12.5px; color: var(--ink-600); }
+.movimiento { flex-shrink: 0; text-align: right; font-weight: 600; }
+.movimiento small { font-weight: 400; }
+
+.link-arrow.volver { display: flex; width: fit-content; margin: 0 0 22px; }
+.atras { transform: rotate(180deg); }
+.precio-hoy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: center; padding: 22px; }
+.precio-grande { font-family: var(--font-display); font-size: 42px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--green-700); }
+.precio-grande span { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--ink-600); }
+.precio-cambios { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.precio-cambios > div { padding: 12px 14px; border-radius: 10px; background: var(--ink-50); border: 1px solid var(--ink-200); }
+.precio-cambios dt { font-size: 12.5px; color: var(--ink-600); }
+.precio-cambios dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+.precio-cambios small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-600); }
+.precio-detalle { margin-top: 16px; align-items: start; }
+.precio-detalle .table-scroll { margin-top: 14px; }
+.tabla-justa { min-width: 0; }
+.ver-otros { margin-top: 12px; }
+
+.precio-lienzo { position: relative; cursor: crosshair; touch-action: pan-y; }
+.precio-lienzo:focus-visible { outline-offset: -3px; box-shadow: none; }
+.precio-lectura {
+  position: absolute; top: 10px; margin-left: 12px; padding: 8px 12px; pointer-events: none;
+  display: grid; white-space: nowrap; font-size: 12px; color: var(--ink-600);
+  background: white; border: 1px solid var(--ink-300); border-radius: 8px; box-shadow: var(--shadow-md);
+}
+.precio-lectura.izquierda { transform: translateX(calc(-100% - 24px)); }
+.precio-lectura strong { font-size: 16px; color: var(--ink-900); }
+.chart-legend .lg-futuro { background: repeating-linear-gradient(90deg, var(--blue-600) 0 5px, transparent 5px 8px); }
+.chart-legend .lg-rango { height: 10px; background: rgba(43, 108, 176, 0.2); }
+
+/* En pantallas angostas cada fila de la tabla pasa a ser una ficha. */
+@media (max-width: 900px) {
+  .fichas { min-width: 0; }
+  .fichas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fichas tbody { display: block; }
+  .fichas tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; padding: 16px; border-bottom: 1px solid var(--ink-200); }
+  .fichas tbody tr:last-child { border-bottom: none; }
+  .fichas tbody :is(th, td) { display: block; padding: 0 !important; border: none; overflow-wrap: anywhere; }
+  .fichas tbody th, .fichas .ancha { grid-column: 1 / -1; }
+  .fichas .doble { grid-column: span 2; }
+  .fichas tbody th { font-size: 15px !important; }
+  .fichas td[data-th]::before { content: attr(data-th); display: block; font-size: 12px; color: var(--ink-600); }
+  .movimientos-grid, .precio-hoy { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .precio-grande { font-size: 36px; }
+  .precio-cambios { gap: 8px; }
+  .precio-cambios > div { padding: 10px; }
+  .precio-cambios dd { font-size: 16px; }
+  .informe-head .field { width: 100%; }
+  .precio-pie .descarga, .precios-resumen .descarga { width: 100%; justify-content: center; }
+  .tabla-justa :is(td, th) { padding-inline: 6px !important; }
+  .tabla-justa :is(td, thead th) { white-space: normal !important; }
+}

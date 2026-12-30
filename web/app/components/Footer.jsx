@@ -24,6 +24,7 @@ export default function Footer() {
             <h2>Plataforma</h2>
             <Link href="/prioridades">Qué revisar primero</Link>
             <Link href="/prediccion">Predicción</Link>
+            <Link href="/precios">Precios</Link>
             <Link href="/datos">Explorar datos</Link>
             <Link href="/asistente">Asistente</Link>
             <Link href="/metodologia">Cómo funciona</Link>

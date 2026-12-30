@@ -4,9 +4,8 @@ import useAncho from "./charts/useAncho";
 import { mesDe, plural } from "./lecturas";
 import { Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
-import { fmtNum, signed } from "@/lib/format";
+import { cop, fmtNum, signed } from "@/lib/format";
 
-const COP = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("es-CO")}`);
 const GRUPOS = ["Fertilizantes", "Agroquímicos"];
 
 /* Índice mensual de precios de insumos (fertilizantes y agroquímicos). `serie` trae al menos dos meses con dato. */
@@ -114,8 +113,8 @@ function Mayoristas({ periodo, ciudades, productos }) {
                   {visibles.map((p) => (
                     <tr key={p.producto}>
                       <th scope="row">{p.producto}</th>
-                      <td className="num"><strong>{COP(p.promedio)}</strong></td>
-                      <td className="num">{p.centrales > 1 ? `${COP(p.minimo)} – ${COP(p.maximo)}` : "—"}</td>
+                      <td className="num"><strong>{cop(p.promedio)}</strong></td>
+                      <td className="num">{p.centrales > 1 ? `${cop(p.minimo)} – ${cop(p.maximo)}` : "—"}</td>
                       <td className="num">{p.centrales}</td>
                     </tr>
                   ))}

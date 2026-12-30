@@ -11,4 +11,5 @@ export function ponerDireccion(valores = {}, metodo = "replaceState") {
 }
 
 /* Aviso de que un enlace pide algo que no está en las listas: (["un municipio"]) → "El enlace no corresponde a…" */
-export const enlaceSinPronostico = (cosas) => `El enlace no corresponde a ${enLista(cosas)} con pronóstico.`;
+export const enlaceSinDatos = (cosas, datos) => `El enlace no corresponde a ${enLista(cosas)} con ${datos}.`;
+export const enlaceSinPronostico = (cosas) => enlaceSinDatos(cosas, "pronóstico");

@@ -1,11 +1,12 @@
 /* Convierte lo que responde la API en textos y años para mostrar. Si falta el dato, estas funciones devuelven null o una
    lista vacía: ninguna página escribe a mano una cifra que la API entrega. */
-import { fmtNum } from "../../lib/format.js";
+import { cop, fmtNum } from "../../lib/format.js";
 import { SIN_CONCLUIR, frenteANormal } from "../../lib/lluvia.js";
 
 const lista = new Intl.ListFormat("es", { type: "conjunction" });
 const mesLargo = new Intl.DateTimeFormat("es-CO", { month: "long", year: "numeric", timeZone: "UTC" });
 const diaLargo = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone: "UTC" });
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 export const enLista = (elementos) => lista.format(elementos.map(String));
 export const plural = (n, uno, varios) => `${fmtNum(n, 0)} ${n === 1 ? uno : varios}`;
@@ -21,6 +22,10 @@ export function fechaDe(iso) {
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso) : null;
   return fecha && !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(iso) ? diaLargo.format(fecha) : null;
 }
+
+/* "2026-08-28" → "28 ago" y "28 ago 2026", para tablas y gráficas. */
+export const diaCorto = (iso) => `${Number(iso.slice(8, 10))} ${MESES[iso.slice(5, 7) - 1]}`;
+export const fechaCorta = (iso) => `${diaCorto(iso)} ${iso.slice(0, 4)}`;
 
 /* Por qué el modelo no usó una cifra publicada. Puede ser el rendimiento o una caída brusca del área; no se guarda cuál. */
 export const NO_USADA = "que el modelo no usó: el rendimiento o el área parecen un error de reporte";
@@ -123,6 +128,20 @@ export function sobreRepetidas(metricas) {
   if (parte == null) return "Muchos municipios reportan el mismo rendimiento varios años seguidos, y ahí repetir acierta por completo.";
   const anios = aniosDePrueba(metricas);
   return `El ${fmtNum(parte * 100, 0)}\u00a0% de los rendimientos${anios.length ? ` de ${enLista(anios)}` : ""} es idéntico al anterior, y ahí repetir acierta por completo.`;
+}
+
+/* Qué dice el pronóstico de precios, sin prometer más de lo que sabe el modelo. `precio` es el último reportado. */
+export function lecturaPronostico(pronostico, precio) {
+  if (!pronostico) return "No hay pronóstico de este producto en este mercado: hacen falta más días con precio.";
+  const { dias, vence } = pronostico;
+  if (!dias.length) return `El último pronóstico llegaba hasta el ${fechaDe(vence)}, que ya pasó. El siguiente sale con el próximo boletín.`;
+  const dia = dias.findLast((d) => !d.sin_cambio);
+  if (!dia) {
+    const { fecha, low, high } = dias.at(-1);
+    return `No pronosticamos un cambio: con este producto, el modelo no acierta más que suponer que el precio sigue igual. Lo habitual es que el ${fechaDe(fecha)} esté entre ${cop(low)} y ${cop(high)}.`;
+  }
+  const duda = dia.low <= precio && precio <= dia.high ? " Ese rango incluye el último precio, así que puede subir o bajar." : "";
+  return `Para el ${fechaDe(dia.fecha)} se espera cerca de ${cop(dia.precio)} por kilo, entre ${cop(dia.low)} y ${cop(dia.high)}.${duda}`;
 }
 
 const FASES = {
