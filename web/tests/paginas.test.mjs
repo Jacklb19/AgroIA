@@ -384,6 +384,9 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
   await p.cerrar();
 });
 
+/* En cuántos pedazos quedó dibujada la línea de lo reportado. */
+const trazos = (p) => p.evaluar(() => document.querySelector(".precio-chart path:not([stroke-dasharray])").getAttribute("d").match(/M/g).length);
+
 test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
   const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
   const ruta = (nombre) => { const f = filas.find((x) => x.producto.nombre === nombre); return `/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}`; };
@@ -405,6 +408,8 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
 
   await pulsar(p, ".chip", "1 año");
   await conDireccion(p, `${ruta("Papa parda")}&dias=365`);
+  assert.equal(await trazos(p), 1);
+  assert.doesNotMatch(await texto(p, ".precio-chart"), /La línea se corta/);
   await revisar(p, "serie de un año");
 
   await p.ir(web.datos.url + ruta("Tomate chonto"));
@@ -420,6 +425,8 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
   assert.equal(await p.evaluar(() => document.querySelectorAll(".notice-bar").length), 1);
   assert.match(await texto(p, ".notice-bar"),
     /^Este mercado no reporta este producto desde el \d+ de \w+ de \d{4}\. El último boletín es del \d+ de \w+ de \d{4}\.$/);
+  assert.equal(await trazos(p), 2, "une los precios de cada semana, pero no 26 días sin precio");
+  assert.match(await texto(p, ".precio-chart"), /La línea se corta donde pasaron más de tres semanas sin precio\./);
   await revisar(p, "serie que se dejó de reportar");
   await p.cerrar();
 });
@@ -465,7 +472,8 @@ test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { ski
   assert.equal(await p.evaluar(() => document.querySelector(".precio-chart")), null, "sin departamento no se elige uno por la persona");
   await escribir(p, "#is-depto", "76");
   await conDireccion(p, `/precios/insumos/serie?insumo=${id}&departamento=76`);
-  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart path").getAttribute("d").match(/M/g).length), 3, "no une meses separados por más de medio año");
+  assert.equal(await trazos(p), 3, "no une meses separados por más de medio año");
+  assert.match(await texto(p, ".precio-chart"), /La línea se corta donde pasaron más de seis meses sin precio\./);
   assert.match(await texto(p, "main"), /Ningún otro departamento reportó este insumo en el último año/);
   await revisar(p, "insumo con nombre largo");
   await p.ir(`${web.datos.url}/precios/insumos/serie?insumo=${id}&departamento=05`);
