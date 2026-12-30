@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { empacar } from "../lib/copia.js";
+import { MESES_EN_COPIA, empacar } from "../lib/copia.js";
 
 const destino = process.argv[2];
 if (!destino || process.stdin.isTTY) {
@@ -22,6 +22,14 @@ async function* lineas(entrada) {
   }
   if (resto) yield resto;
 }
+
+/* De los precios va solo la historia reciente: con toda, la copia pesa casi la mitad más y pide más memoria al abrirla. Se cuenta desde el último dato de cada tabla. */
+const RECORTES = {
+  fact_precio_diario: `DELETE FROM fact_precio_diario
+    WHERE fecha <= (SELECT MAX(fecha) FROM fact_precio_diario) - INTERVAL '${MESES_EN_COPIA.precios} months'`,
+  fact_precio_insumo_departamento: `DELETE FROM fact_precio_insumo_departamento WHERE id_tiempo IN (SELECT id_tiempo FROM dim_tiempo
+    WHERE fecha <= (SELECT MAX(fecha) FROM fact_precio_insumo_departamento JOIN dim_tiempo USING (id_tiempo)) - INTERVAL '${MESES_EN_COPIA.insumos} months')`,
+};
 
 const carpeta = mkdtempSync(join(tmpdir(), "alpa-copia-"));
 try {
@@ -47,6 +55,10 @@ try {
   }
   const { rows: [{ activas }] } = await base.query("SELECT count(*)::int AS activas FROM model_version WHERE activo");
   if (!activas) throw new Error("La base no tiene un modelo activo: la web no mostraría pronósticos.");
+  for (const [tabla, orden] of Object.entries(RECORTES)) {
+    const { rows: [{ esta }] } = await base.query("SELECT to_regclass($1) IS NOT NULL AS esta", [tabla]);
+    if (esta) { await base.exec(orden); await base.exec(`VACUUM FULL ${tabla}`); }
+  }
   for (const orden of ["VACUUM ANALYZE", "CHECKPOINT", "SELECT pg_switch_wal()", "CHECKPOINT"]) await base.exec(orden);
   const { rows: [{ registro }] } = await base.query("SELECT pg_walfile_name(pg_current_wal_lsn()) AS registro");
   await base.close();

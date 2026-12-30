@@ -17,7 +17,17 @@ pg_dump --no-owner --rows-per-insert=1000 \
   <conexión> | node scripts/crear-copia.mjs copia/alpa.gz
 ```
 
-Pesa unos 39 MB. Git la ignora; Vercel no, porque `web/.vercelignore` manda sobre `.gitignore`.
+De los precios va solo la historia reciente, contada desde el último dato: 13 meses de los diarios y 36 de los insumos en pesos (`MESES_EN_COPIA`, en `web/lib/copia.js`). Alcanza para todas las comparaciones de la página, que avisa del recorte junto a cada historia. Con los datos de diciembre de 2026:
+
+| Copia | Archivo | En disco al abrirla | Memoria máxima al abrirla | Tiempo en abrirla |
+|---|---|---|---|---|
+| Sin precios diarios ni insumos en pesos | 38 MB | 186 MB | 457 MB | 2,5 s |
+| **Con la historia reciente** | **43 MB** | **218 MB** | **526 MB** | **2,5 s** |
+| Con toda la historia | 63 MB | 333 MB | 771 MB | 2,5 s |
+
+Son la mediana del tiempo y la memoria más alta de tres aperturas en un computador portátil, no en Vercel, donde puede tardar más.
+
+Git la ignora; Vercel no, porque `web/.vercelignore` manda sobre `.gitignore`.
 
 `chat_*` guarda conversaciones, y la copia se publica. Si llegan en el volcado, el script se detiene.
 

@@ -38,6 +38,30 @@ test("la web lee la copia con los mismos tipos que en PostgreSQL y no la puede m
   await assert.rejects(consultar("DELETE FROM dato", [], { reintentar: false }), /permission denied/);
 });
 
+test("de los precios, la copia lleva solo la historia reciente, contada desde el último dato", async () => {
+  const { MESES_EN_COPIA, recorte } = await import("../lib/copia.js");
+  const { consultar } = await import("../lib/db.js");
+  const corte = (meses) => { const d = new Date(Date.UTC(2026, 10 - meses, 1)); return d.toISOString().slice(0, 10); };
+  const fechas = [corte(0), corte(MESES_EN_COPIA.precios - 1), corte(MESES_EN_COPIA.precios), corte(MESES_EN_COPIA.insumos - 1), corte(MESES_EN_COPIA.insumos)];
+  const { status, stderr } = crear(VOLCADO.replace("GRANT", `
+    CREATE TABLE public.fact_precio_diario (fecha date);
+    CREATE TABLE public.dim_tiempo (id_tiempo int, fecha date);
+    CREATE TABLE public.fact_precio_insumo_departamento (id_tiempo int);
+    ${fechas.map((f, i) => `INSERT INTO public.fact_precio_diario VALUES ('${f}'); INSERT INTO public.dim_tiempo VALUES (${i}, '${f}');
+      INSERT INTO public.fact_precio_insumo_departamento VALUES (${i});`).join("\n")}
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO alpa_web;\nGRANT`));
+  assert.equal(status, 0, stderr);
+  await (await globalThis._alpaPool)?.close();
+  globalThis._alpaPool = undefined;
+  process.env.DB_COPIA = archivo;
+  assert.deepEqual(await consultar("SELECT fecha::text FROM fact_precio_diario ORDER BY 1 DESC"), fechas.slice(0, 2).map((fecha) => ({ fecha })));
+  assert.deepEqual(await consultar("SELECT id_tiempo FROM fact_precio_insumo_departamento ORDER BY 1"), [0, 1, 2, 3].map((id_tiempo) => ({ id_tiempo })));
+  assert.equal(recorte("precios"), MESES_EN_COPIA.precios);
+  delete process.env.DB_COPIA;
+  assert.equal(recorte("precios"), null, "con la base completa no hay recorte que avisar");
+  process.env.DB_COPIA = archivo;
+});
+
 test("no se crea una copia sin modelo activo, con conversaciones o con el volcado cortado", () => {
   const casos = [
     [VOLCADO.replace("(1, true)", "(1, false)"), /no tiene un modelo activo/],
