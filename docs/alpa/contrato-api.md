@@ -1,0 +1,127 @@
+# Contrato de la API del pronóstico
+
+Lo acuerdan producto (tarjeta de revisión), datos (versión y procedencia) y plataforma (rutas). Si cambia un campo, el PR lo dice y lo revisan los tres. La especificación completa de las rutas está en `/api/openapi`.
+
+## Recorrido
+
+1. `GET /api/municipios` → `[{ id, nombre, departamento }]`, solo municipios con pronóstico.
+2. `GET /api/cultivos?muni=<DIVIPOLA>` → `[{ id, nombre, ciclo }]`, solo cultivos con pronóstico en ese municipio.
+3. `POST /api/prediccion` con `{ id_municipio, id_cultivo, anio }`.
+
+`id_municipio` es el código DIVIPOLA **como texto de cinco dígitos**: enviado como número pierde el cero inicial (`05001` → `5001`) y se rechaza. `id_cultivo` y `anio` son enteros; también se aceptan como texto (`"87"`).
+
+## Respuestas de `/api/prediccion`
+
+| Caso | HTTP | Cuerpo |
+|---|---|---|
+| Hay pronóstico | 200 | pronóstico, evidencia y prioridad |
+| Combinación sin pronóstico, o municipio o cultivo que no existe | 200 | `sin_datos: true` y `motivo` |
+| Entrada inválida | 400 | `error` con el motivo |
+| Cuerpo demasiado grande | 413 | `error` con el motivo |
+| PostgreSQL no disponible | 503 | `error` genérico y `request_id` |
+| Cualquier otro fallo | 500 | `error` genérico y `request_id` |
+
+Nunca se rellena un valor que falte. El detalle de un fallo queda en el registro del servidor con el mismo `request_id`.
+
+### Pronóstico
+
+| Campo | Contenido |
+|---|---|
+| `municipio`, `cultivo`, `anio` | la combinación consultada |
+| `yhat`, `low`, `high` | rendimiento esperado y rango probable del 90 %, en t/ha |
+| `escenarios[]` | `escenario` (`Neutral`, `El Niño`, `La Niña`), `yhat`, `low`, `high` |
+| `historia[]` | `anio`, `real` (producción ÷ área cosechada; `null` si no hubo cosecha) y `backtest` |
+| `ultimo_real` | último rendimiento publicado en la EVA: `{ anio, valor }` o `null`. Si su año es posterior a `referencia_anio`, el modelo no lo usó: el rendimiento o el área parecen un error de reporte |
+| `variabilidad` | cuánto ha variado el rendimiento, sin contar lo publicado después de la referencia; `null` con menos de tres años |
+| `precision_cultivo` | error mediano (un decimal) y cobertura del rango, en %, solo en los casos de prueba en que la cifra cambió frente al año anterior; `null` con menos de veinte |
+
+### `evidencia`
+
+| Campo | Contenido |
+|---|---|
+| `version_modelo` | versión activa en `model_version` |
+| `fecha_corte` | `YYYY-MM-DD`: hasta cuándo había información al hacer el pronóstico. No es el año pronosticado |
+| `unidad` | siempre `t/ha` |
+| `fuentes[]` | `nombre`, `fecha_disponible` (`YYYY-MM-DD`), `fecha_es_consulta` y `referencia`. `fecha_es_consulta` es `true` si la fuente no declara versión: la fecha es la del día en que se consultó y la interfaz dice «consultada el…» en lugar de «disponible el…» |
+
+Lo que la versión no registró llega como `null` o lista vacía.
+
+### `prioridad_revision`
+
+| `nivel` | Cuándo |
+|---|---|
+| `revisar` | `high` es menor que `referencia_t_ha`: ni el límite superior del pronóstico alcanza el rendimiento observado de referencia |
+| `monitorear` | hay evidencia completa y no se cumple lo anterior |
+| `sin_evidencia` | falta la versión, el corte, la procedencia, la referencia o el rango. `motivo` dice qué falta y `referencia_t_ha` es `null` |
+
+`referencia_t_ha` es el último rendimiento observado que el modelo aceptó y que ya se conocía en la fecha de corte, y `referencia_anio` su año. La guarda el entrenador en `pred_pronostico`; la API no la deduce. Puede ser distinta de `ultimo_real`, que es el último valor de la EVA tal como se publicó, aunque el modelo no lo haya usado porque el rendimiento o el área parecen un error de reporte.
+
+**Todo cambio esperado se calcula frente a `referencia_t_ha`**, en esta ruta y en `/api/prioridades`, `/api/comparativo`, `/api/mapa` y `/api/cultivo`. Compararlo con una cifra descartada daría cambios absurdos. Sin referencia no hay cambio.
+
+`referencia_anio` puede ser de varios años atrás si el municipio dejó de reportar ese cultivo. Por eso aparece también en `motivo` y la interfaz debe mostrarlo.
+
+**Condición para que haya prioridad:** el entrenador tiene que guardar `fecha_corte` y `fuentes` en `model_version`, y `referencia_t_ha` y `referencia_anio` en `pred_pronostico`. En una versión que no los tenga, todos los pronósticos responden `sin_evidencia`.
+
+La prioridad ordena qué revisar primero. No es una alerta agronómica ni una recomendación, y **la regla está pendiente de validar con un técnico** antes de presentarla como definitiva.
+
+## Qué revisar primero: `GET /api/prioridades`
+
+`?departamento=<dos dígitos>&cultivo=<id_cultivo>&anio=<año>&limite=<1 a 100>`, todos opcionales. Sin `anio` busca en todos los años con pronóstico y sin `limite` devuelve veinte filas. Un parámetro inválido responde 400.
+
+| Campo | Contenido |
+|---|---|
+| `conteo` | cuántos pronósticos neutrales hay con ese filtro: `revisar`, `monitorear`, `sin_evidencia` y `total` |
+| `filas[]` | `municipio`, `cultivo`, `anio`, `yhat`, `low`, `high`, `ultimo_real` y `prioridad_revision`, igual que en `/api/prediccion` |
+| `filas[].cambio_pct` | cambio esperado frente a `referencia_t_ha`, en % |
+| `filas[].area` | área cosechada más reciente: `{ ha, anio }` o `null` |
+| `filas[].sequia` | lluvia reciente (SPI-3) en el último mes cargado: `{ spi_3, clase, anio, mes }` o `null` |
+
+**Es un orden, no un puntaje.** Primero van los que cumplen la regla de `revisar` y después los de mayor caída esperada. El área y la lluvia reciente son contexto: ni cambian el orden ni entran en la regla. Los pronósticos sin evidencia suficiente se cuentan, pero no aparecen en `filas`. Si `conteo.revisar` es 0, la interfaz lo dice y muestra los que más bajarían.
+
+## Otras rutas
+
+**`GET /api/modelo`** trae `anio_oficial`, el último año con cifras de la EVA, y `anio_proximo`, el primero con pronóstico después de ese. Es el año con el que abren Inicio, Explorar datos y Predicción, y el que usan `/api/mapa`, `/api/cultivo` y el asistente si no se pide otro. «Qué revisar primero» abre con todos los años.
+
+**`POST /api/recomendacion`** con `{ id_municipio, id_cultivo }` → aptitud del suelo y cuánto ha llovido en la región del municipio con la fase actual de El Niño o La Niña. La región se asigna por departamento completo. Donde la diferencia no es concluyente, lo dice. Ya no trae calendario de siembra: no tenía una fuente comprobable.
+
+**`GET /api/catalogo`** → `[{ id, titulo, entidad, uri, filas, periodo, fecha_disponible }]`. Primero van las fuentes que el ETL registró en `fuente_dato`, donde `filas` son las descargadas de la fuente. Las que aún no estén allí salen de una lista fija, con las filas de su tabla y `periodo` y `fecha_disponible` en `null`. Los datos marcados como sintéticos no cuentan: una tabla que solo tenga de esos aparece con `filas: 0`. Con PostgreSQL caído responde 200 con la lista fija y `filas: null`, que significa «no se sabe», no cero.
+
+**`POST /api/chat`** con `{ messages }` → `{ reply }`, y `fuera_de_tema: true` si la pregunta no es del tema. El servidor **no guarda la conversación**: el navegador envía los mensajes anteriores en cada pregunta. Cada pregunta tiene 50 segundos en total (`CHAT_PLAZO_MS`); si el modelo de lenguaje no responde en ese tiempo, la respuesta es 502.
+
+**Límite del asistente.** `CHAT_LIMIT_IP_DIA` (20) es por visitante y `CHAT_LIMIT_GLOBAL_DIA` (500) es el total del día; con 0 el asistente queda cerrado. Las preguntas rechazadas por el límite de un visitante no gastan el total. El visitante se identifica solo por `x-real-ip`:
+
+- En Vercel lo escribe la plataforma. En la ECS lo sobrescribe el proxy, así que **el puerto de la web no debe quedar abierto a Internet sin él**: quien llegue directo podría inventarlo.
+- `x-forwarded-for` no se usa, porque el cliente puede añadirle valores.
+- Si no llega `x-real-ip`, todos los visitantes comparten un mismo cupo.
+
+**Retirada:** `POST /api/simular`. Sumaba efectos fijos que no salían del modelo y podían contradecirlo (con El Niño llevaba 0,5 t/ha a cero). El efecto de El Niño y La Niña está en `escenarios[]`.
+
+## Ejemplos
+
+Con cifras inventadas, **no son evidencia del concurso**. Cada archivo trae la petición, el código HTTP y la respuesta exacta:
+
+- [`prediccion-disponible.json`](ejemplos/prediccion-disponible.json)
+- [`prediccion-sin-datos.json`](ejemplos/prediccion-sin-datos.json)
+- [`prediccion-falla-bd.json`](ejemplos/prediccion-falla-bd.json)
+
+Las pruebas los comparan con la API real, así que no pueden quedar desactualizados. Para reproducirlos en la interfaz:
+
+```bash
+docker compose up -d db
+python -m load.migrate
+python -m load.semilla_prueba      # datos sintéticos; solo en una base local y vacía
+cd web && npm ci && npm run dev
+```
+
+La semilla trae los cuatro casos para maíz: Espinal (`monitorear`), Saldaña (`revisar`), Flandes (`sin_datos`) e Ibagué (`sin_evidencia`). Flandes no sale en la lista de la interfaz, que solo ofrece municipios con pronóstico: su caso se prueba llamando a la API. Para ver el fallo de la base: `docker compose stop db`.
+
+En la semilla son sintéticos todos los rendimientos, el clima, los precios y las métricas. Son reales los códigos, nombres y coordenadas aproximadas de los municipios.
+
+## Pruebas
+
+```bash
+cd web
+npm run build && npm test                              # contra la base con la semilla (variables DB_*)
+BASE_URL=https://… npm run test:api                    # prueba de humo de un servidor publicado
+BASE_URL=https://… npm run test:api -- --bd-caida      # con PostgreSQL detenido
+```

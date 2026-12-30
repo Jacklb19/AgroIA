@@ -1,86 +1,83 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 
 const LINKS = [
-  { id: "inicio",      label: "Inicio" },
-  { id: "dashboards",  label: "Dashboards" },
-  { id: "prediccion",  label: "Predicción" },
-  { id: "precios",     label: "Precios" },
-  { id: "asistente",   label: "Asistente IA" },
-  { id: "datos",       label: "Datos" },
-  { id: "metodologia", label: "Metodología" },
-  { id: "impacto",     label: "Impacto" },
+  { href: "/",            label: "Inicio" },
+  { href: "/prioridades", label: "Qué revisar primero" },
+  { href: "/prediccion",  label: "Predicción" },
+  { href: "/datos",       label: "Explorar datos" },
+  { href: "/asistente",   label: "Asistente" },
+  { href: "/metodologia", label: "Cómo funciona" },
 ];
 
-export default function Nav({ active, onNav }) {
+export default function Nav() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const boton = useRef(null);
 
-  /* Son enlaces reales (#pagina): se pueden abrir en otra pestaña o copiar. El clic normal se maneja aquí. */
-  const ir = (id) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // dejar que el navegador abra en pestaña nueva
-    e.preventDefault();
-    onNav(id);
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  /* Escape cierra el menú del teléfono y devuelve el foco al botón que lo abrió. */
+  const onKeyDown = (e) => {
+    if (e.key !== "Escape" || !open) return;
     setOpen(false);
+    boton.current.focus();
   };
 
-  return (
-    <header className="nav">
-      <div className="container nav-inner">
-        <div className="brand">
-          <div className="brand-mark">A</div>
-          <div className="brand-text">
-            <strong>AgroIA Colombia</strong>
-            <span>Inteligencia Agro-Climática</span>
-          </div>
-        </div>
+  const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
-        <nav className="nav-links" aria-label="Secciones">
+  return (
+    <header className="nav" onKeyDown={onKeyDown}>
+      <div className="container nav-inner">
+        <Link href="/" className="brand" aria-label="Alpa, inicio">
+          <span className="brand-mark"><Icon.sprout size={20} /></span>
+          <span className="brand-text">
+            <strong>Alpa</strong>
+            <span>Inteligencia agroclimática</span>
+          </span>
+        </Link>
+
+        <nav className="nav-links" aria-label="Principal">
           {LINKS.map((l) => (
-            <a
-              key={l.id}
-              href={`#${l.id}`}
-              className={`nav-link ${active === l.id ? "active" : ""}`}
-              aria-current={active === l.id ? "page" : undefined}
-              onClick={ir(l.id)}
+            <Link
+              key={l.href}
+              href={l.href}
+              className={`nav-link ${isActive(l.href) ? "active" : ""}`}
+              aria-current={isActive(l.href) ? "page" : undefined}
             >
               {l.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
-        <a href="#prediccion" className="nav-cta" onClick={ir("prediccion")}>
-          Consultar Predicción <Icon.arrow className="arrow" />
-        </a>
+        <Link href="/prediccion" className="nav-cta">
+          Probar predicción <Icon.arrow className="arrow" />
+        </Link>
 
         <button
+          ref={boton}
+          type="button"
           className={`nav-hamburger ${open ? "open" : ""}`}
           onClick={() => setOpen(!open)}
-          aria-label="Menú"
+          aria-label={open ? "Cerrar menú" : "Abrir menú"}
           aria-expanded={open}
         >
-          <span />
-          <span />
-          <span />
+          <span /><span /><span />
         </button>
       </div>
 
       {open && (
-        <nav className="nav-mobile" aria-label="Secciones (móvil)">
+        <nav className="nav-mobile" aria-label="Principal móvil">
           {LINKS.map((l) => (
-            <a
-              key={l.id}
-              href={`#${l.id}`}
-              className={`nav-mobile-link ${active === l.id ? "active" : ""}`}
-              aria-current={active === l.id ? "page" : undefined}
-              onClick={ir(l.id)}
-            >
+            <Link key={l.href} href={l.href} className={`nav-mobile-link ${isActive(l.href) ? "active" : ""}`}
+              aria-current={isActive(l.href) ? "page" : undefined}>
               {l.label}
-            </a>
+            </Link>
           ))}
-          <a href="#prediccion" className="nav-mobile-cta" onClick={ir("prediccion")}>
-            Consultar Predicción
-          </a>
+          <Link href="/prediccion" className="nav-mobile-cta">Probar predicción</Link>
         </nav>
       )}
     </header>

@@ -1,53 +1,49 @@
-"use client";
+import Link from "next/link";
+import { REPO_URL, DOCS_URL } from "./contenido";
 
-const REPO = "https://github.com/Jacklb19/AgroIA";
-const externo = { target: "_blank", rel: "noopener noreferrer" };
+const FUENTES = [
+  { label: "datos.gov.co", href: "https://www.datos.gov.co" },
+  { label: "DANE",         href: "https://www.dane.gov.co" },
+  { label: "IDEAM",        href: "https://www.ideam.gov.co" },
+  { label: "UPRA",         href: "https://www.upra.gov.co" },
+  { label: "NOAA · ENSO",  href: "https://www.cpc.ncep.noaa.gov/" },
+];
 
-/* Enlaces reales (con href): se pueden usar con teclado y abrir en otra pestaña. Sin versiones ni fechas inventadas. */
-export default function Footer({ onNav }) {
-  const ir = (destino) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-    e.preventDefault();
-    onNav(destino);
-  };
+export default function Footer() {
   return (
     <footer className="footer">
       <div className="container">
         <div className="footer-grid">
           <div>
-            <div className="footer-brand">
-              <span className="mark">A</span>
-              AgroIA Colombia
-            </div>
+            <div className="footer-brand">Alpa</div>
             <p className="footer-tagline">
-              Plataforma de inteligencia agroclimática con datos abiertos. Una solución madura, aplicable y auditable para el sector agropecuario colombiano.
+              Pronóstico del rendimiento de los cultivos en los municipios de Colombia, hecho solo con datos abiertos.
             </p>
           </div>
-          <nav className="footer-col" aria-label="Plataforma">
-            <p className="footer-h">Plataforma</p>
-            <a href="#inicio" onClick={ir("inicio")}>Inicio</a>
-            <a href="#precios" onClick={ir("precios")}>Precios</a>
-            <a href="#prediccion" onClick={ir("prediccion")}>Predicción</a>
-            <a href="#dashboards" onClick={ir("dashboards")}>Dashboards</a>
-          </nav>
-          <nav className="footer-col" aria-label="Transparencia">
-            <p className="footer-h">Transparencia</p>
-            <a href="#datos" onClick={ir("datos")}>Datos y transparencia</a>
-            <a href="#metodologia" onClick={ir("metodologia")}>Metodología</a>
-            <a href="#impacto" onClick={ir("impacto")}>Impacto</a>
-            <a href={REPO} {...externo}>Repositorio</a>
-          </nav>
           <div className="footer-col">
-            <p className="footer-h">Fuentes</p>
-            <a href="https://www.dane.gov.co" {...externo}>DANE (SIPSA)</a>
-            <a href="https://www.datos.gov.co" {...externo}>datos.gov.co (EVA)</a>
-            <a href="https://www.ideam.gov.co" {...externo}>IDEAM</a>
-            <a href="https://www.cpc.ncep.noaa.gov" {...externo}>NOAA (ENSO)</a>
+            <h2>Plataforma</h2>
+            <Link href="/prioridades">Qué revisar primero</Link>
+            <Link href="/prediccion">Predicción</Link>
+            <Link href="/datos">Explorar datos</Link>
+            <Link href="/asistente">Asistente</Link>
+            <Link href="/metodologia">Cómo funciona</Link>
+          </div>
+          <div className="footer-col">
+            <h2>Proyecto</h2>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">Código en GitHub</a>
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">Documentación</a>
+            <a href="/api/openapi" target="_blank" rel="noopener noreferrer">API pública</a>
+          </div>
+          <div className="footer-col">
+            <h2>Fuentes de datos</h2>
+            {FUENTES.map((f) => (
+              <a key={f.label} href={f.href} target="_blank" rel="noopener noreferrer">{f.label}</a>
+            ))}
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} AgroIA Colombia · Datos abiertos</span>
-          <span>Herramienta de apoyo: no reemplaza la asistencia técnica agropecuaria</span>
+          <span>© 2026 Alpa · Equipo SUMAK · Universidad Cooperativa de Colombia</span>
+          <span>Hecho con datos abiertos</span>
         </div>
       </div>
     </footer>

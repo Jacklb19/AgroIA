@@ -1,0 +1,22 @@
+{
+  "kind": "job",
+  "metadata": {
+    "name": "alpa-pronostico",
+    "description": "Pronóstico de rendimiento, commit <commit>"
+  },
+  "algorithm": {
+    "engine": { "image_url": "<organizacion>/alpa-modelo:<commit>" },
+    "command": "python /home/ma-user/entrenar.py",
+    "inputs": [
+      { "name": "data_url", "access_method": "env", "remote": { "obs": { "obs_url": "/<bucket>/datos/<fecha>/" } } }
+    ],
+    "outputs": [
+      { "name": "train_url", "access_method": "env", "remote": { "obs": { "obs_url": "/<bucket>/versiones/<fecha>-<commit>/" } } }
+    ]
+  },
+  "spec": {
+    "resource": { "flavor_id": "<flavor_id>", "node_count": 1 },
+    "log_export_path": { "obs_url": "/<bucket>/registros/<fecha>-<commit>/" },
+    "auto_stop": { "time_unit": "HOURS", "duration": 1 }
+  }
+}

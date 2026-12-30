@@ -1,0 +1,28 @@
+# CodeArts Pipeline: cada cambio en main construye la imagen y la despliega. Si la imagen falla, no se despliega.
+# Al crear la pipeline se elige "YAML", este archivo y el alias "web" para el repositorio.
+# Los jobId son los 32 caracteres finales de la dirección de cada tarea, que debe existir antes.
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  imagen:
+    name: Construir la imagen
+    steps:
+      - name: Construir y publicar en SWR
+        uses: CodeArtsBuild
+        with:
+          jobId: <id de la tarea de CodeArts Build>
+          artifactIdentifier: alpa_web
+
+  despliegue:
+    name: Desplegar en la ECS
+    needs:
+      - imagen
+    steps:
+      - name: Publicar, probar y volver atrás si falla
+        uses: CodeArtsDeploy
+        with:
+          jobId: <id de la aplicación de CodeArts Deploy>
+          version: ${{ sources.web.commit_id }}

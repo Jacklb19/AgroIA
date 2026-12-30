@@ -1,0 +1,35 @@
+# La web detrás de un proxy HTTPS. Lo maneja ./desplegar.sh, que indica en ETIQUETA qué versión se publica.
+name: alpa-demo
+
+services:
+  web:
+    image: ${IMAGEN:?falta en .env}:${ETIQUETA:?usa ./desplegar.sh}
+    env_file: .env
+    volumes:
+      - ./rds-ca.pem:/run/secrets/rds-ca.pem:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000      # respuestas de fuentes externas que Next guarda unos minutos
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    logging: &registro
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  proxy:
+    image: caddy:2.11.9-alpine
+    environment:
+      SITIO: ${SITIO:?falta en .env}
+    ports:
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy-datos:/data                       # certificados: si se pierden hay que pedirlos otra vez
+    restart: unless-stopped
+    logging: *registro
+
+volumes:
+  proxy-datos:

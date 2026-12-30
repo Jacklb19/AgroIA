@@ -1,214 +1,91 @@
-# Cómo conectar dashboards de Power BI a la página web AgroIA
+# Tableros de Power BI
 
-## Requisitos previos
-- Tener los 5 dashboards construidos en Power BI Desktop (.pbix)
-- Tener una cuenta de Microsoft (puede ser cuenta universitaria o personal)
-- Tener acceso a Power BI Service (powerbi.com) — el plan gratuito funciona para embebido público
+Los tableros leen las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo el valor real de los años que todavía no ocurren.
 
----
+## 1. Conectar
 
-## PASO 1 — Publicar el reporte desde Power BI Desktop
+En Power BI Desktop: **Obtener datos → Base de datos PostgreSQL**, modo **Importar**. Usa el rol `alpa_tableros`, que solo lee las vistas (`docs/alpa/base-de-datos.md` dice cómo habilitarlo). El de la web no sirve: cancela las consultas de más de 20 segundos e importar una vista grande tarda más. La contraseña se escribe en la ventana de Power BI; no la guardes en el `.pbix` ni en el repositorio.
 
-1. Abre tu archivo `.pbix` en Power BI Desktop
-2. En la barra superior ve a **Inicio → Publicar**
-3. Si te pide iniciar sesión, usa tu cuenta de Microsoft
-4. Selecciona el workspace de destino — si es la primera vez, usa **"Mi área de trabajo"**
-5. Haz clic en **Publicar**
-6. Espera el mensaje de confirmación: *"Publicación correcta"*
-7. Repite este proceso para cada uno de los 5 dashboards
+Si el tablero ya existía, después de migrar y recargar la base usa **Actualizar**. Las cuatro vistas anteriores conservan sus nombres y columnas.
 
----
+Para los colores del proyecto: **Vista → Temas → Examinar temas** y elige `web/powerbi-tema.json`.
 
-## PASO 2 — Obtener el enlace de inserción (embed URL)
+## 2. Elegir las vistas
 
-Para cada reporte publicado:
+| Tablero | Vistas |
+|---|---|
+| Producción | `v_dashboard_agro` |
+| Pronóstico | `v_pronosticos` |
+| Calidad del modelo | `v_metricas_modelo`, `v_cobertura_modelo`, `v_predicciones_modelo` |
+| Clima y sequía | `v_clima_municipal`, `v_alertas_climaticas`, `v_enso_mensual` |
+| Lluvia medida por el IDEAM | `v_monitor_climatico` |
+| Mercado | `v_precios_mayoristas`, `v_abastecimiento` |
+| Insumos | `v_precios_insumos` |
+| Suelo | `v_aptitud_suelo`, `v_censo_agropecuario` |
 
-1. Ve a **powerbi.com** e inicia sesión
-2. En el panel izquierdo abre **"Mi área de trabajo"**
-3. Haz clic en el nombre del reporte que acabas de publicar
-4. El reporte se abre en el navegador — copia la URL que aparece en la barra de direcciones, la necesitarás después
-5. Ahora en la barra superior del reporte haz clic en **Archivo → Insertar informe → Sitio web o portal**
-6. Se abre una ventana con un bloque de código `<iframe>` — copia ese bloque completo, se ve así:
+Las columnas de cada una están en el [diccionario de datos](../docs/diccionario_datos.md).
 
-```html
-<iframe title="NombreReporte"
-  width="1140"
-  height="541.25"
-  src="https://app.powerbi.com/reportEmbed?reportId=XXXXXXXX&autoAuth=true&ctid=XXXXXXXX"
-  frameborder="0"
-  allowFullScreen="true">
-</iframe>
+## 3. Relacionar
+
+- `v_municipio[codigo_divipola]` (uno) → `codigo_divipola` de las demás (varios). Usa los filtros de municipio, departamento y región de `v_municipio`.
+- Un calendario por mes para las vistas mensuales, unido por `fecha` (el día 1 de cada mes), y uno por año para `v_dashboard_agro` y `v_pronosticos`.
+- `v_metricas_modelo` y `v_cobertura_modelo` no se relacionan con ninguna: describen al modelo, no a un municipio.
+- **`codigo_divipola` es texto.** Si Power BI lo convierte en número se pierde el cero inicial de Antioquia y Atlántico: cámbialo a *Texto* al importar.
+- Para mapas, marca `latitud_centroide` y `longitud_centroide` como latitud y longitud. Es la cabecera del municipio.
+
+## 4. Medidas
+
+El rendimiento **no se promedia**: se divide la producción total entre el área total. El promedio simple le da el mismo peso a una finca que a un municipio arrocero.
+
+```dax
+Rendimiento t/ha =
+DIVIDE ( SUM ( v_dashboard_agro[produccion_total_ton] ), SUM ( v_dashboard_agro[area_cosechada_ha] ) )
+
+Pronóstico t/ha =            -- un municipio y un cultivo a la vez
+CALCULATE ( AVERAGE ( v_pronosticos[rendimiento_predicho] ), v_pronosticos[escenario] = "Neutral" )
+
+Error medio t/ha =           -- 2025, la cifra que publica el proyecto; sin el filtro de año promedia 2023 a 2025
+CALCULATE ( AVERAGE ( v_predicciones_modelo[error_absoluto] ),
+            v_predicciones_modelo[tipo] = "backtest", v_predicciones_modelo[anio] = 2025 )
+
+Lluvia frente a lo normal % =
+DIVIDE ( SUM ( v_clima_municipal[precipitacion_mm] ), SUM ( v_clima_municipal[precipitacion_normal_mm] ) ) - 1
+
+Municipios en sequía =       -- del último mes visible; sin ese filtro cuenta toda la historia
+VAR mes = MAX ( v_clima_municipal[fecha] )
+RETURN CALCULATE ( DISTINCTCOUNT ( v_clima_municipal[codigo_divipola] ),
+                   v_clima_municipal[spi_3] <= -1, v_clima_municipal[fecha] = mes )
+
+Lluvia del año (mm por municipio) =     -- un año a la vez
+AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_dashboard_agro[precipitacion_mm_total] ) ) )
 ```
 
-7. Guarda ese `src="..."` de cada dashboard — son las 5 URLs que necesitas
+## 5. Evitar errores frecuentes
 
-> **Nota importante:** La opción "Sitio web o portal" solo aparece si el reporte tiene permisos públicos o si tu organización lo permite. Si no aparece, ve al Paso 2B.
+| Vista | Cuidado |
+|---|---|
+| `v_dashboard_agro` | Con `estado_cosecha = "Sin cosecha"` el rendimiento es 0, como lo publica la EVA. La medida de arriba lo maneja; un promedio no |
+| `v_dashboard_agro` | El clima del año se repite en cada cultivo del municipio. **No lo sumes ni lo promedies:** en 2025 la suma sale 14 veces mayor. Usa la medida de arriba o `v_clima_municipal` |
+| `v_pronosticos` | Trae tres filas por municipio, cultivo y año, una por escenario. Filtra siempre `escenario` |
+| `v_pronosticos` | No sumes ni compares t/ha de cultivos distintos: el tomate rinde muchas veces más que el café |
+| `v_precios_insumos` | Es un índice (enero de 2021 = 100), no pesos. Los `total_…` son índices de grupo: no los mezcles con los insumos |
+| `v_alertas_climaticas` | Trae todos los meses, también los normales (`nivel_riesgo = "BAJO"`). Describe lo que ya ocurrió: no es una alerta oficial |
+| `v_predicciones_modelo` | `rendimiento_real` y `error_absoluto` están vacíos en los años por venir. Para medir el error, filtra `tipo = "backtest"` |
+| `v_metricas_modelo` | Una fila por método, horizonte y grupo de casos. Filtra `anios_adelante` y `casos_evaluados`: los errores no se suman ni se promedian |
+| `v_cobertura_modelo` | Una fila por horizonte y año. Filtra `anios_adelante` y no la promedies |
+| `v_clima_municipal` | Es una estimación en la cabecera, no una medición. `docs/alpa/datos.md` trae el error |
+| `v_precios_mayoristas` | Es el precio en la central de abastos, no el que recibe quien produce |
+| `v_precios_mayoristas` | Grafica **por producto**. Un promedio por cultivo no se compara entre antes y después de **febrero de 2023**: ese mes pasa de 35 a 197 productos, y el maíz, de 1.535 a 2.667 pesos por kilogramo solo por eso. También salta donde faltan productos: abril de 2023, agosto y diciembre de 2024, y abril de 2025 |
+| `v_abastecimiento` | Faltan meses enteros (2021 y otros 15). Un total anual solo se compara entre años con los mismos meses. [Lista completa](../docs/alpa/datos.md#precios-y-abastecimiento) |
+| `v_monitor_climatico` | Faltan 10 meses en los que el IDEAM perdió lecturas, y otros tienen muy pocas estaciones: diciembre de 2023 tiene una y abril de 2024, dos. Muestra al lado `DISTINCTCOUNT ( v_monitor_climatico[nombre_estacion] )`. Para una serie sin cortes, `v_clima_municipal`. [Lista completa](../docs/alpa/datos.md#lluvia-medida-en-estaciones) |
+| Todas las que tienen región | Es la del departamento completo: Pasto aparece en Pacífico |
+| `v_censo_agropecuario` | Es de 2014 |
 
-### PASO 2B — Si no aparece la opción de insertar (alternativa)
+## 6. Mostrarlos en la página
 
-1. En el reporte abierto en powerbi.com, haz clic en los **tres puntos (...)** arriba a la derecha
-2. Selecciona **Compartir**
-3. Activa **"Cualquier persona con el vínculo puede ver"**
-4. Copia el enlace que genera
-5. Para convertirlo en embed URL, cambia la URL de:
-   `https://app.powerbi.com/view?r=XXXXXXXX`
-   a:
-   `https://app.powerbi.com/reportEmbed?reportId=XXXXXXXX&autoAuth=true`
+El reporte actual está publicado con **Archivo → Insertar informe → Publicar en la web** desde la cuenta de Power BI del equipo, y su enlace está en `BASE_PBI`, en `app/components/PageDatos.jsx`.
 
----
-
-## PASO 3 — Agregar las URLs al código
-
-Abre el archivo:
-```
-AgroH/web/app/components/PageDashboards.jsx
-```
-
-Busca el objeto `PLACEHOLDERS` cerca de la línea 60. Verás que cada dashboard tiene una propiedad `embedNote`. Agrega una propiedad `embedUrl` con la URL que copiaste en el paso anterior:
-
-```js
-const PLACEHOLDERS = {
-  produccion: {
-    // ... lo que ya existe ...
-    embedUrl: "https://app.powerbi.com/reportEmbed?reportId=TU_ID_AQUI&autoAuth=true&ctid=TU_CTID",
-  },
-  clima: {
-    // ...
-    embedUrl: "https://app.powerbi.com/reportEmbed?reportId=TU_ID_AQUI&autoAuth=true&ctid=TU_CTID",
-  },
-  calidad: {
-    // ...
-    embedUrl: "https://app.powerbi.com/reportEmbed?reportId=TU_ID_AQUI&autoAuth=true&ctid=TU_CTID",
-  },
-  modelos: {
-    // ...
-    embedUrl: "https://app.powerbi.com/reportEmbed?reportId=TU_ID_AQUI&autoAuth=true&ctid=TU_CTID",
-  },
-};
-```
-
----
-
-## PASO 4 — Reemplazar los placeholders por iframes reales
-
-En el mismo archivo `PageDashboards.jsx`, busca el componente `DashPlaceholder` y reemplázalo completamente por este:
-
-```jsx
-function DashPlaceholder({ tabId }) {
-  const cfg = PLACEHOLDERS[tabId];
-
-  // Si tiene URL de Power BI, muestra el iframe
-  if (cfg.embedUrl) {
-    return (
-      <div className="fade-in" style={{ marginTop: 16 }}>
-        <div style={{
-          background: "white",
-          border: "1px solid var(--ink-200)",
-          borderRadius: "var(--radius-lg)",
-          overflow: "hidden",
-          boxShadow: "var(--shadow-sm)"
-        }}>
-          <div style={{
-            padding: "16px 22px",
-            borderBottom: "1px solid var(--ink-200)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center"
-          }}>
-            <div>
-              <h3 style={{ fontSize: 15, fontWeight: 600 }}>{cfg.title}</h3>
-              <p style={{ fontSize: 12.5, color: "var(--ink-500)", margin: "4px 0 0" }}>{cfg.embedNote}</p>
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {cfg.badges.map((b) => (
-                <span key={b} className="src-badge">{b}</span>
-              ))}
-            </div>
-          </div>
-          <iframe
-            title={cfg.title}
-            src={cfg.embedUrl}
-            width="100%"
-            height="600"
-            frameBorder="0"
-            allowFullScreen={true}
-            style={{ display: "block" }}
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // Si no tiene URL todavía, muestra el placeholder original
-  return (
-    <div className="dash-placeholder fade-in">
-      <div className="icon-wrap">{cfg.icon}</div>
-      <h3>{cfg.title}</h3>
-      <p>{cfg.desc}</p>
-      <div className="badges">
-        {cfg.badges.map((b) => <span key={b} className="src-badge">{b}</span>)}
-      </div>
-      <div><div className="footer-strip">{cfg.filter}</div></div>
-    </div>
-  );
-}
-```
-
----
-
-## PASO 5 — Conectar el dashboard "Panorama Ejecutivo" (tab 1)
-
-El Panorama Ejecutivo ya tiene gráficas nativas con datos reales de PostgreSQL. Si también quieres reemplazarlo con un iframe de Power BI:
-
-1. En `PageDashboards.jsx` busca la línea:
-   ```jsx
-   {tab === "panorama" ? <PanoramaPanel /> : <DashPlaceholder tabId={tab} />}
-   ```
-
-2. Agrega la URL del panorama en una constante arriba:
-   ```jsx
-   const PANORAMA_EMBED_URL = "https://app.powerbi.com/reportEmbed?reportId=TU_ID&autoAuth=true&ctid=TU_CTID";
-   ```
-
-3. Cambia la línea por:
-   ```jsx
-   {tab === "panorama"
-     ? (PANORAMA_EMBED_URL
-         ? <iframe title="Panorama Ejecutivo" src={PANORAMA_EMBED_URL} width="100%" height="700" frameBorder="0" allowFullScreen style={{display:"block", borderRadius:"var(--radius-lg)"}} />
-         : <PanoramaPanel />)
-     : <DashPlaceholder tabId={tab} />}
-   ```
-
----
-
-## PASO 6 — Verificar que el embed funciona
-
-1. Guarda todos los cambios
-2. Corre `npm run dev` en la carpeta `web/`
-3. Abre `http://localhost:3000`
-4. Ve a la sección **Dashboards** y cambia entre tabs
-5. Deberías ver el iframe de Power BI cargando dentro de la página
-
-### Problemas comunes
-
-| Problema | Causa | Solución |
-|----------|-------|----------|
-| El iframe muestra error de permisos | El reporte no es público | Activar "Cualquier persona con el vínculo" en Power BI Service |
-| El iframe muestra pantalla en blanco | URL incorrecta o token expirado | Volver a generar el enlace desde powerbi.com |
-| Se ve muy pequeño | Altura del iframe | Cambiar `height="600"` a `height="800"` o más |
-| No carga en producción (Railway/Vercel) | CORS o política de iframes | Asegurarse de que el reporte sea público, no organizacional |
-| El reporte pide login dentro del iframe | Modo de autenticación | Usar embed con `autoAuth=true` o cambiar a enlace público |
-
----
-
-## Resultado final esperado
-
-Cuando todo esté conectado, la página de Dashboards mostrará:
-
-- **Tab Panorama Ejecutivo** → Gráficas nativas con datos reales de PostgreSQL (o iframe de PBI si prefieres)
-- **Tab Producción** → iframe Power BI Dashboard 2
-- **Tab Clima & Alertas** → iframe Power BI Dashboard 3
-- **Tab Calidad de Datos** → iframe Power BI Dashboard 4
-- **Tab Modelos y Evidencia** → iframe Power BI Dashboard 5
-
-Cada iframe es interactivo — los filtros, slicers y drill-through de Power BI funcionan dentro de la página web exactamente igual que en Power BI Service.
+- Publicar en la web hace el reporte visible para cualquiera. Todos los datos son públicos, pero no incluyas nada más.
+- La copia pública se refresca sola al actualizar el modelo semántico en powerbi.com, con hasta una hora de retraso.
+- Si el reporte se publica de nuevo desde otra cuenta, cambia el enlace en `BASE_PBI` y el nombre de cada página en la misma lista.
+- El `.pbix` no está en el repositorio. Conviene agregarlo sin credenciales para que otra persona del equipo pueda mantenerlo.

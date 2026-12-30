@@ -1,0 +1,13 @@
+# HTTPS automático: con un dominio público pide y renueva el certificado; con *.localhost crea uno para pruebas.
+{$SITIO} {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy web:3000 {
+		# El asistente limita los mensajes por visitante: su dirección la escribe el proxy, nunca el cliente.
+		header_up X-Real-IP {remote_host}
+		# Mientras se cambia de versión la petición espera en lugar de fallar.
+		lb_try_duration 20s
+	}
+}

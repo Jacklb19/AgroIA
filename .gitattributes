@@ -1,0 +1,5 @@
+# Lo que se ejecuta en Linux sale con saltos LF aunque Git esté configurado para usar CRLF en Windows.
+*.sh               text eol=lf
+infra/**           text eol=lf
+web/Dockerfile     text eol=lf
+web/.dockerignore  text eol=lf

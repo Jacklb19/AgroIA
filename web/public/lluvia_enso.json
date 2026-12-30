@@ -1,0 +1,46 @@
+{
+  "desde": "2007-01",
+  "hasta": "2026-11",
+  "meses": {
+    "el_nino": 64,
+    "la_nina": 69,
+    "neutro": 106
+  },
+  "regiones": [
+    {
+      "region": "Caribe",
+      "el_nino_pct": -18.8,
+      "la_nina_pct": 22.9,
+      "neutro_pct": 2.2,
+      "valor_p": 0.013
+    },
+    {
+      "region": "Andina",
+      "el_nino_pct": -15.4,
+      "la_nina_pct": 15.6,
+      "neutro_pct": 2.5,
+      "valor_p": 0.017
+    },
+    {
+      "region": "Pacífico",
+      "el_nino_pct": -8.6,
+      "la_nina_pct": 11.4,
+      "neutro_pct": 1.8,
+      "valor_p": 0.013
+    },
+    {
+      "region": "Orinoquía",
+      "el_nino_pct": -7.0,
+      "la_nina_pct": 5.5,
+      "neutro_pct": 2.0,
+      "valor_p": 0.017
+    },
+    {
+      "region": "Amazonía",
+      "el_nino_pct": -3.1,
+      "la_nina_pct": 1.8,
+      "neutro_pct": 2.1,
+      "valor_p": 0.155
+    }
+  ]
+}

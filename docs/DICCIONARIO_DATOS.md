@@ -1,687 +1,469 @@
-# Diccionario de datos
+# Diccionario de datos — Alpa
 
-> **Archivo generado** por `python scripts/gen_data_dictionary.py` a partir del esquema real (migraciones aplicadas).
-> No lo edites a mano: cambia las migraciones o las descripciones del script y vuelve a generarlo.
+Definición completa de cada variable en las tablas de la base de datos PostgreSQL.  
+Motor: **PostgreSQL** (probado en 15, 16 y 17) · Esquema: **estrella**
 
-27 tablas y 5 vistas. Convenciones: `dim_*` dimensiones, `fact_*` hechos, `pred_*` salidas de modelos, `v_*` vistas para Power BI y la web.
+«Nulo: Sí» dice lo que permite la columna, no que falten datos: `python -m validate.auditar_nulos` comprueba cuáles tienen vacíos y por qué. Una prueba (`tests/test_diccionario.py`) verifica que este documento liste las mismas tablas, columnas y vistas que la base.
 
-| Objeto | Propósito |
-|---|---|
-| `chat_message` | Mensajes de cada sesión del asistente. |
-| `chat_rate` | Contadores diarios del asistente (por IP con hash y global) para limitar el gasto. |
-| `chat_session` | Sesiones del asistente conversacional. |
-| `dim_central_abastos` | Mercados mayoristas (centrales de abasto) con su departamento. |
-| `dim_cultivo` | Cultivos de la Evaluación Agropecuaria Municipal (nombre normalizado sin tildes). |
-| `dim_estacion_ideam` | Estaciones meteorológicas del IDEAM asignadas a un municipio. |
-| `dim_municipio` | Municipios (código DIVIPOLA de 5 dígitos), con departamento, región y centroide. |
-| `dim_producto_precio` | Productos con precio mayorista SIPSA; `id_cultivo` los enlaza con la EVA cuando hay equivalencia clara. |
-| `dim_region_natural` | Regiones naturales de Colombia (Andina, Caribe, Pacífico, Orinoquía, Amazonía). |
-| `dim_tiempo` | Un registro por mes (primer día); marca los años El Niño derivados del ONI. |
-| `extraction_report` | Último reporte de completitud de cada fuente al extraerla. |
-| `fact_alerta_enso` | Fase ENSO por trimestre y región, con ONI, SPI y anomalía de precipitación. |
-| `fact_aptitud_suelo` | Clase de aptitud de suelo por municipio × cultivo (UPRA/SIPRA; hoy sin fuente activa). |
-| `fact_censo_agropecuario` | Uso del suelo por municipio del Censo Nacional Agropecuario (DANE). |
-| `fact_clima_mensual` | Clima mensual por estación IDEAM: lluvia, temperatura, humedad, brillo solar. |
-| `fact_precio_diario` | Precio mayorista diario por mercado × producto (SIPSA): promedio, mínimo y máximo por kilo. |
-| `fact_precios_insumos` | Precios de insumos agrícolas (IPIA, DANE). |
-| `fact_precios_mayoristas` | Precios mayoristas mensuales por mercado × cultivo (tabla histórica anterior a la diaria). |
-| `fact_produccion_agricola` | Producción anual por municipio × cultivo: áreas, toneladas y rendimiento (t/ha). Fuente: EVA (datos.gov.co). |
-| `informe_precio_diario` | Informe diario de precios (JSON) generado tras cada carga. |
-| `ingest_run` | Bitácora de ejecuciones: cada etapa del pipeline y cada job de precios (estado, filas, fecha del dato). |
-| `model_version` | Versiones de modelos entrenados, con métricas en JSON; `activo` marca la vigente. |
-| `pred_alerta_climatica` | Nivel de riesgo climático del mes siguiente por municipio (índice por reglas + modelo). |
-| `pred_precio` | Pronóstico de precios a 1–10 días hábiles con su confianza. |
-| `pred_rendimiento` | Predicciones de rendimiento fuera de muestra por municipio × cultivo × año, con intervalo p10–p90 y SHAP. |
-| `quality_check_run` | Resultados históricos de los controles de calidad de datos. |
-| `schema_migrations` | Migraciones de esquema aplicadas y su checksum. |
-| `v_alertas_climaticas` | Vista para Power BI: alertas climáticas activas. |
-| `v_dashboard_agro` | Vista para Power BI: producción anual con clima anual del municipio. |
-| `v_monitor_climatico` | Vista para Power BI: clima mensual con fase ENSO. |
-| `v_precio_actual` | Último precio por mercado × producto con variación diaria y de 7 días (la usa la pestaña Precios). |
-| `v_predicciones_modelo` | Vista para Power BI: predicciones frente a rendimiento real y metadatos del modelo. |
+---
 
-## Dimensiones
+## Tablas de Dimensión
 
-### `dim_central_abastos`
-
-Mercados mayoristas (centrales de abasto) con su departamento.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_central` | int | no | autoincremental |
-| `nombre_central` | varchar(150) | no |  |
-| `ciudad` | varchar(100) | no |  |
-| `id_municipio` | char(5) | sí |  |
-| `id_departamento` | char(2) | sí |  |
-| `nombre_departamento` | varchar(100) | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (nombre_central, ciudad)`
-- Clave primaria: `PRIMARY KEY (id_central)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-
-### `dim_cultivo`
-
-Cultivos de la Evaluación Agropecuaria Municipal (nombre normalizado sin tildes).
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_cultivo` | int | no | autoincremental |
-| `nombre_cultivo` | varchar(100) | no |  |
-| `nombre_normalizado` | varchar(100) | no |  |
-| `tipo_ciclo` | varchar(20) | sí |  |
-| `familia_botanica` | varchar(100) | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (nombre_normalizado)`
-- Clave primaria: `PRIMARY KEY (id_cultivo)`
-
-### `dim_estacion_ideam`
-
-Estaciones meteorológicas del IDEAM asignadas a un municipio.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_estacion` | varchar(20) | no |  |
-| `nombre_estacion` | varchar(150) | sí |  |
-| `tipo_estacion` | varchar(50) | sí |  |
-| `latitud` | double | sí |  |
-| `longitud` | double | sí |  |
-| `altitud_msnm` | double | sí |  |
-| `id_municipio` | char(5) | sí |  |
-| `estado_activa` | bool | sí | true |
-
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id_estacion)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-
-### `dim_municipio`
-
-Municipios (código DIVIPOLA de 5 dígitos), con departamento, región y centroide.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_municipio` | char(5) | no |  |
-| `nombre_municipio` | varchar(100) | no |  |
-| `id_departamento` | char(2) | no |  |
-| `nombre_departamento` | varchar(100) | no |  |
-| `id_region` | int | sí |  |
-| `latitud_centroide` | double | sí |  |
-| `longitud_centroide` | double | sí |  |
-
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id_municipio)`
-- Clave foránea: `FOREIGN KEY (id_region) REFERENCES dim_region_natural(id_region)`
-
-### `dim_producto_precio`
-
-Productos con precio mayorista SIPSA; `id_cultivo` los enlaza con la EVA cuando hay equivalencia clara.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_producto` | int | no | autoincremental |
-| `nombre` | varchar(100) | no |  |
-| `nombre_normalizado` | varchar(100) | no |  |
-| `grupo` | varchar(60) | sí |  |
-| `id_cultivo` | int | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (nombre_normalizado)`
-- Clave primaria: `PRIMARY KEY (id_producto)`
-- Clave foránea: `FOREIGN KEY (id_cultivo) REFERENCES dim_cultivo(id_cultivo)`
+---
 
 ### `dim_region_natural`
 
-Regiones naturales de Colombia (Andina, Caribe, Pacífico, Orinoquía, Amazonía).
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_region` | SERIAL (PK) | No | Identificador único de la región natural |
+| `nombre_region` | VARCHAR(50) | No | Nombre de la región: Andina, Caribe, Pacífico, Orinoquía, Amazonía |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_region` | int | no | autoincremental |
-| `nombre_region` | varchar(50) | no |  |
+**Valores posibles:**
 
-Restricciones:
-- Único: `UNIQUE (nombre_region)`
-- Clave primaria: `PRIMARY KEY (id_region)`
+| id_region | nombre_region |
+|-----------|--------------|
+| 1 | Andina |
+| 2 | Caribe |
+| 3 | Pacífico |
+| 4 | Orinoquía |
+| 5 | Amazonía |
+
+---
+
+### `dim_municipio`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_municipio` | CHAR(5) (PK) | No | Código DIVIPOLA oficial del municipio (ej. `11001` para Bogotá) |
+| `nombre_municipio` | VARCHAR(100) | No | Nombre oficial del municipio |
+| `id_departamento` | CHAR(2) | No | Primeros 2 dígitos del código DIVIPOLA (código del departamento) |
+| `nombre_departamento` | VARCHAR(100) | No | Nombre oficial del departamento |
+| `id_region` | INT (FK) | Sí | Referencia a `dim_region_natural.id_region` |
+| `latitud_centroide` | DOUBLE PRECISION | Sí | Latitud de la cabecera municipal según DIVIPOLA (WGS84) |
+| `longitud_centroide` | DOUBLE PRECISION | Sí | Longitud de la cabecera municipal según DIVIPOLA (WGS84) |
+| `altitud_msnm` | DOUBLE PRECISION | Sí | Altitud de la cabecera, en metros (Copernicus DEM de 90 m) |
+
+---
 
 ### `dim_tiempo`
 
-Un registro por mes (primer día); marca los años El Niño derivados del ONI.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_tiempo` | SERIAL (PK) | No | Identificador secuencial único del período |
+| `fecha` | DATE | No | Primer día del mes (ej. `2024-01-01`) — UNIQUE |
+| `anio` | SMALLINT | No | Año (ej. `2024`) |
+| `mes` | SMALLINT | No | Mes 1–12 |
+| `trimestre` | SMALLINT | No | Trimestre 1–4 |
+| `semestre` | CHAR(1) | No | `A` (Ene–Jun) o `B` (Jul–Dic) |
+| `nombre_mes` | VARCHAR(20) | No | Nombre del mes en español (ej. `Enero`) |
+| `es_anio_nino` | BOOLEAN | No | `TRUE` si ese año fue clasificado como El Niño según NOAA |
+| `es_cierre_anual` | BOOLEAN | No | `TRUE` en diciembre: el período al que se asignan los datos anuales |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_tiempo` | int | no | autoincremental |
-| `fecha` | date | no |  |
-| `anio` | smallint | no |  |
-| `mes` | smallint | no |  |
-| `trimestre` | smallint | no |  |
-| `semestre` | char(1) | no |  |
-| `nombre_mes` | varchar(20) | no |  |
-| `es_anio_nino` | bool | no | false |
+---
 
-Restricciones:
-- Único: `UNIQUE (fecha)`
-- Clave primaria: `PRIMARY KEY (id_tiempo)`
+### `dim_cultivo`
 
-## Hechos
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_cultivo` | SERIAL (PK) | No | Identificador único del cultivo |
+| `nombre_cultivo` | VARCHAR(100) | No | Nombre del cultivo tal como viene de la fuente |
+| `nombre_normalizado` | VARCHAR(100) | No | Nombre en mayúsculas sin tildes — UNIQUE (ej. `MAIZ`) |
+| `tipo_ciclo` | VARCHAR(20) | Sí | `transitorio` o `permanente` |
+| `familia_botanica` | VARCHAR(100) | Sí | Grupo de cultivo (ej. `Cereales`, `Frutas`) |
 
-### `fact_alerta_enso`
+---
 
-Fase ENSO por trimestre y región, con ONI, SPI y anomalía de precipitación.
+### `dim_estacion_ideam`
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_tiempo` | int | no |  |
-| `id_region` | int | no |  |
-| `fase_enso` | varchar(20) | sí |  |
-| `indice_spi` | double | sí |  |
-| `anomalia_precipitacion_pct` | double | sí |  |
-| `probabilidad_deficit_hidrico` | double | sí |  |
-| `probabilidad_exceso_hidrico` | double | sí |  |
-| `fuente_origen` | varchar(100) | sí |  |
-| `es_sintetico` | bool | no | false |
-| `indice_oni` | double | sí |  |
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_estacion` | VARCHAR(20) (PK) | No | Código único de la estación IDEAM |
+| `nombre_estacion` | VARCHAR(150) | Sí | Nombre oficial de la estación |
+| `tipo_estacion` | VARCHAR(50) | Sí | Categoría: `Climatológica`, `Pluviométrica`, `Hidrológica`, etc. |
+| `latitud` | DOUBLE PRECISION | Sí | Latitud geográfica de la estación (WGS84) |
+| `longitud` | DOUBLE PRECISION | Sí | Longitud geográfica de la estación (WGS84) |
+| `altitud_msnm` | DOUBLE PRECISION | Sí | Altitud en metros sobre el nivel del mar |
+| `id_municipio` | CHAR(5) (FK) | Sí | Municipio que declara el IDEAM; si el nombre no se reconoce, el de la cabecera más cercana |
+| `estado_activa` | BOOLEAN | Sí | `TRUE` si la estación está activa actualmente |
 
-Restricciones:
-- Único: `UNIQUE (id_tiempo, id_region)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_region) REFERENCES dim_region_natural(id_region)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
+---
 
-### `fact_aptitud_suelo`
+### `dim_central_abastos`
 
-Clase de aptitud de suelo por municipio × cultivo (UPRA/SIPRA; hoy sin fuente activa).
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_central` | SERIAL (PK) | No | Identificador único de la central de abastos |
+| `nombre_central` | VARCHAR(150) | No | Nombre del mercado en el SIPSA (ej. `Bogotá, D.C., Corabastos`) |
+| `ciudad` | VARCHAR(100) | No | Ciudad donde se ubica |
+| `id_municipio` | CHAR(5) (FK) | Sí | Municipio asociado |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_municipio` | char(5) | no |  |
-| `id_cultivo` | int | sí |  |
-| `clase_aptitud` | varchar(20) | sí |  |
+---
 
-Restricciones:
-- Único: `UNIQUE (id_municipio, id_cultivo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_cultivo) REFERENCES dim_cultivo(id_cultivo)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
+## Tablas de Hechos (Fact Tables)
 
-### `fact_censo_agropecuario`
-
-Uso del suelo por municipio del Censo Nacional Agropecuario (DANE).
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_municipio` | char(5) | no |  |
-| `anio_censo` | smallint | no |  |
-| `area_cultivos_permanentes_ha` | double | sí |  |
-| `area_cultivos_transitorios_ha` | double | sí |  |
-| `area_pastos_ha` | double | sí |  |
-| `area_rastrojo_ha` | double | sí |  |
-| `area_agricola_ha` | double | sí |  |
-| `area_infraestructura_ha` | double | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (id_municipio, anio_censo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-
-### `fact_clima_mensual`
-
-Clima mensual por estación IDEAM: lluvia, temperatura, humedad, brillo solar.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_estacion` | varchar(20) | no |  |
-| `id_municipio` | char(5) | no |  |
-| `id_tiempo` | int | no |  |
-| `precipitacion_mm` | double | sí |  |
-| `temperatura_media_c` | double | sí |  |
-| `temperatura_max_c` | double | sí |  |
-| `temperatura_min_c` | double | sí |  |
-| `humedad_relativa_pct` | double | sí |  |
-| `brillo_solar_horas_dia` | double | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (id_estacion, id_tiempo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_estacion) REFERENCES dim_estacion_ideam(id_estacion)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
-
-### `fact_precio_diario`
-
-Precio mayorista diario por mercado × producto (SIPSA): promedio, mínimo y máximo por kilo.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | bigint | no | autoincremental |
-| `id_central` | int | no |  |
-| `id_producto` | int | no |  |
-| `fecha` | date | no |  |
-| `precio_min_kg` | double | sí |  |
-| `precio_max_kg` | double | sí |  |
-| `precio_prom_kg` | double | no |  |
-| `fuente` | varchar(10) | no | 'soap'::character varying |
-| `ingested_at` | timestamptz | no | now() |
-
-Restricciones:
-- Único: `UNIQUE (id_central, id_producto, fecha)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_central) REFERENCES dim_central_abastos(id_central)`
-- Clave foránea: `FOREIGN KEY (id_producto) REFERENCES dim_producto_precio(id_producto)`
-
-### `fact_precios_insumos`
-
-Precios de insumos agrícolas (IPIA, DANE).
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_tiempo` | int | no |  |
-| `tipo_insumo` | varchar(50) | sí |  |
-| `nombre_insumo` | varchar(100) | sí |  |
-| `precio_cop_unidad` | double | sí |  |
-| `unidad_medida` | varchar(20) | sí |  |
-| `id_region` | int | sí |  |
-| `fuente_origen` | varchar(100) | sí |  |
-| `es_sintetico` | bool | no | false |
-
-Restricciones:
-- Único: `UNIQUE (id_tiempo, tipo_insumo, nombre_insumo, id_region)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_region) REFERENCES dim_region_natural(id_region)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
-
-### `fact_precios_mayoristas`
-
-Precios mayoristas mensuales por mercado × cultivo (tabla histórica anterior a la diaria).
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_central` | int | no |  |
-| `id_cultivo` | int | no |  |
-| `id_tiempo` | int | no |  |
-| `precio_min_cop_kg` | double | sí |  |
-| `precio_max_cop_kg` | double | sí |  |
-| `precio_promedio_cop_kg` | double | sí |  |
-| `volumen_abastecimiento_ton` | double | sí |  |
-
-Restricciones:
-- Único: `UNIQUE (id_central, id_cultivo, id_tiempo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_central) REFERENCES dim_central_abastos(id_central)`
-- Clave foránea: `FOREIGN KEY (id_cultivo) REFERENCES dim_cultivo(id_cultivo)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
+---
 
 ### `fact_produccion_agricola`
 
-Producción anual por municipio × cultivo: áreas, toneladas y rendimiento (t/ha). Fuente: EVA (datos.gov.co).
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio de la cosecha |
+| `id_cultivo` | INT (FK) | No | Cultivo cosechado |
+| `id_tiempo` | INT (FK) | No | Período (año del registro) |
+| `area_sembrada_ha` | DOUBLE PRECISION | Sí | Hectáreas sembradas ese año |
+| `area_cosechada_ha` | DOUBLE PRECISION | Sí | Hectáreas efectivamente cosechadas |
+| `produccion_total_ton` | DOUBLE PRECISION | Sí | Producción total en toneladas |
+| `rendimiento_t_ha` | DOUBLE PRECISION | Sí | Producción entre área cosechada, en t/ha. Vacío si ese año no hubo cosecha |
+| `fuente_origen` | VARCHAR(50) | Sí | Fuente del dato |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_municipio` | char(5) | no |  |
-| `id_cultivo` | int | no |  |
-| `id_tiempo` | int | no |  |
-| `area_sembrada_ha` | double | sí |  |
-| `area_cosechada_ha` | double | sí |  |
-| `produccion_total_ton` | double | sí |  |
-| `rendimiento_t_ha` | double | sí |  |
-| `fuente_origen` | varchar(50) | sí |  |
+**Restricción única**: `(id_municipio, id_cultivo, id_tiempo)`
 
-Restricciones:
-- Único: `UNIQUE (id_municipio, id_cultivo, id_tiempo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_cultivo) REFERENCES dim_cultivo(id_cultivo)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
+---
 
-## Modelos y predicciones
+### `fact_clima_mensual`
 
-### `informe_precio_diario`
+Lluvia **medida** en estaciones automáticas del IDEAM. Solo están los meses completos y creíbles.
 
-Informe diario de precios (JSON) generado tras cada carga.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_estacion` | VARCHAR(20) (FK) | No | Estación del IDEAM |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio de la estación |
+| `id_tiempo` | INT (FK) | No | Mes |
+| `precipitacion_mm` | DOUBLE PRECISION | Sí | Lluvia medida, en milímetros |
+| `temperatura_media_c` | DOUBLE PRECISION | Sí | Temperatura media **estimada** en el punto de la estación, en °C |
+| `temperatura_max_c` | DOUBLE PRECISION | Sí | Máxima media estimada, en °C |
+| `temperatura_min_c` | DOUBLE PRECISION | Sí | Mínima media estimada, en °C |
+| `humedad_relativa_pct` | DOUBLE PRECISION | Sí | Humedad relativa estimada (%) |
+| `brillo_solar_horas_dia` | DOUBLE PRECISION | Sí | Horas de sol al día, estimadas |
+| `temperatura_estimada` | BOOLEAN | No | `TRUE`: temperatura, humedad y brillo solar son estimados, no medidos |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `fecha` | date | no |  |
-| `payload` | jsonb | no |  |
-| `generado_at` | timestamptz | no | now() |
+**Restricción única**: `(id_estacion, id_tiempo)`
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (fecha)`
+---
+
+### `fact_clima_municipio`
+
+Clima mensual completo en la cabecera de cada municipio. Es una **estimación**: [Datos](alpa/datos.md) explica el método y su error.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_municipio` | CHAR(5) (PK, FK) | No | Municipio |
+| `id_tiempo` | INT (PK, FK) | No | Mes |
+| `precipitacion_mm` | DOUBLE PRECISION | No | Lluvia del mes, en milímetros (CHIRPS v3) |
+| `precipitacion_normal_mm` | DOUBLE PRECISION | No | Lluvia promedio de ese mes entre 1991 y 2020 |
+| `spi_3` | DOUBLE PRECISION | No | Índice Estandarizado de Precipitación de tres meses: por debajo de −1 hay sequía |
+| `clase_spi` | VARCHAR(30) | No | Clase del SPI según la OMM, de `Sequía extrema` a `Extremadamente húmedo` |
+| `percentil_lluvia_3m` | DOUBLE PRECISION | No | De cada 100 años normales, en cuántos llueve eso o menos en los mismos tres meses |
+| `temperatura_media_c` | DOUBLE PRECISION | No | Temperatura media, en °C |
+| `temperatura_max_c` | DOUBLE PRECISION | No | Promedio de las máximas diarias, en °C |
+| `temperatura_min_c` | DOUBLE PRECISION | No | Promedio de las mínimas diarias, en °C |
+| `anomalia_temperatura_c` | DOUBLE PRECISION | No | Diferencia con la temperatura normal de ese mes (1991-2020) |
+| `humedad_relativa_pct` | DOUBLE PRECISION | No | Humedad relativa media (%) |
+| `brillo_solar_horas_dia` | DOUBLE PRECISION | No | Horas de sol al día |
+
+---
+
+### `dim_producto_mayorista`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_producto` | SERIAL (PK) | No | Identificador del producto |
+| `nombre_producto` | VARCHAR(100) | No | Nombre en el SIPSA, por ejemplo `Papa criolla` — UNIQUE |
+| `id_cultivo` | INT (FK) | No | Cultivo de la EVA al que corresponde, por ejemplo `Papa` |
+
+---
+
+### `fact_precios_mayoristas`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_central` | INT (FK) | No | Mercado donde se reportó el precio |
+| `id_producto` | INT (FK) | No | Producto del SIPSA |
+| `id_cultivo` | INT (FK) | No | Cultivo de ese producto |
+| `id_tiempo` | INT (FK) | No | Mes |
+| `precio_min_cop_kg` | DOUBLE PRECISION | Sí | Precio más bajo del mes, en COP/kg |
+| `precio_max_cop_kg` | DOUBLE PRECISION | Sí | Precio más alto del mes, en COP/kg |
+| `precio_promedio_cop_kg` | DOUBLE PRECISION | Sí | Precio promedio del mes, en COP/kg |
+
+**Restricción única**: `(id_central, id_producto, id_tiempo)`
+
+---
+
+### `fact_abastecimiento`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_central` | INT (PK, FK) | No | Mercado al que llegó el producto |
+| `id_producto` | INT (PK, FK) | No | Producto del SIPSA |
+| `id_tiempo` | INT (PK, FK) | No | Mes |
+| `toneladas` | DOUBLE PRECISION | No | Toneladas que ingresaron ese mes |
+
+---
+
+### `fact_aptitud_suelo`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio evaluado |
+| `id_cultivo` | INT (FK) | Sí | Cultivo evaluado |
+| `clase_aptitud` | VARCHAR(20) | Sí | `alta`, `moderada`, `marginal` o `no_apta`: la clase que ocupa más área del municipio |
+| `alcance` | VARCHAR(100) | Sí | Variedad o sistema que evalúa el mapa, por ejemplo `Aguacate Hass` |
+| `pct_alta` | DOUBLE PRECISION | Sí | Porcentaje del municipio con aptitud alta. Las cinco columnas `pct_` suman 100 |
+| `pct_media` | DOUBLE PRECISION | Sí | Porcentaje con aptitud media |
+| `pct_baja` | DOUBLE PRECISION | Sí | Porcentaje con aptitud baja |
+| `pct_no_apta` | DOUBLE PRECISION | Sí | Porcentaje no apto |
+| `pct_exclusion_legal` | DOUBLE PRECISION | Sí | Porcentaje donde la ley no permite cultivar; en la clase cuenta como no apto |
+
+---
+
+### `fact_censo_agropecuario`
+
+Uso del suelo según el Censo Nacional Agropecuario de 2014, en hectáreas.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio |
+| `id_tiempo` | INT (FK) | Sí | Periodo del censo en el calendario |
+| `anio_censo` | SMALLINT | No | 2014 |
+| `area_total_ha` | DOUBLE PRECISION | Sí | Área rural censada |
+| `area_bosques_ha` | DOUBLE PRECISION | Sí | Bosques naturales |
+| `area_agropecuaria_ha` | DOUBLE PRECISION | Sí | Uso agropecuario: agrícola, pastos, rastrojo e infraestructura |
+| `area_no_agropecuaria_ha` | DOUBLE PRECISION | Sí | Uso no agropecuario |
+| `area_otros_usos_ha` | DOUBLE PRECISION | Sí | Otros usos |
+| `area_pastos_ha` | DOUBLE PRECISION | Sí | Pastos |
+| `area_rastrojo_ha` | DOUBLE PRECISION | Sí | Tierra que se dejó de trabajar y se cubre de maleza |
+| `area_agricola_ha` | DOUBLE PRECISION | Sí | Cultivos, descanso y barbecho |
+| `area_infraestructura_ha` | DOUBLE PRECISION | Sí | Infraestructura agropecuaria |
+| `area_cultivos_ha` | DOUBLE PRECISION | Sí | Cultivos |
+| `area_descanso_ha` | DOUBLE PRECISION | Sí | Tierra en descanso |
+| `area_barbecho_ha` | DOUBLE PRECISION | Sí | Tierra en barbecho |
+
+---
+
+### `fact_alerta_enso`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_tiempo` | INT (FK) | No | Período mensual |
+| `id_region` | INT (FK) | No | Región natural afectada |
+| `fase_enso` | VARCHAR(20) | Sí | `El Niño` (ONI desde +0,5), `La Niña` (hasta −0,5) o `Neutro`, trimestre a trimestre. La NOAA solo declara un episodio tras cinco trimestres seguidos; aquí no se exige |
+| `indice_oni` | DOUBLE PRECISION | Sí | Oceanic Niño Index de NOAA, en °C (≥ 0,5 El Niño; ≤ −0,5 La Niña) |
+| `fuente_origen` | VARCHAR(100) | Sí | Fuente: `NOAA`, `IDEAM`, `sintetico` |
+| `es_sintetico` | BOOLEAN | No | `TRUE` si el dato fue generado sintéticamente para completar brechas |
+
+---
+
+### `fact_precios_insumos`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_tiempo` | INT (FK) | No | Período mensual |
+| `tipo_insumo` | VARCHAR(50) | Sí | `fertilizante`, `herbicida`, `fungicida`, `insecticida` o `agregado` (índices de grupo que publica la UPRA) |
+| `nombre_insumo` | VARCHAR(100) | Sí | Nombre específico del insumo |
+| `precio_cop_unidad` | DOUBLE PRECISION | Sí | Índice de precios, enero de 2021 = 100. **No son pesos**, pese al nombre de la columna |
+| `unidad_medida` | VARCHAR(50) | Sí | `Índice (enero de 2021 = 100)` |
+| `id_region` | INT (FK) | Sí | Región. El índice es nacional: el valor se repite en las cinco |
+| `fuente_origen` | VARCHAR(100) | Sí | Fuente del dato |
+| `es_sintetico` | BOOLEAN | No | `TRUE` si el dato fue generado sintéticamente |
+
+---
+
+## Tablas de Predicciones del Modelo IA
+
+---
 
 ### `model_version`
 
-Versiones de modelos entrenados, con métricas en JSON; `activo` marca la vigente.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_version` | SERIAL (PK) | No | Identificador de versión del modelo |
+| `nombre_modelo` | VARCHAR(100) | No | `xgboost_pronostico`, el único que usa la web. Una base antigua puede tener versiones de modelos retirados |
+| `fecha_entrenamiento` | TIMESTAMPTZ | Sí | Fecha y hora de entrenamiento |
+| `metricas_json` | JSONB | Sí | Errores del modelo y de los métodos sencillos en los mismos casos, cobertura del rango, parámetros y peso de las variables |
+| `activo` | BOOLEAN | No | `TRUE` si es la versión que lee la web. Solo puede haber una por modelo |
+| `fecha_corte` | DATE | Sí | Fecha de la información más reciente que usó el modelo (no es el año pronosticado) |
+| `fuentes` | JSONB | Sí | Lista de `{nombre, fecha_disponible, referencia, fecha_es_consulta}`; la base rechaza listas sin los tres primeros. `fecha_es_consulta` es verdadero si la fuente no declara versión y la fecha es la de la descarga |
+| `commit_codigo` | VARCHAR(40) | Sí | Commit del código que entrenó la versión |
+| `ejecucion` | VARCHAR(200) | Sí | Instancia de ModelArts que la entrenó. Vacío: se entrenó en un equipo. `ensayo-local`: prueba de la imagen de ModelArts en un equipo |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_version` | int | no | autoincremental |
-| `nombre_modelo` | varchar(100) | no |  |
-| `fecha_entrenamiento` | timestamptz | sí | now() |
-| `metricas_json` | jsonb | sí |  |
-| `activo` | bool | no | false |
+---
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id_version)`
+### `pred_pronostico`
 
-### `pred_alerta_climatica`
+Es la tabla que alimenta la ficha municipal.
 
-Nivel de riesgo climático del mes siguiente por municipio (índice por reglas + modelo).
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | BIGSERIAL (PK) | No | Identificador de fila |
+| `id_version` | INT (FK) | No | Versión del modelo que la generó |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio |
+| `id_cultivo` | INT (FK) | No | Cultivo |
+| `anio` | SMALLINT | No | Año pronosticado o evaluado |
+| `tipo` | VARCHAR(12) | No | `backtest` (año ya ocurrido, predicho sin conocerlo) o `pronostico` |
+| `escenario` | VARCHAR(10) | No | `Real` en backtest; `Neutral`, `El Niño` o `La Niña` en pronóstico |
+| `rendimiento_predicho` | DOUBLE PRECISION | No | t/ha |
+| `limite_inferior` / `limite_superior` | DOUBLE PRECISION | Sí | Rango probable del 90 % (t/ha) |
+| `rendimiento_real` | DOUBLE PRECISION | Sí | Valor observado; solo en backtest |
+| `shap_top` | JSONB | Sí | Factores que más pesaron |
+| `referencia_t_ha` | DOUBLE PRECISION | Sí | Último rendimiento observado que el modelo aceptó y que ya se conocía en la fecha de corte; decide la prioridad de revisión |
+| `referencia_anio` | SMALLINT | Sí | Año de esa referencia, siempre anterior a `anio`. Las dos columnas van juntas o vacías |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_municipio` | char(5) | no |  |
-| `id_tiempo` | int | no |  |
-| `nivel_riesgo` | varchar(10) | sí |  |
-| `tipo_evento` | varchar(30) | sí |  |
-| `score_probabilidad` | double | sí |  |
-| `descripcion_generada` | text | sí |  |
-| `activa` | bool | sí | true |
-| `id_version` | int | sí |  |
+**Restricción única**: `(id_version, id_municipio, id_cultivo, anio, escenario)`
 
-Restricciones:
-- Único: `UNIQUE (id_municipio, id_tiempo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
-- Clave foránea: `FOREIGN KEY (id_version) REFERENCES model_version(id_version)`
+---
 
-### `pred_precio`
-
-Pronóstico de precios a 1–10 días hábiles con su confianza.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | bigint | no | autoincremental |
-| `id_central` | int | no |  |
-| `id_producto` | int | no |  |
-| `fecha_objetivo` | date | no |  |
-| `horizonte_dias` | smallint | no |  |
-| `precio_pred_kg` | double | no |  |
-| `p10_kg` | double | sí |  |
-| `p90_kg` | double | sí |  |
-| `metodo` | varchar(30) | no |  |
-| `confianza` | varchar(10) | no | 'media'::character varying |
-| `id_version` | int | sí |  |
-| `generado_at` | timestamptz | no | now() |
-
-Restricciones:
-- Único: `UNIQUE (id_central, id_producto, fecha_objetivo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_central) REFERENCES dim_central_abastos(id_central)`
-- Clave foránea: `FOREIGN KEY (id_producto) REFERENCES dim_producto_precio(id_producto)`
-- Clave foránea: `FOREIGN KEY (id_version) REFERENCES model_version(id_version)`
+Las tres tablas que siguen son de modelos anteriores. La web y los tableros nuevos ya no las usan.
 
 ### `pred_rendimiento`
 
-Predicciones de rendimiento fuera de muestra por municipio × cultivo × año, con intervalo p10–p90 y SHAP.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de predicción |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio de la predicción |
+| `id_cultivo` | INT (FK) | No | Cultivo predicho |
+| `id_tiempo` | INT (FK) | No | Período predicho |
+| `rendimiento_predicho_t_ha` | DOUBLE PRECISION | Sí | Rendimiento predicho por el modelo (t/ha) |
+| `intervalo_confianza_inferior` | DOUBLE PRECISION | Sí | Límite inferior: predicción − MAE |
+| `intervalo_confianza_superior` | DOUBLE PRECISION | Sí | Límite superior: predicción + MAE |
+| `id_version` | INT (FK) | Sí | Versión del modelo que generó la predicción |
+| `shap_top` | JSONB | Sí | Top-3 variables SHAP con sus valores de impacto |
+| `es_anomalia` | BOOLEAN | Sí | `TRUE` si `models/detect_anomalies.py` la marcó como atípica |
+| `anomalia_score` | DOUBLE PRECISION | Sí | Puntaje de esa detección |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_municipio` | char(5) | no |  |
-| `id_cultivo` | int | no |  |
-| `id_tiempo` | int | no |  |
-| `rendimiento_predicho_t_ha` | double | sí |  |
-| `intervalo_confianza_inferior` | double | sí |  |
-| `intervalo_confianza_superior` | double | sí |  |
-| `id_version` | int | sí |  |
-| `shap_top` | jsonb | sí |  |
-| `es_anomalia` | bool | sí | false |
-| `anomalia_score` | numeric | sí |  |
-| `es_holdout` | bool | no | false |
+---
 
-Restricciones:
-- Único: `UNIQUE (id_municipio, id_cultivo, id_tiempo)`
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_cultivo) REFERENCES dim_cultivo(id_cultivo)`
-- Clave foránea: `FOREIGN KEY (id_municipio) REFERENCES dim_municipio(id_municipio)`
-- Clave foránea: `FOREIGN KEY (id_tiempo) REFERENCES dim_tiempo(id_tiempo)`
-- Clave foránea: `FOREIGN KEY (id_version) REFERENCES model_version(id_version)`
+### `pred_alerta_climatica`
 
-## Operación y observabilidad
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de alerta |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio afectado |
+| `id_tiempo` | INT (FK) | No | Período de la alerta |
+| `nivel_riesgo` | VARCHAR(10) | Sí | `BAJO`, `MEDIO` o `ALTO` |
+| `tipo_evento` | VARCHAR(30) | Sí | Descripción del tipo de evento climático |
+| `score_probabilidad` | DOUBLE PRECISION | Sí | Probabilidad del evento (0–1) |
+| `descripcion_generada` | TEXT | Sí | Texto descriptivo generado automáticamente de la alerta |
+| `activa` | BOOLEAN | Sí | `TRUE` si la alerta está vigente |
+| `id_version` | INT (FK) | Sí | Versión del modelo |
 
-### `chat_message`
+---
 
-Mensajes de cada sesión del asistente.
+### `pred_clima_forecast`
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `id_session` | uuid | no |  |
-| `role` | varchar(15) | no |  |
-| `content` | text | sí |  |
-| `metadata` | jsonb | sí |  |
-| `creada_at` | timestamptz | no | now() |
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador de fila |
+| `id_municipio` | CHAR(5) (FK) | No | Municipio |
+| `fecha` | DATE | No | Mes estimado |
+| `horizonte_meses` | SMALLINT | No | Meses de anticipación |
+| `precipitacion_mm` | DOUBLE PRECISION | Sí | Lluvia estimada |
+| `temperatura_med_c` | DOUBLE PRECISION | Sí | Temperatura media estimada |
+| `metodo` | VARCHAR(50) | No | Cómo se calculó |
+| `fecha_calculo` | TIMESTAMPTZ | No | Cuándo se calculó |
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id)`
-- Clave foránea: `FOREIGN KEY (id_session) REFERENCES chat_session(id_session) ON DELETE CASCADE`
+---
 
-### `chat_rate`
+## Tablas del Asistente IA
 
-Contadores diarios del asistente (por IP con hash y global) para limitar el gasto.
+---
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `clave` | text | no |  |
-| `dia` | date | no |  |
-| `n` | int | no | 0 |
-
-Restricciones:
-- Clave primaria: `PRIMARY KEY (clave, dia)`
+La web ya no escribe en `chat_session` ni en `chat_message`: guardaba preguntas que nada leía. Las tablas siguen por compatibilidad con la versión anterior, y lo que tengan se borra a mano cuando el equipo lo decida. `chat_rate` sí se usa, para el límite diario.
 
 ### `chat_session`
 
-Sesiones del asistente conversacional.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_session` | UUID (PK) | No | Identificador único de la sesión de chat |
+| `user_label` | VARCHAR(120) | Sí | Etiqueta o nombre del usuario |
+| `creada_at` | TIMESTAMPTZ | No | Fecha y hora de creación de la sesión |
+| `ultima_at` | TIMESTAMPTZ | No | Fecha y hora del último mensaje |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_session` | uuid | no |  |
-| `user_label` | varchar(120) | sí |  |
-| `creada_at` | timestamptz | no | now() |
-| `ultima_at` | timestamptz | no | now() |
+---
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id_session)`
+### `chat_message`
 
-### `extraction_report`
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador del mensaje |
+| `id_session` | UUID (FK) | No | Sesión a la que pertenece el mensaje |
+| `role` | VARCHAR(15) | No | `user`, `assistant` o `tool` |
+| `content` | TEXT | Sí | Contenido del mensaje |
+| `metadata` | JSONB | Sí | Metadatos del mensaje (context, tool_calls, etc.) |
+| `creada_at` | TIMESTAMPTZ | No | Fecha y hora del mensaje |
 
-Último reporte de completitud de cada fuente al extraerla.
+---
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `fuente` | varchar(100) | no |  |
-| `uri` | text | sí |  |
-| `filas` | int | sí |  |
-| `columnas` | int | sí |  |
-| `duplicados` | int | sí |  |
-| `completitud_pct` | jsonb | sí |  |
-| `extraido_at` | timestamptz | sí |  |
-| `sincronizado_at` | timestamptz | no | now() |
+### `chat_rate`
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (fuente)`
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `clave` | TEXT (PK) | No | `global` o el hash con sal de la IP (la IP no se guarda) |
+| `dia` | DATE (PK) | No | Día del conteo |
+| `n` | INT | No | Mensajes contados; `global` no incluye los rechazados por el límite de un visitante |
 
-### `ingest_run`
+---
 
-Bitácora de ejecuciones: cada etapa del pipeline y cada job de precios (estado, filas, fecha del dato).
+## Procedencia
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | int | no | autoincremental |
-| `fuente` | varchar(30) | no |  |
-| `started_at` | timestamptz | no | now() |
-| `finished_at` | timestamptz | sí |  |
-| `status` | varchar(20) | no | 'running'::character varying |
-| `filas_nuevas` | int | sí |  |
-| `fecha_dato_max` | date | sí |  |
-| `source_last_modified` | timestamptz | sí |  |
-| `source_ref` | varchar(200) | sí |  |
-| `error` | text | sí |  |
+---
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id)`
+### `fuente_dato`
 
-### `quality_check_run`
+Una fila por fuente, con lo que se sabe de su última carga. De aquí salen `/api/catalogo`, `/api/calidad` y la procedencia de cada versión del modelo.
 
-Resultados históricos de los controles de calidad de datos.
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_fuente` | VARCHAR(40) (PK) | No | Identificador en datos.gov.co o nombre corto (`ONI`, `SIPSA`, `SIPRA`) |
+| `nombre` | TEXT | No | Nombre de la fuente |
+| `entidad` | TEXT | No | Quién la publica |
+| `referencia` | TEXT | No | Página o archivo de donde se descargó |
+| `licencia` | TEXT | Sí | Licencia declarada |
+| `tabla` | VARCHAR(63) | Sí | Tabla que alimenta |
+| `nivel` | TEXT | Sí | Detalle geográfico: municipio, estación, central de abastos, país |
+| `periodo` | TEXT | Sí | Periodo que cubren los datos, por ejemplo `2019-2025` |
+| `unidad` | TEXT | Sí | Unidad de la variable principal |
+| `fecha_version` | DATE | Sí | Última actualización que declara la fuente. Si no declara ninguna, la fecha de descarga |
+| `fecha_disponible` | DATE | Sí | Desde cuándo estaba disponible esa versión; respalda la fecha de corte del modelo |
+| `fecha_descarga` | DATE | No | Cuándo se descargó |
+| `filas_origen` | BIGINT | Sí | Filas descargadas |
+| `sha256` | CHAR(64) | Sí | Huella del archivo, para repetir la carga con los mismos datos |
+| `es_sintetico` | BOOLEAN | No | `TRUE` si no son datos reales; la API no los publica ni los cuenta |
+| `calidad` | JSONB | Sí | `{completitud_pct: {columna: %}, duplicados: n}` |
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id` | bigint | no | autoincremental |
-| `ejecutado_at` | timestamptz | no | now() |
-| `indicador` | varchar(80) | no |  |
-| `descripcion` | text | sí |  |
-| `valor` | double | sí |  |
-| `estado` | varchar(12) | no |  |
+---
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (id)`
+## Control de migraciones
 
-### `schema_migrations`
+`schema_migrations` registra las migraciones aplicadas y `schema_repetibles` las vistas y permisos. Se administran con `python -m load.migrate`: ver [Base de datos](alpa/base-de-datos.md).
 
-Migraciones de esquema aplicadas y su checksum.
+---
 
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `version` | text | no |  |
-| `archivo` | text | no |  |
-| `checksum` | text | no |  |
-| `repetible` | bool | no | false |
-| `aplicada_at` | timestamptz | no | now() |
+## Vistas SQL (Power BI)
 
-Restricciones:
-- Clave primaria: `PRIMARY KEY (version)`
+Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocurre. La guía para armar tableros está en
+[POWERBI_INTEGRATION.md](../web/POWERBI_INTEGRATION.md).
 
-## Vistas
-
-### `v_alertas_climaticas`
-
-Vista para Power BI: alertas climáticas activas.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `codigo_divipola` | char(5) | sí |  |
-| `nombre_municipio` | varchar(100) | sí |  |
-| `nombre_departamento` | varchar(100) | sí |  |
-| `nombre_region` | varchar(50) | sí |  |
-| `latitud_centroide` | double | sí |  |
-| `longitud_centroide` | double | sí |  |
-| `anio` | smallint | sí |  |
-| `mes` | smallint | sí |  |
-| `nombre_mes` | varchar(20) | sí |  |
-| `nivel_riesgo` | varchar(10) | sí |  |
-| `tipo_evento` | varchar(30) | sí |  |
-| `score_probabilidad` | double | sí |  |
-| `descripcion_generada` | text | sí |  |
-| `nombre_modelo` | varchar(100) | sí |  |
-
-### `v_dashboard_agro`
-
-Vista para Power BI: producción anual con clima anual del municipio.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `codigo_divipola` | char(5) | sí |  |
-| `nombre_municipio` | varchar(100) | sí |  |
-| `nombre_departamento` | varchar(100) | sí |  |
-| `nombre_region` | varchar(50) | sí |  |
-| `latitud_centroide` | double | sí |  |
-| `longitud_centroide` | double | sí |  |
-| `nombre_cultivo` | varchar(100) | sí |  |
-| `tipo_ciclo` | varchar(20) | sí |  |
-| `anio` | smallint | sí |  |
-| `area_sembrada_ha` | double | sí |  |
-| `area_cosechada_ha` | double | sí |  |
-| `produccion_total_ton` | double | sí |  |
-| `rendimiento_t_ha` | double | sí |  |
-| `precipitacion_mm_prom` | double | sí |  |
-| `precipitacion_mm_total` | double | sí |  |
-| `temperatura_media_c` | double | sí |  |
-| `temperatura_max_c` | double | sí |  |
-| `temperatura_min_c` | double | sí |  |
-| `humedad_relativa_pct` | double | sí |  |
-| `brillo_solar_horas_dia` | double | sí |  |
-
-### `v_monitor_climatico`
-
-Vista para Power BI: clima mensual con fase ENSO.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `codigo_divipola` | char(5) | sí |  |
-| `nombre_municipio` | varchar(100) | sí |  |
-| `nombre_departamento` | varchar(100) | sí |  |
-| `nombre_region` | varchar(50) | sí |  |
-| `latitud_centroide` | double | sí |  |
-| `longitud_centroide` | double | sí |  |
-| `nombre_estacion` | varchar(150) | sí |  |
-| `anio` | smallint | sí |  |
-| `mes` | smallint | sí |  |
-| `nombre_mes` | varchar(20) | sí |  |
-| `trimestre` | smallint | sí |  |
-| `precipitacion_mm` | double | sí |  |
-| `temperatura_media_c` | double | sí |  |
-| `temperatura_max_c` | double | sí |  |
-| `temperatura_min_c` | double | sí |  |
-| `humedad_relativa_pct` | double | sí |  |
-| `brillo_solar_horas_dia` | double | sí |  |
-| `fase_enso` | varchar(20) | sí |  |
-| `indice_spi` | double | sí |  |
-| `es_anio_nino` | bool | sí |  |
-
-### `v_precio_actual`
-
-Último precio por mercado × producto con variación diaria y de 7 días (la usa la pestaña Precios).
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `id_central` | int | sí |  |
-| `mercado` | varchar(150) | sí |  |
-| `ciudad` | varchar(100) | sí |  |
-| `id_municipio` | char(5) | sí |  |
-| `id_departamento` | char(2) | sí |  |
-| `departamento` | varchar(100) | sí |  |
-| `id_producto` | int | sí |  |
-| `producto` | varchar(100) | sí |  |
-| `grupo` | varchar(60) | sí |  |
-| `fecha` | date | sí |  |
-| `precio_prom_kg` | double | sí |  |
-| `precio_min_kg` | double | sí |  |
-| `precio_max_kg` | double | sí |  |
-| `precio_anterior` | double | sí |  |
-| `fecha_anterior` | date | sí |  |
-| `var_dia_pct` | double | sí |  |
-| `precio_7d` | double | sí |  |
-| `var_7d_pct` | double | sí |  |
-| `dias_atraso` | int | sí |  |
-
-### `v_predicciones_modelo`
-
-Vista para Power BI: predicciones frente a rendimiento real y metadatos del modelo.
-
-| Columna | Tipo | Nulo | Por defecto |
-|---|---|---|---|
-| `codigo_divipola` | char(5) | sí |  |
-| `nombre_municipio` | varchar(100) | sí |  |
-| `nombre_departamento` | varchar(100) | sí |  |
-| `nombre_region` | varchar(50) | sí |  |
-| `latitud_centroide` | double | sí |  |
-| `longitud_centroide` | double | sí |  |
-| `nombre_cultivo` | varchar(100) | sí |  |
-| `anio` | smallint | sí |  |
-| `rendimiento_real` | double | sí |  |
-| `rendimiento_predicho` | double | sí |  |
-| `error_absoluto` | double | sí |  |
-| `intervalo_confianza_inferior` | double | sí |  |
-| `intervalo_confianza_superior` | double | sí |  |
-| `nombre_modelo` | varchar(100) | sí |  |
-| `metricas_json` | jsonb | sí |  |
-| `fecha_entrenamiento` | timestamptz | sí |  |
+| Vista | Una fila por | Contenido |
+|-------|--------------|-----------|
+| `v_municipio` | municipio | Nombre, departamento, región, coordenadas y altitud |
+| `v_dashboard_agro` | municipio, cultivo y año | Área, producción, rendimiento y clima de ese año |
+| `v_clima_municipal` | municipio y mes | Lluvia, sequía, temperatura, humedad, sol y fase de El Niño |
+| `v_monitor_climatico` | estación y mes | Lluvia medida por el IDEAM |
+| `v_enso_mensual` | mes | Fase de El Niño / La Niña e índice ONI |
+| `v_alertas_climaticas` | municipio y mes | Nivel de riesgo (`BAJO`, `MEDIO`, `ALTO`) por sequía o exceso de lluvia, según el SPI |
+| `v_pronosticos` | municipio, cultivo, año y escenario | Pronóstico, rango, referencia y prioridad de revisión |
+| `v_predicciones_modelo` | municipio, cultivo y año | Real y pronosticado de la versión activa |
+| `v_metricas_modelo` | horizonte, grupo de casos y método | Error del modelo y de dos métodos sencillos en los mismos casos |
+| `v_cobertura_modelo` | horizonte y año | Parte de los valores reales que cayó dentro del rango |
+| `v_precios_mayoristas` | mercado, producto y mes | Precio en COP/kg |
+| `v_abastecimiento` | mercado, producto y mes | Toneladas que ingresaron |
+| `v_precios_insumos` | insumo y mes | Índice de precios (enero de 2021 = 100) |
+| `v_aptitud_suelo` | municipio y cultivo | Clase de aptitud y porcentajes |
+| `v_censo_agropecuario` | municipio | Uso del suelo en 2014 |

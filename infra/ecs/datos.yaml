@@ -1,0 +1,20 @@
+# Trae los datos de otra base de Alpa a la base de la demo. Se usa una vez, antes de publicar la web:
+#   docker compose -f datos.yaml run --rm datos
+# La copia intermedia se queda dentro del contenedor y se borra con él.
+name: alpa-demo
+
+services:
+  datos:
+    image: postgres:${POSTGRES_COPIA:-16}-alpine   # la misma versión mayor que RDS
+    entrypoint: [bash, /copiar-datos.sh]
+    environment:
+      ORIGEN:                                   # se toman de la terminal
+      CLAVE_ORIGEN:
+      CLAVE_DESTINO:
+      DB_HOST: ${DB_HOST:?falta en .env}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:?falta en .env}
+      DB_SSL: ${DB_SSL:?falta en .env}
+    volumes:
+      - ./copiar-datos.sh:/copiar-datos.sh:ro
+      - ./rds-ca.pem:/rds-ca.pem:ro

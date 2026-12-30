@@ -1,22 +1,28 @@
 """
-train_alerta_climatica.py — Alerta climática ANTICIPADA (riesgo del mes siguiente) por municipio.
+train_alerta_climatica.py — Clasificador de Riesgo Climático AgroIA Colombia
 
-Qué cambió y por qué
-- Antes: el "riesgo" se etiquetaba con una regla y el clasificador aprendía esa misma regla desde las mismas
-  columnas (evaluación circular: F1 alto no significaba nada) con split aleatorio y vacíos rellenados con 0.
-- Ahora:
-    * `_etiquetar_riesgo` es un ÍNDICE DE RIESGO POR REGLAS del mes observado (documentado, no un modelo).
-    * El modelo predice el índice del MES SIGUIENTE a partir de lo observado hasta el mes actual:
-      es un pronóstico real, evaluado con corte TEMPORAL (últimos meses fuera del entrenamiento) y
-      comparado con la línea base "el mes siguiente repetirá el nivel actual" (persistencia).
-    * Los vacíos se quedan como NaN (nunca 0) y solo se puntúan las reglas con datos disponibles.
-- pred_alerta_climatica: `activa` = TRUE solo para el pronóstico vigente del mes siguiente al último mes
-  con datos; los meses de prueba se guardan como historial fuera de muestra (activa = FALSE).
+Genera alertas de nivel BAJO / MEDIO / ALTO por municipio y periodo,
+cruzando datos climáticos IDEAM con la fase ENSO activa.
 
-Uso:  python -m models.train_alerta_climatica
+Escribe resultados en:
+    - model_version     (registro de la versión con métricas)
+    - pred_alerta_climatica (predicciones por municipio/tiempo)
+
+Correcciones aplicadas:
+  - Corrección 3.7 v2 (2026-04-29): Eliminación completa de sesgo circular.
+    1. Expanding window z-score (no look-ahead).
+    2. Ratio cosechada/sembrada como etiqueta primaria de fallback.
+    3. Heurística ELIMINADA — filas sin etiqueta se descartan.
+    4. Features fantasma (anomalia_pct, prob_deficit, prob_exceso) eliminadas.
+    5. Agregación mensual→anual antes del merge con etiquetas.
+    6. Split temporal (últimos 2 años como test).
+
+Uso:
+    python -m models.train_alerta_climatica
 """
 import json
 import logging
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -25,243 +31,488 @@ from load.db import get_engine
 
 logger = logging.getLogger(__name__)
 
-MESES_PRUEBA = 6
-ETIQUETAS = {0: "BAJO", 1: "MEDIO", 2: "ALTO"}
-NOMBRE_MODELO = "xgboost_alerta_anticipada"
-NOMBRE_BASE = "persistencia_alerta"
-
-# Un solo registro por municipio y mes: promedio entre estaciones
-TRAIN_SQL = """
-SELECT fc.id_municipio, fc.id_tiempo, dt.anio, dt.mes,
-       AVG(fc.precipitacion_mm)       AS precipitacion_mm,
-       AVG(fc.temperatura_media_c)    AS temperatura_media_c,
-       MAX(fc.temperatura_max_c)      AS temperatura_max_c,
-       MIN(fc.temperatura_min_c)      AS temperatura_min_c,
-       AVG(fc.humedad_relativa_pct)   AS humedad_relativa_pct,
-       AVG(fc.brillo_solar_horas_dia) AS brillo_solar_horas_dia,
-       MAX(ae.fase_enso)              AS fase_enso,
-       AVG(ae.indice_oni)             AS indice_oni,
-       AVG(ae.indice_spi)             AS indice_spi,
-       AVG(ae.anomalia_precipitacion_pct) AS anomalia_precipitacion_pct
+# ── SQL para construir el dataset climático MENSUAL ─────────────────────────
+CLIMA_MENSUAL_SQL = """
+SELECT
+    fc.id_municipio,
+    fc.id_tiempo,
+    dt.anio,
+    dt.mes,
+    fc.precipitacion_mm,
+    fc.temperatura_media_c,
+    fc.temperatura_max_c,
+    fc.temperatura_min_c,
+    fc.humedad_relativa_pct,
+    fc.brillo_solar_horas_dia,
+    COALESCE(ae.fase_enso, 'Neutro') AS fase_enso,
+    COALESCE(ae.indice_oni, 0)       AS indice_oni
 FROM fact_clima_mensual fc
-JOIN dim_tiempo dt   ON dt.id_tiempo = fc.id_tiempo
-JOIN dim_municipio m ON m.id_municipio = fc.id_municipio
-LEFT JOIN fact_alerta_enso ae ON ae.id_tiempo = fc.id_tiempo AND ae.id_region = m.id_region
-GROUP BY fc.id_municipio, fc.id_tiempo, dt.anio, dt.mes
+JOIN dim_tiempo dt ON dt.id_tiempo = fc.id_tiempo
+LEFT JOIN (
+    SELECT ae.id_tiempo, ae.id_region, ae.fase_enso, ae.indice_oni
+    FROM fact_alerta_enso ae
+) ae ON ae.id_tiempo = fc.id_tiempo
+    AND ae.id_region = (
+        SELECT m.id_region FROM dim_municipio m WHERE m.id_municipio = fc.id_municipio
+    )
 """
 
-# Tipos de evento que la regla SÍ puede determinar con las variables disponibles.
-# (Se quitó "Volatilidad de mercado", que nunca se asignaba, y "Plagas" pasa a ser una condición, no un evento.)
-TIPOS_EVENTO = {
-    "SEQUIA":         "Sequía severa",
-    "EXCESO_LLUVIA":  "Exceso de lluvias",
-    "ESTRES_TERMICO": "Estrés térmico",
-    "PLAGAS":         "Condiciones propicias para plagas (regla)",
-    "NORMAL":         "Sin evento crítico",
-}
+# SQL para rendimiento y áreas por municipio-cultivo-año
+RENDIMIENTO_SQL = """
+SELECT
+    fp.id_municipio,
+    dc.id_cultivo,
+    dt.anio,
+    fp.rendimiento_t_ha,
+    fp.area_sembrada_ha,
+    fp.area_cosechada_ha
+FROM fact_produccion_agricola fp
+JOIN dim_tiempo dt ON dt.id_tiempo = fp.id_tiempo
+JOIN dim_cultivo dc ON dc.id_cultivo = fp.id_cultivo
+WHERE fp.rendimiento_t_ha IS NOT NULL AND fp.rendimiento_t_ha > 0
+"""
+
+# Mínimo de años históricos para calcular z-score confiable
+MIN_YEARS_FOR_ZSCORE = 3
 
 
-def _val(row, clave):
-    """Valor numérico o None si falta (NaN ≠ 0)."""
-    v = row.get(clave)
-    return None if v is None or pd.isna(v) else float(v)
-
-
-def _clasificar_tipo_evento(row) -> str:
-    """Evento predominante del mes observado según las señales disponibles; sin datos no se asume nada."""
-    spi, anom = _val(row, "indice_spi"), _val(row, "anomalia_precipitacion_pct")
-    tmax, tmin = _val(row, "temperatura_max_c"), _val(row, "temperatura_min_c")
-    hum = _val(row, "humedad_relativa_pct")
-    if (spi is not None and spi < -1.0) or (anom is not None and anom < -40):
-        return TIPOS_EVENTO["SEQUIA"]
-    if (spi is not None and spi > 1.0) or (anom is not None and anom > 50):
-        return TIPOS_EVENTO["EXCESO_LLUVIA"]
-    if (tmax is not None and tmax > 36) or (tmin is not None and tmin < 4):
-        return TIPOS_EVENTO["ESTRES_TERMICO"]
-    if hum is not None and tmax is not None and hum > 80 and 22 <= tmax <= 32:
-        return TIPOS_EVENTO["PLAGAS"]
-    return TIPOS_EVENTO["NORMAL"]
-
-
-def _etiquetar_riesgo(row) -> int:
+# ── Etiquetado: Expanding Window Z-Score (Corrección 1) ─────────────────────
+def _etiquetar_expanding_window(
+    df: pd.DataFrame,
+    col_rend: str = "rendimiento_t_ha",
+    umbral_alto: float = -1.5,
+    umbral_medio: float = -0.5,
+) -> pd.Series:
     """
-    Índice de riesgo por REGLAS (0 bajo, 1 medio, 2 alto) del mes observado. No es un modelo: es una
-    definición documentada. Solo suma las reglas cuyas variables existen.
+    Z-score con ventana expansiva: solo usa datos de años ANTERIORES.
+    Elimina look-ahead bias completamente.
+
+    Para cada municipio, el z-score del año t se calcula con:
+      media = mean(rendimiento[años < t])
+      std   = std(rendimiento[años < t])
+
+    Los primeros MIN_YEARS_FOR_ZSCORE años quedan con NaN (datos insuficientes).
     """
-    score = 0
-    spi = _val(row, "indice_spi")
-    if spi is not None:
-        score += 3 if spi < -1.5 else 2 if spi < -1.0 else 1 if spi < -0.5 else 0
-        score += 2 if spi > 1.5 else 1 if spi > 1.0 else 0
-    anom = _val(row, "anomalia_precipitacion_pct")
-    if anom is not None:
-        score += 2 if abs(anom) > 50 else 1 if abs(anom) > 25 else 0
-    tmax = _val(row, "temperatura_max_c")
-    if tmax is not None:
-        score += 2 if tmax > 38 else 1 if tmax > 35 else 0
-    if str(row.get("fase_enso")) in ("El Niño", "La Niña"):
-        score += 1
-    return 2 if score >= 5 else 1 if score >= 2 else 0
+    df = df.sort_values(["id_municipio", "anio"])
+
+    grouped = df.groupby("id_municipio")[col_rend]
+
+    # shift(1) = excluir el año actual; expanding() = acumular desde el inicio
+    mean_hist = grouped.transform(lambda x: x.shift(1).expanding(min_periods=MIN_YEARS_FOR_ZSCORE).mean())
+    std_hist = grouped.transform(lambda x: x.shift(1).expanding(min_periods=MIN_YEARS_FOR_ZSCORE).std())
+    std_hist = std_hist.clip(lower=0.01)
+
+    z_score = (df[col_rend] - mean_hist) / std_hist
+
+    labels = pd.cut(
+        z_score,
+        bins=[-np.inf, umbral_alto, umbral_medio, np.inf],
+        labels=["ALTO", "MEDIO", "BAJO"],
+    )
+
+    n_valid = labels.notna().sum()
+    n_discarded = labels.isna().sum()
+    logger.info(
+        "Expanding window z-score: %s etiquetas válidas, %s descartadas "
+        "(primeros %s años por municipio sin suficiente historia)",
+        n_valid, n_discarded, MIN_YEARS_FOR_ZSCORE
+    )
+
+    return labels
 
 
-# ── Dataset: rasgos del mes actual -> riesgo del mes siguiente ───────────
-def construir_dataset(df: pd.DataFrame) -> pd.DataFrame:
+# ── Etiquetado: Ratio Cosechada/Sembrada (Corrección 2) ─────────────────────
+def _etiquetar_por_ratio_perdida(
+    df: pd.DataFrame,
+    umbral_alto: float = 0.5,
+    umbral_medio: float = 0.75,
+) -> pd.Series:
     """
-    df: una fila por municipio-mes (ver TRAIN_SQL). Agrega el índice observado, rezagos y el OBJETIVO
-    `y` = índice de riesgo del mes calendario siguiente (NaN si ese mes no existe: no se inventa).
+    Etiqueta basada en el ratio area_cosechada / area_sembrada.
+
+    Si cosechada/sembrada < 0.5 → ALTO (pérdida severa: >50% no cosechado).
+    Si cosechada/sembrada < 0.75 → MEDIO (pérdida moderada: 25-50%).
+    Si cosechada/sembrada >= 0.75 → BAJO (normal).
+
+    Es independiente del rendimiento y no requiere historia previa.
     """
-    df = df.sort_values(["id_municipio", "anio", "mes"]).reset_index(drop=True).copy()
-    df["periodo"] = df["anio"].astype(int) * 12 + df["mes"].astype(int)
-    df["riesgo_obs"] = [_etiquetar_riesgo(r) for r in df.to_dict("records")]
+    ratio = df["area_cosechada_ha"] / df["area_sembrada_ha"].clip(lower=1)
 
-    siguiente = df[["id_municipio", "periodo", "riesgo_obs"]].copy()
-    siguiente["periodo"] -= 1                         # el mes t+1 aporta su valor a la fila del mes t
-    df = df.merge(siguiente.rename(columns={"riesgo_obs": "y"}), on=["id_municipio", "periodo"], how="left")
+    labels = pd.cut(
+        ratio,
+        bins=[-np.inf, umbral_alto, umbral_medio, np.inf],
+        labels=["ALTO", "MEDIO", "BAJO"],
+    )
 
-    previo = df[["id_municipio", "periodo", "precipitacion_mm", "anomalia_precipitacion_pct", "riesgo_obs"]].copy()
-    previo["periodo"] += 1                            # el mes t-1 aporta su valor a la fila del mes t
-    previo = previo.rename(columns={c: f"{c}_lag1" for c in ("precipitacion_mm", "anomalia_precipitacion_pct", "riesgo_obs")})
-    df = df.merge(previo, on=["id_municipio", "periodo"], how="left")
-
-    df["mes_sin"] = np.sin(2 * np.pi * df["mes"] / 12)
-    df["mes_cos"] = np.cos(2 * np.pi * df["mes"] / 12)
-    return df
-
-
-FEATURES = [
-    "precipitacion_mm", "temperatura_media_c", "temperatura_max_c", "temperatura_min_c",
-    "humedad_relativa_pct", "brillo_solar_horas_dia", "indice_oni", "indice_spi", "anomalia_precipitacion_pct",
-    "precipitacion_mm_lag1", "anomalia_precipitacion_pct_lag1", "riesgo_obs", "riesgo_obs_lag1",
-    "mes_sin", "mes_cos",
-]
+    n_valid = labels.notna().sum()
+    logger.info(
+        "Ratio cosechada/sembrada: %s etiquetas generadas. "
+        "Distribución: %s",
+        n_valid,
+        labels.value_counts().to_dict()
+    )
+    return labels
 
 
-def dividir_temporal(df: pd.DataFrame, meses_prueba: int = MESES_PRUEBA):
+# ── Agregación mensual→anual (Corrección 5) ─────────────────────────────────
+def _agregar_clima_anual(df_mensual: pd.DataFrame) -> pd.DataFrame:
     """
-    Corte temporal: los últimos `meses_prueba` meses con objetivo conocido son prueba; el entrenamiento solo
-    usa filas cuyo mes objetivo (periodo + 1) ocurrió ANTES del inicio de la prueba.
+    Agrega datos climáticos mensuales a granularidad anual por municipio.
+    Elimina las 12 copias duplicadas por año que inflaban métricas.
     """
-    con_y = df.dropna(subset=["y"])
-    if con_y.empty:
-        raise ValueError("Ningún mes tiene un mes siguiente con datos: no hay objetivo para entrenar")
-    inicio_prueba = int(con_y["periodo"].max()) - meses_prueba + 1
-    train = con_y[con_y["periodo"] + 1 < inicio_prueba]
-    test = con_y[con_y["periodo"] >= inicio_prueba]
-    return train, test
-
-
-def metricas_clasificacion(y_real, y_pred) -> dict:
-    from sklearn.metrics import accuracy_score, f1_score
-    return {
-        "f1_ponderado": float(f1_score(y_real, y_pred, average="weighted", zero_division=0)),
-        "exactitud": float(accuracy_score(y_real, y_pred)),
-        "n": int(len(y_real)),
+    agg_dict = {
+        "precipitacion_mm": "sum",       # lluvia anual acumulada
+        "temperatura_media_c": "mean",   # promedio anual
+        "temperatura_max_c": "max",      # máxima del año
+        "temperatura_min_c": "min",      # mínima del año
+        "humedad_relativa_pct": "mean",  # promedio anual
+        "brillo_solar_horas_dia": "mean",# promedio anual
+        "indice_oni": "mean",            # ONI promedio del año
     }
 
+    # Tomar la fase ENSO dominante del año (moda)
+    df_fase = (
+        df_mensual.groupby(["id_municipio", "anio"])["fase_enso"]
+        .agg(lambda x: x.mode().iloc[0] if not x.mode().empty else "Neutro")
+        .reset_index()
+    )
 
-# ── Persistencia ─────────────────────────────────────────────────────────
-def _guardar_predicciones(engine, df_pred: pd.DataFrame) -> None:
-    from load.db import upsert
-    from sqlalchemy import text
+    # Seleccionar solo columnas numéricas que existan
+    valid_agg = {k: v for k, v in agg_dict.items() if k in df_mensual.columns}
 
-    cols = ["id_municipio", "id_tiempo", "nivel_riesgo", "tipo_evento", "score_probabilidad",
-            "descripcion_generada", "activa", "id_version"]
-    df_out = df_pred[cols].drop_duplicates(subset=["id_municipio", "id_tiempo"]).astype(object)
-    df_out = df_out.where(df_out.notna(), None)
-    with engine.begin() as conn:
-        conn.execute(text("DELETE FROM pred_alerta_climatica"))       # las anteriores eran ajustes sobre el entrenamiento
-    upsert(engine, "pred_alerta_climatica", df_out, ["id_municipio", "id_tiempo"])
-    logger.info("pred_alerta_climatica: %s predicciones guardadas (%s vigentes)", len(df_out), int(df_out["activa"].sum()))
+    df_anual = (
+        df_mensual.groupby(["id_municipio", "anio"])
+        .agg(valid_agg)
+        .reset_index()
+    )
+
+    df_anual = df_anual.merge(df_fase, on=["id_municipio", "anio"], how="left")
+
+    logger.info(
+        "Agregación mensual→anual: %s registros mensuales → %s anuales",
+        len(df_mensual), len(df_anual)
+    )
+    return df_anual
+
+
+def _encode_fase_enso(series: pd.Series) -> pd.Series:
+    mapping = {"El Niño": 1, "La Niña": -1, "Neutro": 0}
+    return series.map(mapping).fillna(0).astype(int)
+
+
+def load_training_frame(engine) -> pd.DataFrame:
+    try:
+        df = pd.read_sql(CLIMA_MENSUAL_SQL, engine)
+        logger.info("Dataset climático mensual: %s registros cargados", len(df))
+        return df
+    except Exception as exc:
+        logger.error("Error cargando dataset de entrenamiento climático: %s", exc)
+        return pd.DataFrame()
 
 
 def train_and_report(engine=None) -> dict:
-    """Entrena el pronóstico de riesgo del mes siguiente, lo evalúa fuera de muestra y guarda alertas."""
-    from models.train_rendimiento import _registrar_version
+    """
+    Entrena el clasificador de alerta climática y persiste resultados en la BD.
 
-    engine = engine or get_engine()
-    df = pd.read_sql(TRAIN_SQL, engine)
+    Corrección 3.7 v2:
+      1. Expanding window z-score (sin look-ahead).
+      2. Ratio cosechada/sembrada como fallback.
+      3. Sin heurística — filas sin etiqueta se descartan.
+      4. Sin features fantasma (anomalia_pct, prob_deficit, prob_exceso).
+      5. Agregación mensual→anual previa al merge.
+      6. Split temporal (últimos 2 años).
+
+    Returns:
+        dict con model_name, metrics y n_predicciones
+    """
+    if engine is None:
+        engine = get_engine()
+
+    # ── 1. Cargar datos climáticos mensuales ──────────────────────────────────
+    df_mensual = load_training_frame(engine)
+    if df_mensual.empty:
+        raise ValueError(
+            "No hay datos climáticos suficientes para entrenar el modelo de alertas. "
+            "Ejecuta primero el pipeline ETL core con datos IDEAM."
+        )
+
+    # ── 2. Corrección 5: Agregar a granularidad anual ────────────────────────
+    df_clima_anual = _agregar_clima_anual(df_mensual)
+
+    # ── 3. Cargar rendimiento y áreas ────────────────────────────────────────
+    try:
+        df_rend = pd.read_sql(RENDIMIENTO_SQL, engine)
+    except Exception as e:
+        logger.error("Error cargando rendimiento: %s", e)
+        df_rend = pd.DataFrame()
+
+    if df_rend.empty or len(df_rend) < 50:
+        raise ValueError(
+            f"Datos de rendimiento insuficientes ({len(df_rend) if not df_rend.empty else 0} registros). "
+            "Se necesitan al menos 50 registros en fact_produccion_agricola para entrenar. "
+            "No se puede entrenar sin etiquetas reales (heurística eliminada)."
+        )
+
+    # ── 4. Calcular etiquetas por municipio-año ──────────────────────────────
+    # Agregar rendimiento a nivel municipio-año (promedio de todos los cultivos)
+    rend_annual = df_rend.groupby(["id_municipio", "anio"]).agg(
+        rendimiento_t_ha=("rendimiento_t_ha", "mean"),
+        area_sembrada_ha=("area_sembrada_ha", "sum"),
+        area_cosechada_ha=("area_cosechada_ha", "sum"),
+    ).reset_index()
+
+    # Corrección 1: Expanding window z-score
+    rend_annual["label_zscore"] = _etiquetar_expanding_window(
+        rend_annual, "rendimiento_t_ha"
+    )
+
+    # Corrección 2: Ratio cosechada/sembrada para filas sin z-score
+    rend_annual["label_ratio"] = _etiquetar_por_ratio_perdida(rend_annual)
+
+    # Estrategia de etiquetado: z-score primero, ratio como fallback
+    rend_annual["nivel_riesgo"] = rend_annual["label_zscore"]
+    mask_sin_zscore = rend_annual["nivel_riesgo"].isna()
+    rend_annual.loc[mask_sin_zscore, "nivel_riesgo"] = rend_annual.loc[
+        mask_sin_zscore, "label_ratio"
+    ]
+
+    # Registrar fuente de cada etiqueta
+    rend_annual["fuente_etiqueta"] = "expanding_zscore"
+    rend_annual.loc[mask_sin_zscore, "fuente_etiqueta"] = "ratio_cosechada_sembrada"
+
+    # Corrección 3: DESCARTAR filas sin ninguna etiqueta (NO usar heurística)
+    sin_etiqueta = rend_annual["nivel_riesgo"].isna().sum()
+    if sin_etiqueta > 0:
+        logger.warning(
+            "DESCARTANDO %s filas sin etiqueta real (ni z-score ni ratio). "
+            "NO se usa heurística — estas filas se excluyen del entrenamiento.",
+            sin_etiqueta
+        )
+        rend_annual = rend_annual.dropna(subset=["nivel_riesgo"])
+
+    logger.info(
+        "Etiquetas finales: %s z-score, %s ratio_perdida, %s total",
+        (rend_annual["fuente_etiqueta"] == "expanding_zscore").sum(),
+        (rend_annual["fuente_etiqueta"] == "ratio_cosechada_sembrada").sum(),
+        len(rend_annual),
+    )
+    logger.info(
+        "Distribución de etiquetas:\n%s",
+        rend_annual["nivel_riesgo"].value_counts().to_string()
+    )
+
+    # ── 5. Merge clima anual + etiquetas ─────────────────────────────────────
+    df = df_clima_anual.merge(
+        rend_annual[["id_municipio", "anio", "nivel_riesgo", "fuente_etiqueta"]],
+        on=["id_municipio", "anio"],
+        how="inner",  # solo filas con etiqueta real verificada
+    )
+
     if df.empty:
-        raise ValueError("No hay datos climáticos suficientes para entrenar el modelo de alertas. "
-                         "Ejecuta primero el ETL core con datos IDEAM.")
+        raise ValueError(
+            "El cruce clima_anual × etiquetas resultó en 0 filas. "
+            "Verificar que fact_produccion_agricola y fact_clima_mensual "
+            "comparten municipios y años."
+        )
 
-    df = construir_dataset(df)
-    train, test = dividir_temporal(df)
-    X = lambda d: d[FEATURES].astype("float32")      # NaN se conserva
-    logger.info("Alertas: %s filas de entrenamiento, %s de prueba (últimos %s meses)", len(train), len(test), MESES_PRUEBA)
+    logger.info(
+        "Dataset de entrenamiento: %s registros (municipio-año) "
+        "después del merge clima×etiquetas",
+        len(df)
+    )
 
-    base_test = metricas_clasificacion(test["y"].astype(int), test["riesgo_obs"].astype(int))
-    tiene_modelo = train["y"].nunique() >= 2
-    if tiene_modelo:
+    # ── 6. Corrección 4: Features SIN anomalia_pct, prob_deficit, prob_exceso ─
+    df["fase_enso_enc"] = _encode_fase_enso(df["fase_enso"])
+
+    feature_cols = [
+        "precipitacion_mm",       # lluvia anual acumulada
+        "temperatura_media_c",    # temp promedio anual
+        "temperatura_max_c",      # temp máxima del año
+        "temperatura_min_c",      # temp mínima del año
+        "humedad_relativa_pct",   # humedad promedio anual
+        "brillo_solar_horas_dia", # brillo promedio anual
+        "fase_enso_enc",          # El Niño=1, Neutro=0, La Niña=-1
+        "indice_oni",             # ONI promedio del año
+        "anio",
+    ]
+    # Solo usar columnas que existan en el DataFrame
+    feature_cols = [c for c in feature_cols if c in df.columns]
+
+    X = df[feature_cols].apply(pd.to_numeric, errors="coerce").fillna(0)
+    label_map = {"BAJO": 0, "MEDIO": 1, "ALTO": 2}
+    y = df["nivel_riesgo"].map(label_map)
+
+    # ── Verificar que hay al menos 2 clases ──────────────────────────────────
+    n_clases = y.nunique()
+    if n_clases < 2:
+        logger.error(
+            "Solo una clase de riesgo presente (%s) después del etiquetado real. "
+            "El modelo no puede aprender con una sola clase. "
+            "Verificar fact_produccion_agricola para diversidad de rendimientos.",
+            df["nivel_riesgo"].unique().tolist(),
+        )
+        return {
+            "model_name": "error_single_class",
+            "metrics": {"f1_weighted": 0.0, "note": "single_class_real_labels"},
+            "n_predicciones": 0,
+        }
+
+    # ── Split temporal (Corrección 6 del plan / Etapa B original) ────────────
+    cutoff = df["anio"].max() - 2
+    mask_train = df["anio"] <= cutoff
+    mask_test = df["anio"] > cutoff
+
+    X_train = X[mask_train]
+    X_test = X[mask_test]
+    y_train = y[mask_train]
+    y_test = y[mask_test]
+
+    logger.info(
+        "Split temporal: Train %s-%s (%s registros), Test %s-%s (%s registros)",
+        df[mask_train]["anio"].min() if mask_train.any() else "?",
+        df[mask_train]["anio"].max() if mask_train.any() else "?",
+        len(X_train),
+        df[mask_test]["anio"].min() if mask_test.any() else "?",
+        df[mask_test]["anio"].max() if mask_test.any() else "?",
+        len(X_test),
+    )
+
+    if len(X_test) == 0 or len(X_train) == 0:
+        logger.error("Split temporal resultó en conjunto vacío. Abortando entrenamiento.")
+        return {"model_name": "error", "metrics": {"f1_weighted": 0.0, "note": "empty_split"}}
+
+    # ── Modelo ───────────────────────────────────────────────────────────────
+    from sklearn.metrics import classification_report, f1_score
+
+    try:
         from xgboost import XGBClassifier
-        modelo = XGBClassifier(n_estimators=200, max_depth=5, learning_rate=0.05, subsample=0.85,
-                               colsample_bytree=0.85, random_state=42, eval_metric="mlogloss")
-        clases = sorted(train["y"].astype(int).unique())
-        idx = {c: i for i, c in enumerate(clases)}
-        modelo.fit(X(train), train["y"].astype(int).map(idx))
-        predecir = lambda d: np.array(clases)[modelo.predict(X(d))]
-        probas = lambda d: modelo.predict_proba(X(d)).max(axis=1)
-        m_test = metricas_clasificacion(test["y"].astype(int), predecir(test))
-        nombre = NOMBRE_MODELO
-    else:
-        logger.warning("Una sola clase en el entrenamiento: se usa la persistencia como pronóstico")
-        predecir = lambda d: d["riesgo_obs"].astype(int).to_numpy()
-        probas = lambda d: np.full(len(d), np.nan)
-        m_test, nombre = base_test, NOMBRE_BASE
+        model = XGBClassifier(
+            n_estimators=200,
+            max_depth=5,
+            learning_rate=0.05,
+            subsample=0.85,
+            colsample_bytree=0.85,
+            random_state=42,
+            eval_metric="mlogloss",
+        )
+        model_name = "xgboost_alerta_climatica"
+    except ImportError:
+        from sklearn.ensemble import RandomForestClassifier
+        model = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
+        model_name = "random_forest_alerta_climatica"
 
+    model.fit(X_train, y_train)
+    pred_test = model.predict(X_test)
+
+    inv_label_map = {v: k for k, v in label_map.items()}
+    labels_present = sorted(set(y_test.tolist()) | set(pred_test.tolist()))
     metrics = {
-        "evaluacion": f"Fuera de muestra: últimos {MESES_PRUEBA} meses con objetivo conocido; el modelo predice el riesgo del mes siguiente",
-        "tipo": "pronostico_mes_siguiente",
-        "f1_weighted": m_test["f1_ponderado"], "exactitud": m_test["exactitud"], "n_test": m_test["n"], "n_train": int(len(train)),
-        "linea_base": {"descripcion": "el mes siguiente repite el nivel de riesgo actual (persistencia)", **base_test},
-        "distribucion_y_test": {ETIQUETAS[int(k)]: int(v) for k, v in test["y"].astype(int).value_counts().items()},
-        "nota_etiqueta": "El riesgo se define con un índice por reglas (no hay etiquetas históricas validadas por expertos)",
-        "n_features": len(FEATURES),
+        "f1_weighted": float(f1_score(y_test, pred_test, average="weighted", zero_division=0)),
+        "report": classification_report(
+            y_test,
+            pred_test,
+            labels=labels_present,
+            target_names=[inv_label_map[label] for label in labels_present],
+            output_dict=True,
+            zero_division=0,
+        ),
+        "n_train": int(len(X_train)),
+        "n_test": int(len(X_test)),
+        "etiquetado": "expanding_zscore + ratio_perdida (sin heuristica)",
+        "split": "temporal",
+        "cutoff_year": int(cutoff),
+        "features_used": feature_cols,
+        "n_descartados_sin_etiqueta": int(sin_etiqueta),
     }
-    logger.info("Alertas %s | F1=%.3f (persistencia %.3f) sobre %s filas de prueba",
-                nombre, m_test["f1_ponderado"], base_test["f1_ponderado"], m_test["n"])
-    id_version = _registrar_version(engine, nombre, metrics)
+    logger.info("Modelo %s — F1 ponderado: %.4f", model_name, metrics["f1_weighted"])
 
-    # Historial fuera de muestra (activa=False) + pronóstico vigente del mes siguiente al último mes con datos (activa=True)
-    tiempos = pd.read_sql("SELECT id_tiempo, anio, mes FROM dim_tiempo", engine)
-    ult = df[df["periodo"] == df["periodo"].max()].copy()
-    ult["periodo"] += 1                                   # el pronóstico vigente es del mes siguiente
-    ult["anio_obj"], ult["mes_obj"] = (ult["periodo"] - 1) // 12, (ult["periodo"] - 1) % 12 + 1
-    ult = ult.merge(tiempos, left_on=["anio_obj", "mes_obj"], right_on=["anio", "mes"], how="inner", suffixes=("_obs", ""))
-    historial = test.copy()
+    # ── Registrar versión en model_version ───────────────────────────────────
+    id_version = _registrar_version(engine, model_name, metrics)
 
-    def _armar(d, activa, id_t):
-        pred = predecir(d)
-        p = probas(d)
-        out = pd.DataFrame({
-            "id_municipio": d["id_municipio"].to_numpy(),
-            "id_tiempo": id_t,
-            "nivel_riesgo": [ETIQUETAS[int(c)] for c in pred],
-            "tipo_evento": [_clasificar_tipo_evento(r) for r in d.to_dict("records")],
-            "score_probabilidad": p,
-            "activa": activa,
-            "id_version": id_version,
-        })
-        out["descripcion_generada"] = [
-            f"Riesgo previsto {r.nivel_riesgo} para el mes siguiente"
-            + ("" if np.isnan(r.score_probabilidad) else f" (probabilidad {r.score_probabilidad:.0%})")
-            + f". Condición del último mes observado: {r.tipo_evento}."
-            for r in out.itertuples()
-        ]
-        return out
+    # ── Generar predicciones para todos los registros ────────────────────────
+    pred_todas = model.predict(X)
+    score_todas = model.predict_proba(X)
 
-    partes = [_armar(historial, False, historial["id_tiempo"].to_numpy())]     # id_tiempo = mes observado
-    if not ult.empty:
-        partes.append(_armar(ult, True, ult["id_tiempo"].to_numpy()))          # id_tiempo = mes previsto
-    pred_all = pd.concat(partes, ignore_index=True)
-    # Si un municipio-mes aparece en ambos grupos, gana el pronóstico vigente
-    pred_all = pred_all.sort_values("activa").drop_duplicates(subset=["id_municipio", "id_tiempo"], keep="last")
-    _guardar_predicciones(engine, pred_all)
+    # Necesitamos id_tiempo para guardar en pred_alerta_climatica.
+    # Como ahora trabajamos a nivel anual, recuperar el id_tiempo de cierre.
+    df_tiempo_cierre = pd.read_sql(
+        "SELECT id_tiempo, anio FROM dim_tiempo WHERE es_cierre_anual = TRUE",
+        engine
+    )
+    df_pred_base = df[["id_municipio", "anio"]].copy()
+    df_pred_base["anio"] = pd.to_numeric(df_pred_base["anio"], errors="coerce").fillna(0).astype(int)
+    df_pred_base = df_pred_base.merge(df_tiempo_cierre, on="anio", how="left")
 
-    return {"model_name": nombre, "metrics": metrics, "n_predicciones": int(len(pred_all))}
+    df_pred = df_pred_base.copy()
+    df_pred["nivel_riesgo"] = [inv_label_map[p] for p in pred_todas]
+    df_pred["tipo_evento"] = df["fase_enso"].values
+    df_pred["score_probabilidad"] = score_todas.max(axis=1)
+    df_pred["descripcion_generada"] = df_pred.apply(
+        lambda r: (
+            f"Alerta {r['nivel_riesgo']} — Fase ENSO: {r['tipo_evento']}. "
+            f"Probabilidad estimada: {r['score_probabilidad']:.0%}."
+        ),
+        axis=1,
+    )
+    df_pred["activa"] = True
+    df_pred["id_version"] = id_version
+
+    # Solo guardar filas con id_tiempo válido
+    df_pred = df_pred.dropna(subset=["id_tiempo"])
+    _guardar_predicciones(engine, df_pred)
+
+    return {"model_name": model_name, "metrics": metrics, "n_predicciones": len(df_pred)}
 
 
+# ── Helpers BD ───────────────────────────────────────────────────────────────
+
+def _registrar_version(engine, model_name: str, metrics: dict) -> int | None:
+    from sqlalchemy import text
+    # Desactivar versiones anteriores del mismo modelo
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE model_version SET activo = FALSE WHERE nombre_modelo = :nm"),
+            {"nm": model_name},
+        )
+    with engine.begin() as conn:
+        from sqlalchemy import text as sqltext
+        result = conn.execute(
+            sqltext(
+                "INSERT INTO model_version (nombre_modelo, fecha_entrenamiento, metricas_json, activo) "
+                "VALUES (:nombre_modelo, :fecha_entrenamiento, :metricas_json, :activo) "
+                "RETURNING id_version"
+            ),
+            {
+                "nombre_modelo": model_name,
+                "fecha_entrenamiento": datetime.utcnow().isoformat(),
+                "metricas_json": json.dumps(metrics, ensure_ascii=False),
+                "activo": True,
+            },
+        )
+        row = result.fetchone()
+    id_version = int(row[0]) if row else None
+    logger.info("model_version registrado: %s (id=%s)", model_name, id_version)
+    return id_version
+
+
+def _guardar_predicciones(engine, df_pred: pd.DataFrame) -> None:
+    from load.db import upsert
+    cols = [
+        "id_municipio", "id_tiempo", "nivel_riesgo",
+        "tipo_evento", "score_probabilidad",
+        "descripcion_generada", "activa", "id_version",
+    ]
+    df_out = df_pred[cols].drop_duplicates(subset=["id_municipio", "id_tiempo"])
+    upsert(engine, "pred_alerta_climatica", df_out, ["id_municipio", "id_tiempo"])
+    logger.info("pred_alerta_climatica: %s predicciones guardadas", len(df_out))
+
+
+# ── Entry point ───────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     result = train_and_report()
-    print(json.dumps({k: v for k, v in result.items() if k != "metrics"}, indent=2, ensure_ascii=False))
-    print(f"\nF1 ponderado (fuera de muestra): {result['metrics']['f1_weighted']:.4f}")
+    print(json.dumps(
+        {k: v for k, v in result.items() if k != "metrics"},
+        indent=2, ensure_ascii=False,
+    ))
+    print(f"\nF1 ponderado: {result['metrics']['f1_weighted']:.4f}")

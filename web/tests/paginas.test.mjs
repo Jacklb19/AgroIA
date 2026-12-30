@@ -1,0 +1,483 @@
+/* Las páginas en un navegador real contra la web construida: con la semilla sintética, con la base migrada pero
+   vacía y con la base caída. Sin Chrome ni Edge se omite, salvo en CI. */
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { promisify } from "node:util";
+import { consultar } from "../lib/db.js";
+import { RAIZ_WEB, arrancarWeb, proveedorFalso } from "./apoyo.mjs";
+import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
+
+const PAGINAS = ["/", "/prioridades", "/prediccion", "/datos", "/asistente", "/metodologia"];
+/* Base migrada y sin datos. Sin DB_VACIA se crea con load.migrate, que necesita Python con requirements.txt, y se borra
+   al terminar. */
+const PROPIA = !process.env.DB_VACIA;
+const VACIA = process.env.DB_VACIA || `alpa_paginas_${process.pid}`;
+const omitir = !EJECUTABLE && !process.env.CI && "No hay un Chrome o Edge instalado (CHROME_PATH permite indicarlo).";
+
+let navegador;
+let modelo;
+const web = {};
+
+before(async () => {
+  if (omitir) return;
+  if (PROPIA) {
+    await consultar(`CREATE DATABASE ${VACIA}`, [], { reintentar: false });
+    await promisify(execFile)("python", ["-m", "load.migrate"], {
+      cwd: path.join(RAIZ_WEB, ".."), env: { ...process.env, DB_NAME: VACIA, PYTHONUTF8: "1" },
+    });
+  }
+  modelo = await proveedorFalso([{
+    id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-6", stop_reason: "end_turn", stop_sequence: null,
+    content: [{ type: "text", text: "Se esperan **5,2 t/ha**." }], usage: { input_tokens: 1, output_tokens: 1 },
+  }]);
+  const sinClaves = { ANTHROPIC_API_KEY: "", GROQ_API_KEY: "" };
+  [web.datos, web.vacia, web.caida, navegador] = await Promise.all([
+    arrancarWeb({ ...sinClaves, ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: modelo.url, CHAT_HASH_SALT: "paginas" }),
+    arrancarWeb({ ...sinClaves, DB_NAME: VACIA }),
+    arrancarWeb({ ...sinClaves, DB_HOST: "127.0.0.1", DB_PORT: "1" }),
+    abrirNavegador(),
+  ]);
+});
+after(async () => {
+  await navegador?.cerrar();
+  await Promise.all([...Object.values(web).map((w) => w.cerrar()), modelo?.cerrar()]);
+  if (PROPIA && !omitir) await consultar(`DROP DATABASE IF EXISTS ${VACIA} WITH (FORCE)`, [], { reintentar: false });
+  await globalThis._alpaPool?.end();
+});
+
+/* Abre una ruta sin salir a internet. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }. */
+async function abrir(caso, ruta, { respuestas, ...medidas } = {}) {
+  const p = await navegador.abrirPagina(medidas);
+  await p.cdp("Network.setBlockedURLs", { urls: ["*fonts.googleapis.com*", "*fonts.gstatic.com*", "*app.powerbi.com*", "*/api/clima/*"] });
+  if (respuestas) {
+    await p.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
+      const respuestas = ${JSON.stringify(respuestas)}, original = window.fetch;
+      window.fetch = (url, ...resto) => (url in respuestas ? Promise.resolve(Response.json(respuestas[url])) : original(url, ...resto));` });
+  }
+  await p.ir(web[caso].url + ruta);
+  return p;
+}
+const texto = (p, selector) => p.evaluar((s) => document.querySelector(s)?.innerText.trim() ?? null, selector);
+const pulsar = async (p, selector, contenido = "") => {
+  await p.evaluar((s, t) => {
+    const el = [...document.querySelectorAll(s)].find((x) => x.textContent.includes(t));
+    el.focus();
+    el.click();
+  }, selector, contenido);
+  await p.reposo();
+};
+/* React solo se entera del cambio si el valor se pone con el método nativo del campo. */
+const escribir = async (p, selector, valor) => {
+  await p.evaluar((s, v) => {
+    const el = document.querySelector(s);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, v);
+    el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  }, selector, valor);
+  await p.reposo();
+};
+
+/* Lo que debe cumplir cualquier página, haya datos o no. */
+async function revisar(p, nombre) {
+  const r = await p.evaluar(() => {
+    const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+    const niveles = [...document.querySelectorAll("main :is(h1, h2, h3, h4, h5, h6)")].filter((h) => h.checkVisibility()).map((h) => Number(h.tagName[1]));
+    const sinNombre = [...document.querySelectorAll("button, a[href], select, textarea, input")]
+      .filter((e) => !(e.textContent.trim() || e.ariaLabel || e.labels?.length)).map((e) => e.outerHTML.slice(0, 120));
+    return {
+      cuerpo: document.body.innerText,
+      principal: document.querySelector("main")?.innerText.length ?? 0,
+      h1: document.querySelectorAll("h1").length,
+      saltos: niveles.filter((n, i) => n > (niveles[i - 1] ?? 0) + 1),
+      repetidos: ids.filter((id, i) => ids.indexOf(id) !== i),
+      sinNombre,
+      sinAlt: document.querySelectorAll("img:not([alt])").length,
+      desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
+  assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco`);
+  assert.deepEqual(
+    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde) },
+    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0 }, nombre);
+  assert.deepEqual(p.errores, [], nombre);
+}
+
+for (const [caso, titulo] of [["datos", "con datos"], ["vacia", "con la base vacía"], ["caida", "con la base caída"]]) {
+  test(`ninguna página se rompe ${titulo}, en escritorio ni en móvil`, { skip: omitir }, async () => {
+    for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
+      for (const ruta of PAGINAS) {
+        const nombre = `${ruta} a ${medidas.ancho} px`;
+        const p = await abrir(caso, ruta, medidas);
+        await revisar(p, nombre);
+        const avisos = await p.evaluar(() => document.querySelectorAll("[role=alert]").length);
+        assert.equal(avisos > 0, caso === "caida" && ruta !== "/asistente", `${nombre}: ${avisos} avisos de fallo`);
+        if (ruta === "/datos") {
+          for (const pestana of ["Precios", "Panorama"]) {
+            await pulsar(p, "[role=tab]", pestana);
+            await revisar(p, `${nombre}, ${pestana}`);
+          }
+        }
+        await p.cerrar();
+      }
+    }
+  });
+}
+
+test("Predicción abre con El Espinal y maíz, y muestra los tres estados de la tarjeta", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion");
+  const elegido = await p.evaluar(() => ["f-depto", "f-muni", "f-cultivo"].map((id) => document.getElementById(id).selectedOptions[0].text));
+  assert.deepEqual(elegido, ["Tolima", "Espinal", "Maíz"]);
+
+  const vistos = new Set();
+  for (const [municipio, etiqueta, detalle] of [
+    ["73268", "Monitorear", /Rendimiento de referencia\s+[\d,]+ t\/ha en 20\d\d/],
+    ["73671", "Priorizar revisión", /Rendimiento de referencia\s+[\d,]+ t\/ha en 20\d\d/],
+    ["73001", "Sin evidencia suficiente", /Falta /],
+  ]) {
+    await escribir(p, "#f-muni", municipio);
+    assert.equal(await texto(p, ".forecast-review"), null, "cambiar el municipio debe borrar el pronóstico anterior");
+    await pulsar(p, "form button[type=submit]");
+    assert.equal(await texto(p, ".forecast-review-status"), etiqueta);
+    assert.match(await texto(p, ".forecast-review"), detalle);
+    assert.match(await texto(p, ".result-card [role=status]"), /^Pronóstico listo: Maíz en /);
+    vistos.add(await p.evaluar(() => {
+      const { borderLeftStyle, borderLeftColor } = getComputedStyle(document.querySelector(".forecast-review"));
+      return `${document.querySelector(".forecast-review-status svg").innerHTML} ${borderLeftStyle} ${borderLeftColor}`;
+    }));
+    await revisar(p, etiqueta);
+  }
+  assert.equal(vistos.size, 3, "cada estado debe tener su icono y su borde");
+  await p.cerrar();
+});
+
+test("la consulta queda en la dirección: recargar o compartir muestra el mismo pronóstico", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion");
+  await escribir(p, "#f-muni", "73671");
+  await escribir(p, "#f-anio", "2028");
+  await pulsar(p, "form button[type=submit]");
+  const direccion = await p.evaluar(() => location.pathname + location.search);
+  assert.equal(direccion, "/prediccion?municipio=73671&cultivo=1&anio=2028");
+  const [resultado, guia] = await Promise.all([texto(p, ".result-summary"), texto(p, ".btn-tour-start")]);
+  assert.match(resultado, /Para 2028/);
+  assert.equal(guia, "Ver guía paso a paso", "la guía sigue a mano con un resultado abierto");
+
+  await p.ir(web.datos.url + direccion);
+  assert.equal(await texto(p, ".result-summary"), resultado);
+  assert.deepEqual(await p.evaluar(() => ["f-muni", "f-cultivo", "f-anio"].map((id) => document.getElementById(id).value)), ["73671", "1", "2028"]);
+
+  await escribir(p, "#f-anio", "2027");
+  assert.equal(await p.evaluar(() => location.search), "", "al cambiar el formulario la dirección deja de apuntar al pronóstico anterior");
+  assert.deepEqual(p.errores, []);
+  await p.cerrar();
+
+  const q = await abrir("datos", "/prediccion", { respuestas: { "/api/prediccion": { fromDB: true, sin_datos: true, motivo: "No hay pronóstico." } } });
+  await pulsar(q, "form button[type=submit]");
+  assert.match(await texto(q, ".result-card"), /Sin pronóstico para esta combinación/);
+  await q.cerrar();
+});
+
+test("cada consulta queda en el historial: «atrás» vuelve a la anterior", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion");
+  const visto = async () => [
+    await p.evaluar(() => new URLSearchParams(location.search).get("municipio")), await p.evaluar(() => document.getElementById("f-muni").value),
+    (await texto(p, ".result-card [role=status]")).match(/en ([^,]+),/)?.[1],
+  ];
+  const mover = async (n) => { await p.evaluar((x) => history.go(x), n); await p.reposo(); };
+  await pulsar(p, "form button[type=submit]");
+  await escribir(p, "#f-muni", "73671");
+  await pulsar(p, "form button[type=submit]");
+  assert.deepEqual(await visto(), ["73671", "73671", "Saldaña"]);
+  await mover(-1);
+  assert.deepEqual(await visto(), ["73268", "73268", "Espinal"]);
+  await mover(1);
+  assert.deepEqual(await visto(), ["73671", "73671", "Saldaña"]);
+  /* Cambiar el formulario sin consultar tampoco pierde el pronóstico que estaba abierto. */
+  await escribir(p, "#f-anio", "2028");
+  await mover(-1);
+  assert.deepEqual(await visto(), ["73671", "73671", "Saldaña"]);
+  assert.deepEqual(p.errores, []);
+  await p.cerrar();
+});
+
+test("un enlace a algo que no existe lo dice en palabras simples y sale de la dirección", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion");
+  const revisarEnlace = async (ruta, aviso, queda) => {
+    await p.ir(web.datos.url + ruta);
+    assert.match(await texto(p, "main [role=alert]"), aviso, ruta);
+    assert.equal(await p.evaluar(() => location.search), queda, ruta);
+    assert.deepEqual([p.errores, p.fallidas], [[], []], `${ruta} no debe llegar a la API`);
+  };
+  for (const [consulta, cosa] of [
+    ["municipio=11001&cultivo=1&anio=2026", "un municipio"], ["municipio=abc&cultivo=x&anio=y", "un municipio"], ["municipio=11001", "un municipio"],
+    ["municipio=73671&cultivo=9999&anio=2028", "un cultivo"], ["municipio=73671&cultivo=1.5&anio=2028", "un cultivo"],
+    ["municipio=73671&cultivo=1&anio=2024", "un año"], ["municipio=73671&cultivo=1&anio=dos", "un año"],
+  ]) {
+    await revisarEnlace(`/prediccion?${consulta}`, new RegExp(`^El enlace no corresponde a ${cosa} con pronóstico\\. Elige la consulta en el formulario\\.$`), "");
+    assert.match(await texto(p, ".result-card"), /^Tu resultado aparecerá aquí/);
+  }
+  assert.equal(await p.evaluar(() => document.getElementById("f-muni").value), "73671", "lo que sí existe queda elegido");
+  await pulsar(p, "form button[type=submit]");
+  assert.deepEqual([await texto(p, "main [role=alert]"), await texto(p, ".forecast-review-status")], [null, "Priorizar revisión"]);
+
+  for (const [consulta, cosas, queda] of [
+    ["departamento=11", "un departamento", ""], ["departamento=5", "un departamento", ""], ["cultivo=999999", "un cultivo", ""], ["cultivo=x", "un cultivo", ""],
+    ["anio=2024", "un año", ""], ["anio=dos&departamento=73", "un año", "?departamento=73"], ["departamento=11&cultivo=x&anio=1", "un departamento, un cultivo y un año", ""],
+  ]) {
+    await revisarEnlace(`/prioridades?${consulta}`, new RegExp(`^El enlace no corresponde a ${cosas} con pronóstico\\. Quitamos es(e|os) filtros?\\.$`), queda);
+    assert.match(await texto(p, ".prior-balance"), /cumplen? la regla/, consulta);
+  }
+  assert.match(await texto(p, ".prior-filtros .field-hint"), /^5 municipios no tienen pronóstico, y por eso Valle del Cauca no aparece en la lista/);
+  await escribir(p, "#p-anio", "2027");
+  assert.equal(await texto(p, "main [role=alert]"), null);
+  await p.cerrar();
+});
+
+test("al volver a «Qué revisar primero» se conserva el lugar, también con la lista ampliada", { skip: omitir }, async () => {
+  for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
+    const p = await abrir("datos", "/prioridades", medidas);
+    const lugar = () => p.evaluar(() => ({ y: Math.round(scrollY), filas: document.querySelectorAll(".prior-fila").length, consulta: location.search }));
+    const irYVolver = async (fila) => {
+      await p.evaluar((n) => document.querySelectorAll(".prior-fila")[n].scrollIntoView({ block: "center", behavior: "instant" }), fila);
+      const antes = await lugar();
+      assert.ok(antes.y > medidas.alto, "la fila debe quedar lejos del inicio");
+      await p.evaluar((n) => document.querySelectorAll(".prior-fila a")[n].click(), fila);
+      await p.reposo();
+      assert.equal(await p.evaluar(() => location.pathname), "/prediccion");
+      await p.evaluar(() => history.back());
+      await p.reposo();
+      const despues = await lugar();
+      assert.ok(Math.abs(despues.y - antes.y) <= 2, `a ${medidas.ancho} px estaba en ${antes.y} y volvió a ${despues.y}`);
+      assert.deepEqual([despues.filas, despues.consulta], [antes.filas, antes.consulta]);
+      return antes;
+    };
+    assert.equal((await irYVolver(15)).filas, 20);
+
+    await p.evaluar(() => [...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Ver hasta")).scrollIntoView({ block: "center", behavior: "instant" }));
+    const { y } = await lugar();
+    await pulsar(p, "button", "Ver hasta 100");
+    assert.deepEqual(await lugar(), { y, filas: 27, consulta: "?limite=100" }, "ampliar la lista no debe mover la página");
+    assert.equal((await irYVolver(24)).filas, 27);
+    assert.deepEqual(p.errores, []);
+    await p.cerrar();
+  }
+});
+
+test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuándo no hay ninguno", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prioridades");
+  assert.match(await texto(p, ".prior-balance"), /^6 pronósticos de 30 cumplen la regla/);
+  assert.match(await texto(p, "main"), /Es un orden, no un puntaje ni una alerta/);
+  await escribir(p, "#p-anio", "2027");
+  await escribir(p, "#p-depto", "73");
+  assert.equal(await p.evaluar(() => location.search), "?departamento=73&anio=2027");
+  assert.match(await texto(p, ".prior-balance"), /^1 pronóstico de \d+ cumple la regla/);
+  assert.match(await texto(p, "main"), /Una caída mayor puede quedar en «Monitorear» si su rango es tan ancho que incluye la referencia\./);
+  assert.match(await texto(p, ".prior-datos > :last-child"), /^Lluvia reciente \(SPI-3\)/i);
+  assert.doesNotMatch(await texto(p, "main"), /sequía observada/i);
+  assert.match(await texto(p, ".prior-fila"), /Maíz en Saldaña[\s\S]*Priorizar revisión[\s\S]*4,50 t\/ha[\s\S]*en 2025[\s\S]*−31,1 %/);
+  await revisar(p, "prioridades filtradas");
+
+  await pulsar(p, ".prior-fila a");
+  assert.equal(await p.evaluar(() => location.pathname + location.search), "/prediccion?municipio=73671&cultivo=1&anio=2027");
+  assert.equal(await texto(p, ".forecast-review-status"), "Priorizar revisión");
+
+  await p.ir(`${web.datos.url}/prioridades?departamento=05&anio=2027`);
+  assert.match(await texto(p, ".prior-balance"), /^El único pronóstico con ese filtro no cumple la regla[\s\S]*los que más bajarían/);
+  await p.cerrar();
+
+  const q = await abrir("datos", "/prioridades", { ancho: 375, alto: 812 });
+  assert.ok(await q.evaluar(() => document.querySelector(".prior-fila .link-arrow").offsetHeight) >= 44, "«Ver pronóstico» debe poder tocarse con el dedo");
+  await q.cerrar();
+});
+
+test("una fuente sin versión dice cuándo se consultó, no desde cuándo está disponible", { skip: omitir }, async () => {
+  /* La semilla no trae ninguna fuente así: se simula sobre la respuesta real. */
+  const real = await fetch(`${web.datos.url}/api/prediccion`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id_municipio: "73268", id_cultivo: 1, anio: 2026 }),
+  }).then((r) => r.json());
+  const fuente = { nombre: "Con versión", fecha_disponible: "2026-08-28", referencia: "https://ejemplo.test/a", fecha_es_consulta: false };
+  const { fecha_es_consulta: _, ...sinCampo } = { ...fuente, nombre: "Sin el campo" };
+  real.evidencia.fuentes = [fuente, { ...fuente, nombre: "Sin versión", fecha_disponible: "2026-12-30", fecha_es_consulta: true }, sinCampo];
+  const p = await abrir("datos", "/prediccion", { respuestas: { "/api/prediccion": real } });
+  await pulsar(p, "form button[type=submit]");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".forecast-review-sources li")].map((li) => li.textContent)), [
+    "Con versión, disponible el 28 de agosto de 2026", "Sin versión, consultada el 30 de diciembre de 2026", "Sin el campo, disponible el 28 de agosto de 2026",
+  ]);
+  await p.cerrar();
+});
+
+test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { ancho: 375, alto: 812 });
+  await pulsar(p, ".nav-hamburger");
+  const abierto = () => p.evaluar(() => document.querySelector(".nav-hamburger").ariaExpanded);
+  assert.equal(await abierto(), "true");
+  await p.tecla("Tab");
+  await p.tecla("Escape");
+  assert.deepEqual([await abierto(), await p.evaluar(() => document.activeElement.classList.contains("nav-hamburger"))], ["false", true]);
+  await p.cerrar();
+});
+
+test("un tablero anterior no se carga hasta leer el aviso y pedirlo", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
+  await pulsar(p, "[role=tab]", "Panorama");
+  const panel = "[role=tabpanel]:not([hidden])";
+  assert.match(await texto(p, panel), /versión anterior[\s\S]*hasta 2024[\s\S]*inflados[\s\S]*No son avisos oficiales/);
+  const marcos = () => p.evaluar(() => document.querySelectorAll("iframe").length);
+  assert.equal(await marcos(), 0);
+  await pulsar(p, `${panel} button`, "Abrir el tablero anterior");
+  assert.equal(await marcos(), 1);
+  assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en pantalla completa", "el foco no debe perderse con el botón");
+  await p.cerrar();
+});
+
+test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
+  await escribir(p, "#d-cultivo", "maiz");
+  assert.equal(await texto(p, "[aria-label=Cultivo]"), "Maíz");
+  await escribir(p, "#d-cultivo", "xyz");
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /Ningún cultivo con pronóstico coincide/);
+  await p.cerrar();
+});
+
+test("un pronóstico y un último dato en cero no rompen la página", { skip: omitir }, async () => {
+  const cero = {
+    municipio: { id: "73268", nombre: "Espinal", departamento: "Tolima" }, cultivo: { id: 1, nombre: "Maíz" }, anio: 2027,
+    yhat: 0, low: 0, high: 0, shap: [], historia: [{ anio: 2025, real: 0, backtest: null }], ultimo_real: { anio: 2025, valor: 0 },
+    escenarios: ["Neutral", "El Niño", "La Niña"].map((escenario) => ({ escenario, yhat: 0, low: 0, high: 0 })),
+    variabilidad: null, precision_cultivo: null, evidencia: null, prioridad_revision: null,
+  };
+  const p = await abrir("datos", "/prediccion", { respuestas: { "/api/prediccion": cero } });
+  await pulsar(p, "form button[type=submit]");
+  assert.match(await texto(p, ".result-num"), /^0,0\s*t\/ha$/);
+  assert.equal(await texto(p, ".forecast-review-status"), "Sin evidencia suficiente");
+  await revisar(p, "pronóstico en cero");
+  await p.cerrar();
+});
+
+test("si el modelo no gana en error medio, la página lo dice", { skip: omitir }, async () => {
+  const error = (n, mae, rmse) => ({ n, mae, rmse, r2: 0.9, error_relativo_mediano: 0.01 });
+  const metricas = {
+    validacion: "Año 2025, pronosticado sin conocerlo", anios_datos: [2019, 2025], cobertura_rango_90: 0.968, cifras_repetidas: 0.56,
+    modelo: error(200, 0.762, 3.215),
+    referencias: { modelo_mismas_filas: error(200, 0.762, 3.215), anio_anterior: error(200, 0.743, 3.608), mediana_historica: error(200, 1.632, 4.994) },
+    actualizadas: { modelo: error(88, 1.669, 4.828), anio_anterior: error(88, 1.691, 5.444), mediana_historica: error(88, 2.189, 5.653) },
+  };
+  const fila = (anio, cobertura_actualizadas) => ({ horizonte: 1, anio, n: 200, cobertura: 0.95, cobertura_actualizadas });
+  metricas.cobertura_por_anio = [fila(2024, 0.83), fila(2025, 0.927)];
+  const activo = { fromDB: true, version: { id: 9, fecha: "2026-12-30" }, metricas, anios: [], anio_oficial: 2025, anio_proximo: 2026, enso: null, modelo_alertas: null };
+  const respuestas = { "/api/modelo": activo };
+  for (const [ruta, zona] of [["/metodologia", "#precision"], ["/datos", "[role=tabpanel]:not([hidden])"]]) {
+    const p = await abrir("datos", ruta, { respuestas });
+    const leido = await texto(p, zona);
+    assert.match(leido, /el modelo no le gana a repetir la última cifra \(0,76 frente a 0,74 t\/ha\), pero reduce los errores grandes/, ruta);
+    assert.match(leido, /El 56\s% de los rendimientos de 2025 es idéntico al anterior/, ruta);
+    assert.match(leido, /96,8 %/, ruta);
+    if (ruta === "/metodologia") {
+      assert.match(leido, /no es una prueba completamente ciega\. La primera será la EVA de 2026/);
+      assert.match(leido, /En 2024 el rango acertó menos: contuvo el 83\s% de las cifras que cambiaron/);
+    }
+    await revisar(p, ruta);
+    await p.cerrar();
+  }
+});
+
+test("los precios mayoristas se buscan por producto o cultivo y empiezan con una lista corta", { skip: omitir }, async () => {
+  const producto = (nombre, cultivo) => ({ producto: nombre, cultivo, promedio: 2000, minimo: 1500, maximo: 2500, centrales: 3 });
+  const productos = [
+    ...Array.from({ length: 18 }, (_, i) => producto(`Producto ${i + 1}`, null)), producto("Hartón verde", "Plátano"), producto("Papa criolla", "Papa"),
+  ];
+  const mayoristas = { periodo: "Noviembre de 2026", ciudades: ["Ibagué", "Neiva", "Pasto"], productos };
+  const p = await abrir("datos", "/datos", { respuestas: { "/api/economia": { fromDB: true, indice: [], insumos: [], mayoristas } } });
+  await pulsar(p, "[role=tab]", "Precios");
+  const filas = () => p.evaluar(() => [...document.querySelectorAll("[aria-label='Tabla de precios mayoristas'] tbody th")].map((x) => x.innerText));
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /en noviembre de 2026, el último mes cargado, en 3 ciudades/);
+  assert.equal((await filas()).length, 15);
+  await pulsar(p, ".ver-mas");
+  assert.equal((await filas()).length, 20);
+  await escribir(p, "#buscar-producto", "platano");
+  assert.deepEqual(await filas(), ["Hartón verde"]);
+  await escribir(p, "#buscar-producto", "xyz");
+  assert.match(await texto(p, ".buscador [role=status]"), /No hay productos que coincidan/);
+  await revisar(p, "precios");
+  await p.cerrar();
+});
+
+test("sin conexión, el catálogo dice que no se sabe cuántas filas hay", { skip: omitir }, async () => {
+  const fuente = { id: "eva", titulo: "EVA", entidad: "UPRA", uri: "load/schema.sql", filas: null, periodo: null, fecha_disponible: null };
+  const p = await abrir("caida", "/metodologia", { respuestas: { "/api/catalogo": [fuente] } });
+  assert.match(await texto(p, "#fuentes tbody"), /Sin conexión con la base[\s\S]*Sin enlace público/);
+  await p.cerrar();
+});
+
+test("las pestañas se recorren con el teclado y muestran su panel", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
+  await p.evaluar(() => document.querySelector("[role=tab][aria-selected=true]").focus());
+  const estado = () => p.evaluar(() => {
+    const t = document.activeElement;
+    const visibles = [...document.querySelectorAll("[role=tabpanel]")].filter((x) => x.checkVisibility());
+    return [t.innerText.trim(), t.ariaSelected, visibles.length === 1 && visibles[0].id === t.getAttribute("aria-controls")];
+  });
+  for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "Clima"], ["ArrowRight", "Resumen"], ["ArrowLeft", "Clima"], ["Home", "Resumen"]]) {
+    await p.tecla(tecla);
+    assert.deepEqual(await estado(), [pestana, "true", true], tecla);
+  }
+  await p.cerrar();
+});
+
+test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion");
+  await pulsar(p, ".btn-tour-start");
+  const foco = () => p.evaluar(() => [document.activeElement.innerText.trim(), Boolean(document.activeElement.closest("dialog[open][aria-modal=true]"))]);
+  assert.deepEqual(await foco(), ["Siguiente", true]);
+  await p.tecla("Enter");
+  assert.equal(await texto(p, "#tour-titulo"), "Elige el cultivo");
+  for (let i = 0; i < 5; i++) {
+    await p.tecla("Tab");
+    /* Al dar la vuelta, el navegador puede pasar por su propia barra: el foco nunca llega a la página de atrás. */
+    assert.ok(await p.evaluar(() => document.activeElement === document.body || Boolean(document.activeElement.closest("dialog"))));
+  }
+  await p.tecla("Escape");
+  await p.reposo();
+  assert.deepEqual([await texto(p, "dialog"), (await foco())[0]], [null, "Ver guía paso a paso"]);
+  await p.cerrar();
+});
+
+test("el último paso de la guía muestra la cifra principal", { skip: omitir }, async () => {
+  for (const medidas of [{ ancho: 1280, alto: 720 }, { ancho: 375, alto: 812 }]) {
+    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ...medidas, movimientoReducido: true });
+    await pulsar(p, ".btn-tour-start");
+    for (let i = 0; i < 4; i++) await pulsar(p, ".tour-next");
+    const r = await p.evaluar(() => {
+      const [cifra, globo, menu] = [".result-num", ".tour-tooltip", "header"].map((s) => document.querySelector(s).getBoundingClientRect());
+      const tapada = cifra.left < globo.right && cifra.right > globo.left && cifra.top < globo.bottom && cifra.bottom > globo.top;
+      return { titulo: document.getElementById("tour-titulo").innerText, tapada, visible: cifra.top >= menu.bottom && cifra.bottom <= innerHeight };
+    });
+    assert.deepEqual(r, { titulo: "Tu resultado", tapada: false, visible: true }, `a ${medidas.ancho} px`);
+    await p.cerrar();
+  }
+});
+
+test("el asistente responde y, si falla, dice el motivo y no reenvía la pregunta perdida", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/asistente");
+  await pulsar(p, ".chat-chip", "maíz en El Espinal");
+  assert.match(await texto(p, ".chat-bubble.ai"), /Se esperan 5,2 t\/ha\./);
+  assert.deepEqual(p.errores, []);
+  await p.cerrar();
+
+  const q = await abrir("caida", "/asistente");
+  await pulsar(q, ".chat-chip", "maíz en El Espinal");
+  const aviso = await texto(q, "[role=alert]");
+  const { error } = await fetch(`${web.caida.url}/api/chat`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hola" }] }),
+  }).then((r) => r.json());
+  assert.ok(aviso.startsWith(error), `La página dice «${aviso}» y la API «${error}»`);
+  await q.evaluar(() => {
+    window.enviados = [];
+    const original = window.fetch;
+    window.fetch = (url, opciones) => { window.enviados.push(JSON.parse(opciones.body).messages.length); return original(url, opciones); };
+  });
+  await pulsar(q, "[role=alert] button", "Reintentar");
+  assert.deepEqual(await q.evaluar(() => window.enviados), [1]);
+  await q.cerrar();
+});

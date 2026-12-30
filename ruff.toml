@@ -1,13 +1,8 @@
-target-version = "py313"
 line-length = 140
-extend-exclude = ["venv", "web", "data", "logs", ".claude"]
+target-version = "py311"
 
 [lint]
-# Errores de sintaxis, imports/variables sin usar y nombres indefinidos (F), más bugs frecuentes.
+# Errores reales: nombres sin definir, importaciones y variables sin uso, comparaciones y valores por defecto peligrosos.
 select = ["E4", "E7", "E9", "F", "B006", "B011", "B018", "PLE"]
-# Estilo, no errores: se toleran las líneas compactas del código existente (if x: y, lambdas asignadas, nombres l/O).
-ignore = ["E701", "E702", "E731", "E741"]
-
-[lint.per-file-ignores]
-# Estos scripts se pueden ejecutar directamente: ajustan sys.path antes de importar el proyecto.
-"validate/anova_tests.py" = ["E402"]
+# Estilo ya extendido en el ETL; no son errores. E402: algunos guiones preparan sys.path o el registro antes de importar.
+ignore = ["E402", "E701", "E702", "E731", "E741"]

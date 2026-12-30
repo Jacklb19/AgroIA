@@ -1,0 +1,6 @@
+# Lo que no se sube a Vercel. copia/ sí va: es la base de la demo (docs/alpa/vercel.md).
+node_modules
+.next
+out
+.env*
+!.env.example

@@ -1,28 +1,27 @@
-import requests
-import pandas as pd
+"""
+Catálogo nacional de estaciones del IDEAM.
+Fuente: https://www.datos.gov.co/d/hp9r-jxuu
+"""
 import logging
-from config.settings import SOURCES, DATA_RAW
+
+import pandas as pd
+
+from config.settings import SOURCES
+from utils.extraction_quality import coerce_numeric, paginate_socrata
 
 logger = logging.getLogger(__name__)
 
+COLUMNAS = {
+    "codigo": "id_estacion", "nombre": "nombre_estacion", "categoria": "tipo_estacion", "estado": "estado",
+    "departamento": "departamento", "municipio": "municipio", "latitud": "lat", "longitud": "lon",
+    "altitud": "altitud_msnm",
+}
+
+
 def extract_estaciones() -> pd.DataFrame:
-    """Descarga el catálogo de estaciones meteorológicas del IDEAM."""
-    url = SOURCES["estaciones_ideam"]
-    logger.info("Descargando catálogo de estaciones IDEAM...")
-    rows, offset, limit = [], 0, 50000
-    
-    while True:
-        params = {"$limit": limit, "$offset": offset}
-        r = requests.get(url, params=params, timeout=60)
-        r.raise_for_status()
-        batch = r.json()
-        if not batch:
-            break
-        rows.extend(batch)
-        offset += limit
-    
-    df = pd.DataFrame(rows)
-    out = DATA_RAW / "ideam_estaciones_raw.csv"
-    df.to_csv(out, index=False)
-    logger.info(f"IDEAM Estaciones: {len(df)} registros -> {out}")
+    filas = paginate_socrata(SOURCES["estaciones_ideam"], {"$select": ", ".join(COLUMNAS)})
+    # La fuente publica cada estación dos veces, con filas idénticas.
+    df = pd.DataFrame(filas).rename(columns=COLUMNAS).drop_duplicates(ignore_index=True)
+    df = coerce_numeric(df, ["lat", "lon", "altitud_msnm"])
+    logger.info("Estaciones IDEAM: %s", len(df))
     return df

@@ -1,0 +1,126 @@
+{
+  "nota": "SINTÉTICO: cifras inventadas de load/semilla_prueba.sql. No es evidencia del concurso.",
+  "peticion": {
+    "id_municipio": "73268",
+    "id_cultivo": 1,
+    "anio": 2027
+  },
+  "estado": 200,
+  "respuesta": {
+    "fromDB": true,
+    "municipio": {
+      "id": "73268",
+      "nombre": "Espinal",
+      "departamento": "Tolima"
+    },
+    "cultivo": {
+      "id": 1,
+      "nombre": "Maíz",
+      "ciclo": "transitorio"
+    },
+    "anio": 2027,
+    "yhat": 5.2,
+    "low": 4.2,
+    "high": 6.2,
+    "escenarios": [
+      {
+        "escenario": "Neutral",
+        "yhat": 5.2,
+        "low": 4.2,
+        "high": 6.2
+      },
+      {
+        "escenario": "El Niño",
+        "yhat": 5.1,
+        "low": 4.1,
+        "high": 6.1
+      },
+      {
+        "escenario": "La Niña",
+        "yhat": 5.3,
+        "low": 4.3,
+        "high": 6.3
+      }
+    ],
+    "shap": [
+      {
+        "shap": 0.2,
+        "feature": "y_lag1"
+      },
+      {
+        "shap": -0.1,
+        "feature": "y_hist_mean"
+      }
+    ],
+    "historia": [
+      {
+        "anio": 2019,
+        "real": 5,
+        "backtest": null
+      },
+      {
+        "anio": 2020,
+        "real": 5.1,
+        "backtest": null
+      },
+      {
+        "anio": 2021,
+        "real": 5.2,
+        "backtest": null
+      },
+      {
+        "anio": 2022,
+        "real": 5.1,
+        "backtest": 4.9
+      },
+      {
+        "anio": 2023,
+        "real": 5,
+        "backtest": 4.8
+      },
+      {
+        "anio": 2024,
+        "real": 5.3,
+        "backtest": 5.1
+      },
+      {
+        "anio": 2025,
+        "real": 5.5,
+        "backtest": 5.3
+      }
+    ],
+    "ultimo_real": {
+      "anio": 2025,
+      "valor": 5.5
+    },
+    "variabilidad": {
+      "nivel": "BAJO",
+      "cv": 3,
+      "anios": 7
+    },
+    "precision_cultivo": {
+      "error_relativo": 4.8,
+      "cobertura": 75,
+      "n": 20
+    },
+    "evidencia": {
+      "version_modelo": 1,
+      "fecha_corte": "2026-08-28",
+      "unidad": "t/ha",
+      "fuentes": [
+        {
+          "nombre": "Datos sintéticos de prueba",
+          "fecha_disponible": "2026-08-28",
+          "fecha_es_consulta": false,
+          "referencia": "load/semilla_prueba.sql"
+        }
+      ]
+    },
+    "prioridad_revision": {
+      "nivel": "monitorear",
+      "motivo": "El límite superior del pronóstico (6,20 t/ha) alcanza el último rendimiento observado (5,50 t/ha en 2025).",
+      "referencia_t_ha": 5.5,
+      "referencia_anio": 2025
+    }
+  }
+}

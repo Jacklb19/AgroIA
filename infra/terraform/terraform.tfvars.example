@@ -1,0 +1,7 @@
+# Copia este archivo como terraform.tfvars. No lleva secretos: las claves de acceso y la contraseña de la base van en
+# variables de entorno (HW_ACCESS_KEY, HW_SECRET_KEY y TF_VAR_clave_base).
+region            = "sa-brazil-1"
+origenes_ssh      = ["203.0.113.10/32"]
+clave_publica_ssh = "ssh-rsa AAAA... despliegue"
+organizacion_swr  = "mi-organizacion"
+bucket            = "mi-organizacion-modelos"
