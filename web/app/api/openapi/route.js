@@ -300,7 +300,7 @@ const SPEC = {
             })),
             por_confirmar: {
               ...lista(objeto({ producto: ref("Nombrado"), mercado: ref("Mercado"), precio: numero, promedio_45d: nulo(numero) })),
-              description: "Todos los precios muy alejados del promedio de los 45 días anteriores en su mercado, del más alejado al menos: puede ser un cambio real o un error de reporte. promedio_45d es null en los informes que no lo guardaron",
+              description: "Todos los precios que se alejan del promedio de los 45 días anteriores en su mercado más de lo que suelen variar, del más inusual al menos: puede ser un cambio real o un error de reporte. promedio_45d es null en los informes que no lo guardaron",
             },
           })),
         })),

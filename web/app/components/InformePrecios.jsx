@@ -67,8 +67,8 @@ function PorConfirmar({ filas }) {
         <div>
           <h2>Precios por confirmar</h2>
           <p className="panel-sub">
-            Se alejan mucho del promedio de los 45 días anteriores en ese mercado. Puede ser un cambio real o un error de reporte.{" "}
-            {aLaVista.length < filas.length && `Son ${filas.length}: aquí están los ${aLaVista.length} más alejados.`}
+            Están más lejos de su promedio de los 45 días anteriores de lo que suelen variar. Puede ser un cambio real o un error de reporte.{" "}
+            {aLaVista.length < filas.length && `Son ${filas.length}: aquí están los ${aLaVista.length} más inusuales.`}
           </p>
         </div>
       </div>

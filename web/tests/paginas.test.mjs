@@ -540,14 +540,14 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
     return [tarjeta.innerText.replace(/\s+/g, " "), tarjeta.querySelectorAll("li").length];
   });
   const [aviso, primeros] = await porConfirmar();
-  assert.match(aviso, /promedio de los 45 días anteriores[^.]*\. [^.]*\. Son 15: aquí están los 10 más alejados\. .*\$2\.200 promedio: \$1\.850/);
+  assert.match(aviso, /promedio de los 45 días anteriores[^.]*\. [^.]*\. Son 15: aquí están los 10 más inusuales\. .*\$2\.200 promedio: \$1\.850/);
   assert.equal(primeros, 10);
   await pulsar(p, ".ver-otros", "Ver los 15 precios");
   assert.equal((await porConfirmar())[1], 15);
   await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
   await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
   assert.ok(hoy > antes);
-  assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más alejados");
+  assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más inusuales");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
 
