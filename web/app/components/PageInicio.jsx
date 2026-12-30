@@ -1,8 +1,9 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
 import ColombiaMap from "./charts/ColombiaMap";
 import LluviaEnso from "./charts/LluviaEnso";
-import { ENTIDADES, PARA_QUIEN, PROBLEMA, VIDEO } from "./contenido";
+import { ENTIDADES, PARA_QUIEN, PROBLEMA } from "./contenido";
 import { Icon } from "./icons";
 import PreciosSemana from "./PreciosSemana";
 import { confianza, lecturaLluvia, porQueAnio } from "./lecturas";
@@ -107,7 +108,28 @@ function Confianza({ metricas }) {
   );
 }
 
-export default function PageInicio() {
+/* Sin portada se carga el principio del video, para no mostrar un recuadro negro. */
+function Video({ src, portada, subtitulos }) {
+  const [fallo, setFallo] = useState(false);
+  return (
+    <section className="section-tight" aria-labelledby="video-titulo">
+      <div className="container">
+        <h2 id="video-titulo" className="video-titulo">Alpa explicada en un video</h2>
+        {fallo ? (
+          <p className="notice-bar info" role="alert"><Icon.info size={16} /> <span>No pudimos reproducir el video aquí. <a href={src} className="enlace-serie">Ábrelo aparte</a> o recarga la página.</span></p>
+        ) : (
+          <video className="video" controls playsInline src={src} poster={portada} preload={portada ? "none" : "metadata"} aria-labelledby="video-titulo"
+            onError={() => setFallo(true)}>
+            {subtitulos && <track kind="captions" src={subtitulos} srcLang="es" label="Español" default />}
+          </video>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* `video` trae las direcciones de los archivos publicados; sin video, la sección no aparece (app/page.js). */
+export default function PageInicio({ video }) {
   const cobertura = useConsulta("/api/resumen");
   const modelo = useConsulta("/api/modelo");
   const anio = modelo.datos?.anio_proximo;
@@ -143,17 +165,7 @@ export default function PageInicio() {
         </div>
       </section>
 
-      {VIDEO && (
-        <section className="section-tight" aria-labelledby="video-titulo">
-          <div className="container">
-            <h2 id="video-titulo" className="video-titulo">Alpa explicada en un video</h2>
-            <video className="video" controls preload="none" playsInline poster={VIDEO.portada}>
-              <source src={VIDEO.src} type="video/mp4" />
-              <track kind="captions" src={VIDEO.subtitulos} srcLang="es" label="Español" default />
-            </video>
-          </div>
-        </section>
-      )}
+      {video && <Video {...video} />}
 
       <PreciosSemana />
 

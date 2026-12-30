@@ -2,6 +2,7 @@
    vacía y con la base caída. Sin Chrome ni Edge se omite, salvo en CI. */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
@@ -564,6 +565,18 @@ test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hu
     assert.equal(await texto(q, ".precios-semana"), null, caso);
     await q.cerrar();
   }
+});
+
+test("Inicio muestra el video solo si está publicado y, si no se puede reproducir, lo dice", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/");
+  const publicado = existsSync(path.join(RAIZ_WEB, "public", "video", "alpa.mp4"));
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".video").length), publicado ? 1 : 0);
+  if (publicado) {
+    await p.evaluar(() => document.querySelector(".video").dispatchEvent(new Event("error")));
+    await p.reposo();
+    assert.match(await texto(p, "[role=alert]"), /^No pudimos reproducir el video aquí\. Ábrelo aparte/);
+  }
+  await p.cerrar();
 });
 
 test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
