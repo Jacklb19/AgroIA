@@ -1,0 +1,6 @@
+/// Dirección de la página que publica los datos.
+expression Servidor = "https://alpa-colombia.vercel.app" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: de49f9f9-6c86-5195-ae70-54504b6c9507
+
+	annotation PBI_ResultType = Text
+

@@ -1,0 +1,61 @@
+/// Cuántas veces el valor real cayó dentro del rango.
+table 'Cobertura del modelo'
+	lineageTag: 72f88384-70aa-5577-87b9-bf982604f1aa
+
+	column 'Año'
+		dataType: int64
+		formatString: 0
+		lineageTag: ebf79887-f126-5b31-a627-1bbe34d977f6
+		summarizeBy: none
+		sourceColumn: Año
+
+		annotation SummarizationSetBy = User
+
+	column 'Años de anticipación'
+		dataType: int64
+		formatString: 0
+		lineageTag: ce39f19e-d1ad-5a31-8079-18db38f3dd87
+		summarizeBy: none
+		sourceColumn: Años de anticipación
+
+		annotation SummarizationSetBy = User
+
+	column Casos
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 3ec16b5e-00f7-51e9-ba91-f81f90898bff
+		summarizeBy: none
+		sourceColumn: Casos
+
+		annotation SummarizationSetBy = User
+
+	column 'Todas las cifras'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: c6657d5e-b021-523a-a3f4-e2f42794334c
+		summarizeBy: none
+		sourceColumn: Todas las cifras
+
+		annotation SummarizationSetBy = User
+
+	column 'Solo las que cambiaron'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: 1dce75e0-922d-56f2-bdfa-06bd0b537268
+		summarizeBy: none
+		sourceColumn: Solo las que cambiaron
+
+		annotation SummarizationSetBy = User
+
+	partition 'Cobertura del modelo' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/cobertura_modelo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

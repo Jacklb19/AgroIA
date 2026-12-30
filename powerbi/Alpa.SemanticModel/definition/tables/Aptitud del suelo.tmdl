@@ -1,0 +1,98 @@
+/// Qué parte de cada municipio sirve para un cultivo, según la UPRA.
+table 'Aptitud del suelo'
+	lineageTag: 3a007dd7-92f6-57b2-a91d-78c864550c1f
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: 6d0cfa0d-9d35-54ba-a1cd-78e181d04585
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column Cultivo
+		dataType: string
+		isHidden
+		lineageTag: f8602d00-0a64-5022-a61b-5e02ef897af3
+		summarizeBy: none
+		sourceColumn: Cultivo
+
+		annotation SummarizationSetBy = User
+
+	/// Variedad o sistema que evaluó la UPRA.
+	column Alcance
+		dataType: string
+		lineageTag: ac87b8fe-1da7-5ddf-ab2a-73c28770dc60
+		summarizeBy: none
+		sourceColumn: Alcance
+
+		annotation SummarizationSetBy = User
+
+	column 'Clase que predomina'
+		dataType: string
+		lineageTag: ba78a99e-b1ae-55c6-8633-47e8dc838e24
+		summarizeBy: none
+		sourceColumn: Clase que predomina
+
+		annotation SummarizationSetBy = User
+
+	column 'Aptitud alta'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 6e4f9408-9401-592f-9ab2-f005039a5638
+		summarizeBy: none
+		sourceColumn: Aptitud alta
+
+		annotation SummarizationSetBy = User
+
+	column 'Aptitud media'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: ed9f703f-ff75-51b5-aff8-d1fc5bb05c4b
+		summarizeBy: none
+		sourceColumn: Aptitud media
+
+		annotation SummarizationSetBy = User
+
+	column 'Aptitud baja'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 9a0d6db0-264b-58d6-84fa-d634f99d806f
+		summarizeBy: none
+		sourceColumn: Aptitud baja
+
+		annotation SummarizationSetBy = User
+
+	column 'No apta'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: ae3da2f0-3cf2-5386-a75d-0acffadc0041
+		summarizeBy: none
+		sourceColumn: No apta
+
+		annotation SummarizationSetBy = User
+
+	column 'Exclusión legal'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 349933d2-ca1a-5315-b641-70341aa6e730
+		summarizeBy: none
+		sourceColumn: Exclusión legal
+
+		annotation SummarizationSetBy = User
+
+	partition 'Aptitud del suelo' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/aptitud_suelo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

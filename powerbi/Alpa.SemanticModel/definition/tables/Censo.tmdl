@@ -1,0 +1,51 @@
+/// Uso del suelo rural en el Censo Nacional Agropecuario de 2014.
+table Censo
+	lineageTag: 3f36de47-1e2c-592d-ba51-7d8f194cf85c
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: f0bdeaf9-53b0-55d6-bdf7-b7dc970cf762
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column 'Uso del suelo'
+		dataType: string
+		lineageTag: beb598f0-f1bb-5a02-b50b-601f9d60b510
+		summarizeBy: none
+		sourceColumn: Uso del suelo
+		sortByColumn: Orden
+
+		annotation SummarizationSetBy = User
+
+	column Orden
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c069d5f1-832d-5be1-af48-5de8e15a9add
+		summarizeBy: none
+		sourceColumn: Orden
+
+		annotation SummarizationSetBy = User
+
+	column 'Hectáreas'
+		dataType: double
+		isHidden
+		formatString: #,0
+		lineageTag: b1554d32-64b6-5b72-ae7e-9b16dd519668
+		summarizeBy: none
+		sourceColumn: Hectáreas
+
+		annotation SummarizationSetBy = User
+
+	partition Censo = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/censo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

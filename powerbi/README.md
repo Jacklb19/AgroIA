@@ -1,0 +1,51 @@
+# Informe de Power BI
+
+El informe se escribe con código: el modelo, las medidas, el tema y las páginas salen de `modelo.py`, `piezas.py` e `informe.py`. `Alpa.pbip` es el resultado y se abre con Power BI Desktop. Si se edita a mano en Desktop, el próximo `python -m powerbi.informe` borra esos cambios.
+
+## Cómo llegan los datos
+
+```
+base de datos → powerbi.exportar_datos → web/public/datos/*.parquet → página publicada → Power BI
+```
+
+Power BI lee los archivos de la página, que son datos públicos. Por eso se actualiza desde powerbi.com sin puerta de enlace y sin guardar la contraseña de la base. Los archivos no están en git: se generan antes de publicar la página.
+
+## Tareas frecuentes
+
+```bash
+python -m powerbi.exportar_datos    # genera los archivos de datos (necesita la base)
+python -m powerbi.informe           # vuelve a escribir Alpa.Report y Alpa.SemanticModel
+python -m powerbi.validar           # compara 50 cifras del informe con SQL (informe abierto en Desktop)
+```
+
+Para probar cambios sin publicar la página:
+
+```bash
+python -m powerbi.exportar_datos --destino prueba/datos
+python -m http.server 8765 --directory prueba
+python -m powerbi.informe --servidor http://localhost:8765 --destino prueba/informe
+```
+
+Después se abre `prueba/informe/Alpa.pbip`, se eligen credenciales anónimas y se pulsa **Actualizar**.
+
+## Publicar en powerbi.com
+
+1. Publicar la página con los archivos de datos recién generados.
+2. Abrir `powerbi/Alpa.pbip` en Desktop, pulsar **Actualizar** y guardar como `.pbix`.
+3. Subir el `.pbix` a «Mi área de trabajo» y programar la actualización diaria del modelo con credenciales anónimas.
+4. En el informe: **Archivo → Insertar informe → Publicar en la web**. La dirección va en la configuración de la página.
+
+## Cambios de año
+
+Al llegar un año nuevo de la EVA hay que actualizar `ULTIMO` y `PRIMERO` en `informe.py`. `powerbi.validar` falla si no coinciden con los datos.
+
+## Reglas de las medidas
+
+- El rendimiento es la producción total entre el área cosechada total, y solo se muestra con un cultivo elegido.
+- Un pronóstico se muestra para un municipio y un cultivo. Sin escenario elegido se usa el neutral.
+- Los precios se muestran con un producto elegido: mezclar productos cambia la cifra sin que cambien los precios.
+- Una celda sin dato queda vacía. No se rellena con cero.
+
+## Mapa
+
+`recursos/municipios_colombia.json` sale de los límites municipales del DANE que publica OCHA en [HDX](https://data.humdata.org/dataset/cod-ab-col) (CC BY-IGO). `hacer_mapa.py` los simplifica, acerca San Andrés y Providencia al continente y dibuja como un punto a Nuevo Belén de Bajirá, que es posterior a esos límites.

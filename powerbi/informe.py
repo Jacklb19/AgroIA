@@ -1,0 +1,407 @@
+"""Escribe el proyecto de Power BI de Alpa: modelo semántico, tema y páginas.
+
+    python -m powerbi.informe                                  # datos de la página publicada
+    python -m powerbi.informe --servidor http://localhost:8765 --destino carpeta
+"""
+import argparse
+import shutil
+from pathlib import Path
+
+from . import modelo
+from .piezas import (ANCHO, AMBAR, AZUL, BLANCO, CLARO, DER, ESQ, GAP, GRIS, TINTA, VERDE, VIOLETA, X, Pagina, de_medida, escribir_json, f_mayor, f_top,
+                     f_valores, lit, props, proy, tema)
+
+AQUI = Path(__file__).parent
+MUNI, CULTI = "Espinal, Tolima", "Maíz"
+ULTIMO, PRIMERO = 2025, 2026  # último año de la EVA y primero del pronóstico; validar.py avisa si los datos cambian de año
+Y_F, Y_K, Y_C, Y_FIN = 64, 126, 210, 690  # filtros, cifras, gráficos y final
+
+
+def columnas(n, x=X, ancho=ANCHO, gap=GAP):
+    w = (ancho - gap * (n - 1)) / n
+    return [(round(x + i * (w + gap), 1), round(w, 1)) for i in range(n)]
+
+
+def cifras(p, *lista, primera=1.0):
+    """Fila de tarjetas. `primera` ensancha la primera cuando lleva texto."""
+    base = (ANCHO - GAP * (len(lista) - 1)) / (len(lista) - 1 + primera)
+    x = X
+    for i, (clave, medida, etiqueta, *o) in enumerate(lista):
+        w = base * (1 if i else primera)
+        p.cifra(clave, medida, round(x, 1), Y_K, round(w, 1), etiqueta, **(o[0] if o else {}))
+        x += w + GAP
+
+
+def mapa(p, clave, x, y, w, h, titulo, color, tips, leyenda, sub, alt):
+    pie = 24
+    p.poner(clave, "shapeMap", x, y, w, h, {"Category": [proy("Municipio[Código]", activo=True)], "Tooltips": [proy(t, n) for t, n in tips]}, {
+        "shape": [props(map={"geoJson": {"type": lit("packaged"), "name": lit("municipios_colombia.json"), "content": {"expr": {"ResourcePackageItem": {
+            "PackageName": "RegisteredResources", "PackageType": 1, "ItemName": "municipios_colombia.json"}}}}}, projectionEnum="mercator")],
+        "dataPoint": [{"properties": {"fill": {"solid": {"color": {"expr": modelo_campo(color)}}}},
+                       "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}],
+        "defaultColors": [props(defaultShow=True, defaultColor="#eceef1", borderColor=BLANCO, borderThickness=0)],
+        "zoom": [props(autoZoom=True, selectionZoom=False, manualZoom=True)]},
+        {**p._marco(titulo, alt, sub), "padding": [props(top=8, bottom=8 + pie, left=10, right=10)]})
+    p.texto(clave + "_leyenda", x + 12, y + h - pie - 2, w - 24, 20,
+            [[r for c, t in leyenda for r in (("■ ", {"fontSize": "11pt", "color": c}), (t + "    ", {"fontSize": "8pt", "color": GRIS}))]])
+
+
+def modelo_campo(m):
+    return {"Measure": {"Expression": {"SourceRef": {"Entity": "Medidas"}}, "Property": m}}
+
+
+def series(*pares):
+    """Color, grosor y trazo de cada medida de un gráfico de líneas."""
+    return {"dataPoint": [props(de_medida(m), fill=c) for m, c, *_ in pares],
+            "lineStyles": [props(de_medida(m), strokeWidth=o.get("w", 2), lineStyle=o.get("t", "solid"), showMarker=o.get("p", False)) for m, _, o in pares]}
+
+
+def tabla(p, clave, x, y, w, h, cols, titulo, alt, filtros=None, orden=None, sub=None, anchos=None, objetos=None):
+    if anchos:  # deja sitio a la barra de desplazamiento: así nunca aparece una horizontal
+        libre = w - 44
+        anchos = [a * min(1, libre / sum(anchos)) for a in anchos]
+    o = {"columnWidth": [props({"metadata": ref_de(c)}, value=float(a)) for (c, _), a in zip(cols, anchos or [])], **(objetos or {})}
+    return p.poner(clave, "tableEx", x, y, w, h, {"Values": [proy(c, n) for c, n in cols]}, o, p._marco(titulo, alt, sub), filtros, orden)
+
+
+def ref_de(c):
+    from .piezas import ref
+    return ref(c)
+
+
+SPI_LEYENDA = [("#8c3b0a", "Sequía extrema"), ("#d97706", "Sequía"), ("#e3e5e9", "Normal"), ("#7aa9d4", "Exceso"), ("#1d4f8a", "Exceso extremo")]
+SPI_TIPS = [("Lugar elegido", "Municipio"), ("SPI-3", "SPI-3"), ("Clase de lluvia del mes", "Lluvia"), ("Mes del clima", "Mes")]
+
+
+def resumen():
+    p = Pagina("Resumen", "Qué está pasando en el campo", "Sequía, pronósticos que conviene revisar y producción de los 1.122 municipios.",
+               "EVA (UPRA), CHIRPS, NASA POWER, IDEAM y NOAA. El clima municipal es una estimación en la cabecera.")
+    p.base()
+    p.filtro("depto", "Municipio[Departamento]", X, Y_F, 250, "Departamento", grupo="Departamento")
+    p.filtro("lugar", "Municipio[Lugar]", X + 262, Y_F, 290, "Municipio (escribe para buscar)", grupo="Municipio")
+    p.filtro("cultivo", "Cultivo[Cultivo]", X + 564, Y_F, 250, "Cultivo", grupo="Cultivo")
+    cifras(p, ("k1", "Municipios en sequía", "Municipios en sequía", dict(tono=AMBAR)),
+           ("k2", "ONI más reciente", "Índice de El Niño (desde +0,5)", dict(tono=AMBAR)),
+           ("k3", "Casos por revisar", "Pronósticos por revisar"),
+           ("k4", "Municipios con pronóstico", "Municipios con pronóstico"),
+           ("k5", "Producción del último año (t)", f"Toneladas producidas en {ULTIMO}", dict(unidades=1000000.0, decimales=1)))
+    mapa(p, "mapa", X, Y_C, 452, Y_FIN - Y_C, "Título del mapa de lluvia", "Color de la lluvia", SPI_TIPS, SPI_LEYENDA,
+         "Lluvia de los últimos tres meses frente a la de 1991 a 2020.", "Mapa de municipios según la lluvia de los últimos tres meses")
+    x2, w2 = X + 464, DER - X - 464
+    tabla(p, "revisar", x2, Y_C, w2, 232,
+          [("Municipio[Lugar]", "Municipio"), ("Cultivo[Cultivo]", "Cultivo"), ("Calendario[Año]", "Año"), ("Último rendimiento (t/ha)", "Último (t/ha)"),
+           ("Rendimiento esperado (t/ha)", "Esperado"), ("Máximo esperado (t/ha)", "Máximo esperado"), ("Cambio frente al último", "Cambio")],
+          "Pronósticos por revisar primero", "Tabla de pronósticos cuyo rango completo queda por debajo del último rendimiento",
+          [f_valores("Pronóstico[Prioridad]", ["Revisar"])], ("Cambio frente al último", "Ascending"),
+          "Todo el rango esperado queda por debajo del último rendimiento reportado.", [158, 92, 44, 66, 72, 76, 62])
+    p.poner("sequia", "areaChart", x2, Y_C + 244, w2, Y_FIN - Y_C - 244,
+            {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("% de municipios en sequía")]},
+            {"dataPoint": [props(de_medida("% de municipios en sequía"), fill=AMBAR)], "legend": [props(show=False)],
+             "valueAxis": [props(start=0.0)]},
+            p._marco("Municipios en sequía cada mes", "Porcentaje de municipios en sequía por mes desde 2007", "Porcentaje con un SPI-3 de −1 o menos."),
+            [f_mayor("Municipios con clima")])
+    p.no_filtra("cultivo", "mapa", "sequia", "k1")
+    return p
+
+
+def pronostico():
+    p = Pagina("Pronóstico", "Qué se espera cosechar", "El rendimiento esperado de un cultivo en un municipio, con su rango.",
+               f"EVA (UPRA) hasta {ULTIMO} y modelo de Alpa. El rango busca contener el valor real 9 de cada 10 veces.")
+    p.base()
+    p.filtro("lugar", "Municipio[Lugar]", X, Y_F, 330, "Municipio (escribe para buscar)", MUNI, True, True, filtros=[f_mayor("Pronósticos")], grupo="Municipio elegido")
+    p.filtro("cultivo", "Cultivo[Cultivo]", X + 342, Y_F, 270, "Cultivo", CULTI, True, True, filtros=[f_mayor("Pronósticos")], grupo="Cultivo elegido")
+    p.filtro("escenario", "Pronóstico[Escenario]", X + 624, Y_F, 220, "Escenario de clima", "Neutral", True, True, False)
+    cifras(p, ("k1", "Qué hacer", "Qué hacer"), ("k2", "Esperado en el primer año (t/ha)", f"Esperado en {PRIMERO} (t/ha)"),
+           ("k3", "Rango en el primer año", f"Rango en {PRIMERO} (t/ha)"), ("k4", "Último rendimiento con año", "Último reportado (t/ha)", dict(tono=GRIS)),
+           ("k5", "Cambio en el primer año", "Cambio frente al último", dict(tono=GRIS)))
+    x2 = X + 656
+    p.poner("historia", "lineChart", X, Y_C, 644, Y_FIN - Y_C,
+            {"Category": [proy("Calendario[Año]", activo=True)],
+             "Y": [proy("Rendimiento observado (t/ha)", "Reportado"), proy("Rendimiento esperado (t/ha)", "Esperado"),
+                   proy("Máximo esperado (t/ha)", "Máximo esperado"), proy("Mínimo esperado (t/ha)", "Mínimo esperado")]},
+            {**series(("Rendimiento observado (t/ha)", TINTA, dict(w=2, p=True)), ("Rendimiento esperado (t/ha)", VERDE, dict(w=3, p=True)),
+                      ("Máximo esperado (t/ha)", "#5b9b77", dict(w=2, t="dashed", p=True)), ("Mínimo esperado (t/ha)", "#5b9b77", dict(w=2, t="dashed", p=True))),
+             "valueAxis": [props(start=0.0)], "categoryAxis": [props(axisType="Categorical")]},
+            p._marco("Título del rendimiento", "Rendimiento reportado por año y rendimiento esperado con su rango", "Toneladas por hectárea."))
+    p.poner("escenarios", "clusteredColumnChart", x2, Y_C, DER - x2, 200,
+            {"Category": [proy("Pronóstico[Escenario]", activo=True)], "Y": [proy("Rendimiento esperado (t/ha)", "Esperado")], "Series": [proy("Calendario[Año]")]},
+            {"labels": [props(show=True, fontSize=9, labelPrecision=2)], "valueAxis": [props(show=False, start=0.0)]},
+            p._marco("Si el clima cambia", "Rendimiento esperado en cada escenario de clima", "Rendimiento esperado (t/ha) con El Niño, La Niña o clima neutral."))
+    tabla(p, "otros", x2, Y_C + 212, DER - x2, Y_FIN - Y_C - 212,
+          [("Cultivo[Cultivo]", "Cultivo"), ("Último rendimiento (t/ha)", "Último"), ("Esperado en el primer año (t/ha)", str(PRIMERO)), ("Rango en el primer año", "Rango"),
+           ("Qué hacer", "Qué hacer")],
+          "Otros cultivos del municipio", "Pronóstico de todos los cultivos del municipio elegido", [f_mayor("Pronósticos")],
+          ("Cultivo[Cultivo]", "Ascending"), None, [118, 58, 56, 92, 78])
+    p.no_filtra("escenario", "escenarios")
+    p.no_filtra("cultivo", "otros")
+    p.no_filtra("otros", "lugar", "cultivo", "escenario", "k1", "k2", "k3", "k4", "k5", "historia", "escenarios")
+    p.no_filtra("escenarios", "historia", "k1", "k2", "k3", "k4", "k5", "otros")
+    p.no_filtra("historia", "escenarios", "k1", "k2", "k3", "k4", "k5", "otros")
+    return p
+
+
+def produccion():
+    p = Pagina("Producción", "Dónde y cuánto se produce", f"Área, producción y rendimiento por municipio y cultivo, de 2019 a {ULTIMO}.",
+               "Evaluaciones Agropecuarias Municipales (UPRA). El rendimiento es la producción total entre el área cosechada.")
+    p.base()
+    p.filtro("anio", "Calendario[Año]", X, Y_F, 130, "Año", ULTIMO, True, True, False, filtros=[f_mayor("Área sembrada (ha)")], descendente=True)
+    p.filtro("depto", "Municipio[Departamento]", X + 142, Y_F, 230, "Departamento", grupo="Departamento")
+    p.filtro("lugar", "Municipio[Lugar]", X + 384, Y_F, 280, "Municipio (escribe para buscar)", grupo="Municipio")
+    p.filtro("grupo", "Cultivo[Grupo]", X + 676, Y_F, 190, "Grupo de cultivo", buscar=False)
+    p.filtro("cultivo", "Cultivo[Cultivo]", X + 878, Y_F, 210, "Cultivo", grupo="Cultivo")
+    cifras(p, ("k1", "Producción (t)", "Producción (t)"), ("k2", "Cambio anual de la producción", "Frente al año anterior", dict(tono=GRIS)),
+           ("k3", "Área cosechada (ha)", "Área cosechada (ha)"), ("k4", "Rendimiento con aviso", "Rendimiento (t/ha)", dict(tamano=15.0)),
+           ("k5", "Municipios con producción", "Municipios que producen", dict(tono=GRIS)))
+    mapa(p, "mapa", X, Y_C, 420, Y_FIN - Y_C, "Título del mapa de producción", "Color de la producción",
+         [("Lugar elegido", "Municipio"), ("Producción (t)", "Producción (t)"), ("Área cosechada (ha)", "Área cosechada (ha)"), ("Rendimiento (t/ha)", "Rendimiento (t/ha)")],
+         [("#d3e8db", "< 1.000 t"), ("#8fc3a4", "< 10.000"), ("#4a9a6c", "< 100.000"), ("#1a7a4a", "< 1 millón"), ("#0b3d23", "más")],
+         "Toneladas del año elegido.", "Mapa de municipios según las toneladas producidas")
+    x2, w2 = X + 432, DER - X - 432
+    p.poner("historia", "clusteredColumnChart", x2, Y_C, w2, 172, {"Category": [proy("Calendario[Año]", activo=True)], "Y": [proy("Producción (t)")]},
+            {"categoryAxis": [props(axisType="Categorical")], "legend": [props(show=False)]},
+            p._marco("Producción por año", "Toneladas producidas por año", "Toneladas. Responde a los filtros de lugar y cultivo."), [f_mayor("Producción (t)")])
+    (xa, wa), (xb, wb) = columnas(2, x2, w2)
+    for clave, col, titulo, x, w, c in (("cultivos", "Cultivo[Cultivo]", "Cultivos con más producción", xa, wa, VERDE),
+                                        ("municipios", "Municipio[Lugar]", "Municipios con más producción", xb, wb, VERDE)):
+        p.poner(clave, "clusteredBarChart", x, Y_C + 184, w, Y_FIN - Y_C - 184, {"Category": [proy(col, activo=True)], "Y": [proy("Producción (t)")]},
+                {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False)], "legend": [props(show=False)],
+                 "categoryAxis": [props(maxMarginFactor=48)]},
+                p._marco(titulo, titulo, "Los diez primeros, en toneladas."), [f_top(col, "Producción (t)", 10), f_mayor("Producción (t)")], ("Producción (t)", "Descending"))
+    p.no_filtra("anio", "historia")
+    return p
+
+
+def clima():
+    p = Pagina("Clima y sequía", "Cuánto ha llovido y cómo viene El Niño", "Lluvia mensual de cada municipio frente a la de 1991 a 2020.",
+               "CHIRPS y NASA POWER ajustados con normales del IDEAM (estimación en la cabecera), estaciones del IDEAM y NOAA.")
+    p.base()
+    p.filtro("anio", "Calendario[Año]", X, Y_F, 130, "Año", PRIMERO, True, True, False, filtros=[f_mayor("Municipios con clima")], descendente=True)
+    p.filtro("mes", "Calendario[Mes]", X + 142, Y_F, 150, "Mes (opcional)", unico=True, buscar=False)
+    p.filtro("depto", "Municipio[Departamento]", X + 304, Y_F, 250, "Departamento", grupo="Departamento")
+    p.filtro("lugar", "Municipio[Lugar]", X + 566, Y_F, 290, "Municipio (escribe para buscar)", grupo="Municipio")
+    cifras(p, ("k1", "Municipios en sequía", "Municipios en sequía", dict(tono=AMBAR)), ("k2", "Municipios con exceso de lluvia", "Con exceso de lluvia", dict(tono=AZUL)),
+           ("k3", "Lluvia de 3 meses frente a lo normal", "3 meses frente a lo normal", dict(tono=AZUL)),
+           ("k4", "Diferencia de temperatura del mes (°C)", "Temperatura: diferencia (°C)", dict(tono=AMBAR)),
+           ("k5", "Mes del clima", "Mes que se muestra", dict(tono=GRIS)))
+    mapa(p, "mapa", X, Y_C, 420, Y_FIN - Y_C, "Título del mapa de lluvia", "Color de la lluvia", SPI_TIPS + [("Lluvia de 3 meses frente a lo normal", "Frente a lo normal")],
+         SPI_LEYENDA, "Índice SPI-3: lluvia de tres meses frente a la de 1991 a 2020.", "Mapa de municipios según la lluvia de los últimos tres meses")
+    x2, w2 = X + 432, DER - X - 432
+    p.poner("lluvia", "lineClusteredColumnComboChart", x2, Y_C, w2, 232,
+            {"Category": [proy("Calendario[Mes]", activo=True)], "Y": [proy("Lluvia (mm)", "Lluvia estimada")],
+             "Y2": [proy("Lluvia normal (mm)", "Normal 1991 a 2020"), proy("Lluvia medida en estaciones (mm)", "Medida en estaciones")]},
+            {**series(("Lluvia normal (mm)", TINTA, dict(w=2)), ("Lluvia medida en estaciones (mm)", VIOLETA, dict(w=0, p=True))),
+             "dataPoint": [props(defaultColor=AZUL), props(de_medida("Lluvia (mm)"), fill=AZUL), props(de_medida("Lluvia normal (mm)"), fill=TINTA),
+                           props(de_medida("Lluvia medida en estaciones (mm)"), fill=VIOLETA)],
+             "valueAxis": [props(start=0.0, secShow=False, alignZeros=True)]},
+            p._marco("Lluvia de cada mes del año elegido", "Lluvia estimada por mes, lluvia normal y lluvia medida en estaciones",
+                     "Milímetros, promedio por municipio. Las estaciones no cubren todos los municipios."),
+            orden=("Calendario[Mes]", "Ascending"))
+    (xa, wa), (xb, wb) = columnas(2, x2, w2)
+    y3, h3 = Y_C + 244, Y_FIN - Y_C - 244
+    p.poner("oni", "areaChart", xa, y3, wa, h3, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("ONI")]},
+            {"dataPoint": [props(de_medida("ONI"), fill=AMBAR)], "legend": [props(show=False)],
+             "y1AxisReferenceLine": [props("1", show=True, value=0.5, lineColor=AMBAR, style="dashed", transparency=0.0, displayName="El Niño", dataLabelShow=True,
+                                           dataLabelText="Name", dataLabelColor=AMBAR, dataLabelHorizontalPosition="left"),
+                                     props("2", show=True, value=-0.5, lineColor=AZUL, style="dashed", transparency=0.0, displayName="La Niña", dataLabelShow=True,
+                                           dataLabelText="Name", dataLabelColor=AZUL, dataLabelHorizontalPosition="left", dataLabelVerticalPosition="under")]},
+            p._marco("El Niño y La Niña", "Índice Oceánico El Niño por mes desde 2007", "Índice ONI de la NOAA, en °C."), [f_mayor("ONI", -9.0)])
+    p.poner("sequia", "areaChart", xb, y3, wb, h3, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("% de municipios en sequía")]},
+            {"dataPoint": [props(de_medida("% de municipios en sequía"), fill=AMBAR)], "legend": [props(show=False)], "valueAxis": [props(start=0.0)]},
+            p._marco("Municipios en sequía cada mes", "Porcentaje de municipios en sequía por mes desde 2007", "Porcentaje con un SPI-3 de −1 o menos."),
+            [f_mayor("Municipios con clima")])
+    p.no_filtra("anio", "oni", "sequia")
+    p.no_filtra("mes", "oni", "sequia", "lluvia")
+    return p
+
+
+INSUMOS_INICIO = ["Fertilizantes (todos)", "Fungicidas (todos)", "Herbicidas (todos)", "Insecticidas (todos)"]
+
+
+def mercado():
+    p = Pagina("Mercado e insumos", "Precios mayoristas e insumos", "Precio mensual, toneladas que entran a los mercados y costo de los insumos.",
+               "SIPSA (DANE) e índice de insumos de la UPRA. El precio mayorista no es el que recibe quien produce.")
+    p.base()
+    p.filtro("producto", "Producto[Producto]", X, Y_F, 300, "Producto (escribe para buscar)", "Maíz amarillo trillado", True, True, filtros=[f_mayor("Mercados con precio")])
+    p.filtro("mercado", "Mercado[Mercado]", X + 312, Y_F, 300, "Mercado", filtros=[f_mayor("Mercados con precio")])
+    p.filtro("anio", "Calendario[Año]", X + 624, Y_F, 150, "Año", buscar=False, filtros=[f_mayor("Mercados con precio")], descendente=True)
+    p.filtro("insumo", "Índice de insumos[Insumo]", X + 786, Y_F, 302, "Insumos (elige hasta cuatro)", INSUMOS_INICIO)
+    cifras(p, ("k1", "Precio del último mes ($/kg)", "Precio promedio ($/kg)"), ("k2", "Precio frente a hace un año", "Frente a hace un año", dict(tono=GRIS)),
+           ("k3", "Último mes con precio", "Último mes con dato", dict(tono=GRIS)), ("k4", "Mercados con precio", "Mercados con precio", dict(tono=GRIS)),
+           ("k5", "Abastecimiento del cultivo (t)", "Toneladas que entraron", dict(tono=AZUL)))
+    (xa, wa), (xb, wb) = columnas(2, X, ANCHO)
+    h = (Y_FIN - Y_C - GAP) / 2
+    p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
+                                                    "Y": [proy("Precio mayorista ($/kg)", "Promedio"), proy("Precio máximo ($/kg)", "Máximo"), proy("Precio mínimo ($/kg)", "Mínimo")]},
+            series(("Precio mayorista ($/kg)", VERDE, dict(w=3)), ("Precio máximo ($/kg)", CLARO, dict(w=1)), ("Precio mínimo ($/kg)", CLARO, dict(w=1))),
+            p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Pesos por kilo, promedio de los mercados."), [f_mayor("Mercados con precio")])
+    p.poner("mercados", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio del último mes ($/kg)", "Precio ($/kg)")]},
+            {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
+            p._marco("Precio en cada mercado", "Precio más reciente en cada mercado", "Último mes con dato en cada mercado, de menor a mayor."), [f_mayor("Mercados con precio")],
+            ("Precio del último mes ($/kg)", "Ascending"))
+    p.poner("abasto", "clusteredColumnChart", xa, Y_C + h + GAP, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Abastecimiento del cultivo (t)", "Toneladas")]},
+            {"dataPoint": [props(defaultColor=AZUL), props(de_medida("Abastecimiento del cultivo (t)"), fill=AZUL)], "legend": [props(show=False)]},
+            p._marco("Título del abastecimiento", "Toneladas mensuales del cultivo elegido", "Suma todas sus variedades. El DANE no publica 2021 ni algunos meses de 2022 a 2025."),
+            [f_mayor("Abastecimiento del cultivo (t)")])
+    p.poner("insumos", "lineChart", xb, Y_C + h + GAP, wb, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Índice del insumo", "Índice")],
+                                                               "Series": [proy("Índice de insumos[Insumo]")]},
+            None, p._marco("Precio de los insumos", "Índice de precios de los insumos elegidos", "Índice de la UPRA, enero de 2021 = 100."), [f_mayor("Índice del insumo")])
+    p.no_filtra("producto", "insumos")
+    p.no_filtra("mercado", "insumos")
+    p.no_filtra("mercados", "precio", "abasto", "insumos")
+    return p
+
+
+def suelo():
+    p = Pagina("Suelo y censo", "Qué suelo sirve para cada cultivo", "Aptitud según los mapas de la UPRA y uso del suelo rural en 2014.",
+               "UPRA (aptitud de 20 cultivos) y Censo Nacional Agropecuario 2014 (DANE). El mapa de arroz es de secano, no de riego.")
+    p.base()
+    p.filtro("cultivo", "Cultivo[Cultivo]", X, Y_F, 270, "Cultivo", CULTI, True, True, filtros=[f_mayor("Municipios evaluados")])
+    p.filtro("depto", "Municipio[Departamento]", X + 282, Y_F, 270, "Departamento", grupo="Departamento")
+    p.filtro("lugar", "Municipio[Lugar]", X + 564, Y_F, 310, "Municipio (escribe para buscar)", grupo="Municipio")
+    cifras(p, ("k1", "Municipios donde predomina suelo apto", "Con suelo apto en su mayoría"), ("k2", "Municipios evaluados", "Municipios evaluados", dict(tono=GRIS)),
+           ("k3", "Variedad evaluada", "Lo que evaluó la UPRA", dict(tono=GRIS, tamano=11.0)), ("k4", "Área de cultivos en el censo (ha)", "Hectáreas en cultivos (2014)"),
+           ("k5", "Área rural censada (ha)", "Hectáreas censadas (2014)", dict(tono=GRIS)))
+    mapa(p, "mapa", X, Y_C, 452, Y_FIN - Y_C, "Título del mapa de suelo", "Color del suelo apto",
+         [("Lugar elegido", "Municipio"), ("Suelo apto (%)", "Suelo apto (%)"), ("Aptitud alta (%)", "Aptitud alta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
+         [("#e3e5e9", "< 5 %"), ("#c5e0cf", "5 a 25"), ("#7db894", "25 a 50"), ("#3b8f60", "50 a 75"), ("#12502f", "más de 75")],
+         "Parte del municipio con aptitud alta o media.", "Mapa de municipios según el porcentaje de suelo apto")
+    x2, w2 = X + 464, DER - X - 464
+    tabla(p, "tabla", x2, Y_C, w2, 240,
+          [("Municipio[Lugar]", "Municipio"), ("Suelo apto (%)", "Apto (%)"), ("Aptitud alta (%)", "Alta (%)"), ("Aptitud media (%)", "Media (%)"),
+           ("Aptitud baja (%)", "Baja (%)"), ("No apta (%)", "No apta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
+          "Municipios con más suelo apto", "Tabla de municipios con el porcentaje de suelo de cada aptitud", [f_mayor("Suelo apto (%)", -1.0)], ("Suelo apto (%)", "Descending"),
+          "Exclusión legal: parques, resguardos y otras zonas donde no se puede sembrar.", [180, 62, 60, 66, 60, 78, 104])
+    p.poner("uso", "clusteredBarChart", x2, Y_C + 252, w2, Y_FIN - Y_C - 252, {"Category": [proy("Censo[Uso del suelo]", activo=True)], "Y": [proy("Uso del suelo (ha)")]},
+            {"labels": [props(show=True, fontSize=9)], "valueAxis": [props(show=False)], "legend": [props(show=False)], "dataPoint": [props(de_medida("Uso del suelo (ha)"), fill=VERDE)],
+             "categoryAxis": [props(maxMarginFactor=48)]},
+            p._marco("Uso del suelo rural", "Hectáreas por uso del suelo en el censo de 2014", "Hectáreas en 2014. No depende del cultivo elegido."), None, ("Uso del suelo (ha)", "Descending"))
+    return p
+
+
+def calidad():
+    p = Pagina("Calidad del modelo", "Qué tan bien acierta Alpa", "Pronósticos hechos sin conocer el año, comparados con lo que ocurrió.",
+               "Validación de Alpa sobre las EVA de 2023, 2024 y 2025. Detalles en docs/modelo_pronostico.md.")
+    p.base()
+    p.filtro("cultivo", "Cultivo[Cultivo]", X, Y_F, 270, "Cultivo", filtros=[f_mayor("Casos evaluados")])
+    p.filtro("depto", "Municipio[Departamento]", X + 282, Y_F, 270, "Departamento", filtros=[f_mayor("Casos evaluados")])
+    p.filtro("anio", "Calendario[Año]", X + 564, Y_F, 150, "Año", buscar=False, filtros=[f_mayor("Casos evaluados")])
+    cifras(p, ("k1", "Casos evaluados", "Pronósticos comprobados"), ("k2", "Error medio (t/ha)", "Error medio (t/ha)", dict(tono=GRIS)),
+           ("k3", "Dentro del rango", "Dentro del rango (meta: 90 %)"))
+    (xa, wa), (xb, wb) = columnas(2)
+    for clave, medida, titulo, sub, x, w in (
+            ("mae", "MAE (t/ha)", "Error medio (MAE)", f"t/ha en {ULTIMO}. Menos es mejor. Repetir la última cifra gana por poco cuando casi nada cambia.", xa, wa),
+            ("rmse", "RMSE (t/ha)", "Error que castiga los fallos grandes (RMSE)", f"t/ha en {ULTIMO}. Menos es mejor. Pesa más los errores grandes: aquí Alpa gana en los tres grupos.", xb, wb)):
+        p.poner(clave, "clusteredColumnChart", x, Y_C, w, 228, {"Category": [proy("Error del modelo[Casos evaluados]", activo=True)], "Y": [proy(medida)],
+                                                              "Series": [proy("Error del modelo[Método]")]},
+                {"labels": [props(show=True, fontSize=9, labelPrecision=2)], "valueAxis": [props(show=False, start=0.0)]},
+                p._marco(titulo, titulo + " de Alpa y de dos métodos sencillos", sub), [f_valores("Error del modelo[Años de anticipación]", [1])])
+    y2, h2 = Y_C + 240, Y_FIN - Y_C - 240
+    p.poner("cobertura", "clusteredColumnChart", xa, y2, wa, h2, {"Category": [proy("Cobertura del modelo[Año]", activo=True)],
+                                                                  "Y": [proy("Cobertura, todas las cifras", "Todas las cifras"), proy("Cobertura, solo las que cambiaron", "Solo las que cambiaron")]},
+            {"labels": [props(show=True, fontSize=9, labelPrecision=0, labelPosition="InsideBase")], "valueAxis": [props(start=0.0, end=1.0)], "categoryAxis": [props(axisType="Categorical")],
+             "dataPoint": [props(de_medida("Cobertura, todas las cifras"), fill=VERDE), props(de_medida("Cobertura, solo las que cambiaron"), fill=AMBAR)],
+             "y1AxisReferenceLine": [props("1", show=True, value=0.9, lineColor=TINTA, style="dashed", transparency=0.0, displayName="Meta 90 %", dataLabelShow=True,
+                                           dataLabelText="Name", dataLabelColor=TINTA)]},
+            p._marco("Cuántas veces el valor real cayó en el rango", "Cobertura del rango por año frente a la meta del 90 %",
+                     "Pronósticos a un año. Más de la mitad de las cifras de la EVA repite la del año anterior."), [f_valores("Cobertura del modelo[Años de anticipación]", [1])])
+    p.poner("puntos", "scatterChart", xb, y2, wb, h2, {"Category": [proy("Municipio[Lugar]", "Municipio", True)], "X": [proy("Valor real (t/ha)", "Real (t/ha)")],
+                                                       "Y": [proy("Valor pronosticado (t/ha)", "Pronosticado (t/ha)")]},
+            {"categoryAxis": [props(showAxisTitle=True)], "valueAxis": [props(showAxisTitle=True)], "legend": [props(show=False)]},
+            p._marco("Real y pronosticado en cada municipio", "Rendimiento real frente al pronosticado por municipio",
+                     "Promedio de t/ha. Elige un cultivo: mezclarlos no es comparable."))
+    return p
+
+
+def ficha():
+    p = Pagina("Ficha del municipio", "Todo sobre un municipio", "Clima, producción, pronóstico y suelo en una sola página.",
+               "EVA, UPRA, CHIRPS, NASA POWER, IDEAM y Censo Nacional Agropecuario 2014 (DANE).")
+    p.base()
+    p.filtro("lugar", "Municipio[Lugar]", X, Y_F, 380, "Municipio (escribe para buscar)", MUNI, True, True, grupo="Municipio elegido")
+    cifras(p, ("k1", "Clase de lluvia del mes", "Lluvia de los últimos tres meses", dict(tono=AMBAR, tamano=15.0)), ("k2", "SPI-3", "Índice SPI-3", dict(tono=AMBAR)),
+           ("k3", "Producción del último año (t)", f"Toneladas en {ULTIMO}"), ("k4", "Casos por revisar", "Pronósticos por revisar"),
+           ("k5", "Área rural censada (ha)", "Hectáreas rurales (2014)", dict(tono=GRIS)), primera=1.5)
+    (xa, wa), (xb, wb) = columnas(2)
+    h = (Y_FIN - Y_C - GAP) / 2
+    p.poner("lluvia", "lineClusteredColumnComboChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
+                                                                        "Y": [proy("Lluvia (mm)", "Lluvia estimada")], "Y2": [proy("Lluvia normal (mm)", "Normal 1991 a 2020")]},
+            {"dataPoint": [props(defaultColor=AZUL), props(de_medida("Lluvia (mm)"), fill=AZUL), props(de_medida("Lluvia normal (mm)"), fill=TINTA)], "valueAxis": [props(start=0.0, secShow=False, alignZeros=True)]},
+            p._marco("Lluvia mes a mes", "Lluvia estimada y normal del municipio en los últimos dos años", "Milímetros. Últimos dos años con dato."),
+            [f_mayor("Municipios con clima"), f_valores("Calendario[Año]", [PRIMERO - 1, PRIMERO])])
+    p.poner("cultivos", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Cultivo[Cultivo]", activo=True)], "Y": [proy("Producción del último año (t)", "Producción (t)")]},
+            {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
+            p._marco("Qué se produce", "Cultivos con más producción en el municipio", f"Toneladas de {ULTIMO}, los siete primeros."),
+            [f_top("Cultivo[Cultivo]", "Producción del último año (t)", 7), f_mayor("Producción del último año (t)")], ("Producción del último año (t)", "Descending"))
+    tabla(p, "pronosticos", xa, Y_C + h + GAP, wa, h,
+          [("Cultivo[Cultivo]", "Cultivo"), ("Último rendimiento (t/ha)", "Último (t/ha)"), ("Esperado en el primer año (t/ha)", f"Esperado {PRIMERO}"), ("Rango en el primer año", "Rango"),
+           ("Cambio en el primer año", "Cambio"), ("Qué hacer", "Qué hacer")],
+          "Pronóstico de sus cultivos", "Rendimiento esperado de cada cultivo del municipio", [f_mayor("Pronósticos")], ("Cultivo[Cultivo]", "Ascending"),
+          "Con clima neutral.", [130, 76, 80, 92, 62, 76])
+    tabla(p, "suelo", xb, Y_C + h + GAP, wb, h,
+          [("Cultivo[Cultivo]", "Cultivo"), ("Aptitud del suelo[Alcance]", "Lo que evaluó la UPRA"), ("Suelo apto (%)", "Apto (%)"), ("Aptitud alta (%)", "Alta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
+          "Para qué sirve el suelo", "Porcentaje de suelo apto por cultivo", [f_mayor("Suelo apto (%)", -1.0)], ("Suelo apto (%)", "Descending"),
+          "Parte del municipio con aptitud alta o media.", [116, 178, 64, 60, 92])
+    return p
+
+
+def fuentes():
+    p = Pagina("Fuentes", "De dónde sale cada dato", "Entidad, periodo, licencia y fecha de cada fuente. Todas son públicas.",
+               "tabla fuente_dato de Alpa. La consulta es el día en que se descargó la fuente por última vez.")
+    p.base()
+    tabla(p, "tabla", X, Y_F, ANCHO, Y_FIN - Y_F,
+          [("Fuente[Fuente]", "Fuente"), ("Fuente[Entidad]", "Entidad"), ("Fuente[Periodo]", "Periodo"), ("Fuente[Unidad]", "Unidad"), ("Fuente[Fecha de consulta]", "Consulta"),
+           ("Fuente[Filas de origen]", "Filas"), ("Fuente[Licencia]", "Licencia"), ("Fuente[Enlace]", "Enlace")],
+          "Fuentes de los datos", "Tabla de las fuentes de datos del informe", None, ("Fuente[Fuente]", "Ascending"),
+          "Los mapas usan los límites municipales del DANE publicados por OCHA (CC BY-IGO), con San Andrés y Providencia acercadas al continente.",
+          [232, 160, 126, 118, 82, 66, 196, 50],
+          {"values": [props(wordWrap=True, urlIcon=True)], "grid": [props(rowPadding=5)]})
+    return p
+
+
+PAGINAS = [resumen, pronostico, produccion, clima, mercado, suelo, calidad, ficha, fuentes]
+
+
+def escribir(destino: Path, servidor: str):
+    inf, sem = destino / "Alpa.Report", destino / "Alpa.SemanticModel"
+    if (inf / "definition").exists():
+        shutil.rmtree(inf / "definition")
+    modelo.escribir(sem, servidor)
+    escribir_json(destino / "Alpa.pbip", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json", "version": "1.0",
+                                          "artifacts": [{"report": {"path": "Alpa.Report"}}], "settings": {"enableAutoRecovery": True}})
+    escribir_json(inf / "definition.pbir", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json",
+                                            "version": "4.0", "datasetReference": {"byPath": {"path": "../Alpa.SemanticModel"}}})
+    d = inf / "definition"
+    escribir_json(d / "version.json", {"$schema": f"{ESQ}/versionMetadata/1.0.0/schema.json", "version": "2.0.0"})
+    version = {"visual": "2.8.0", "report": "3.2.0", "page": "2.3.1"}
+    escribir_json(d / "report.json", {
+        "$schema": f"{ESQ}/report/3.0.0/schema.json",
+        "themeCollection": {"baseTheme": {"name": "CY26SU04", "reportVersionAtImport": version, "type": "SharedResources"},
+                            "customTheme": {"name": "Alpa.json", "reportVersionAtImport": version, "type": "RegisteredResources"}},
+        "objects": {"outspacePane": [props(visible=False, expanded=False)]},
+        "resourcePackages": [
+            {"name": "SharedResources", "type": "SharedResources", "items": [{"name": "CY26SU04", "path": "BaseThemes/CY26SU04.json", "type": "BaseTheme"}]},
+            {"name": "RegisteredResources", "type": "RegisteredResources", "items": [
+                {"name": "Alpa.json", "path": "Alpa.json", "type": "CustomTheme"},
+                {"name": "municipios_colombia.json", "path": "municipios_colombia.json", "type": "ShapeMap"}]}],
+        "settings": {"useStylableVisualContainerHeader": True, "defaultDrillFilterOtherVisuals": True, "allowChangeFilterTypes": True, "useEnhancedTooltips": True,
+                     "useDefaultAggregateDisplayName": True, "exportDataMode": "AllowSummarized"}})
+    paginas = [f() for f in PAGINAS]
+    escribir_json(d / "pages" / "pages.json", {"$schema": f"{ESQ}/pagesMetadata/1.0.0/schema.json", "pageOrder": [p.id for p in paginas], "activePageName": paginas[0].id})
+    for p in paginas:
+        escribir_json(d / "pages" / p.id / "page.json", p.json())
+        for v in p.visuales:
+            escribir_json(d / "pages" / p.id / "visuals" / v["name"] / "visual.json", v)
+    r = inf / "StaticResources"
+    escribir_json(r / "RegisteredResources" / "Alpa.json", tema())
+    for origen, a in ((AQUI / "recursos" / "municipios_colombia.json", r / "RegisteredResources"), (AQUI / "recursos" / "CY26SU04.json", r / "SharedResources" / "BaseThemes")):
+        a.mkdir(parents=True, exist_ok=True)
+        shutil.copy(origen, a / origen.name)
+    return paginas
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("--servidor", default=modelo.SERVIDOR)
+    a.add_argument("--destino", type=Path, default=AQUI)
+    a = a.parse_args()
+    for p in escribir(a.destino, a.servidor):
+        print(f"{p.nombre:22} {len(p.visuales)} objetos")

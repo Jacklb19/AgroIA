@@ -1,0 +1,107 @@
+/// Rendimiento esperado con su rango, para tres escenarios de clima.
+table 'Pronóstico'
+	lineageTag: 0feb1147-c0f4-5ef7-a948-4e5788c9e81e
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: e5b03c91-9f16-5d4b-a9ef-938b56fc80c6
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column Cultivo
+		dataType: string
+		isHidden
+		lineageTag: a133b121-2161-57b3-a37b-c927e7b4557a
+		summarizeBy: none
+		sourceColumn: Cultivo
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: b6f3c6a3-d312-5c0e-9384-425e1c2ab640
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column Escenario
+		dataType: string
+		lineageTag: d6d1616d-1cf0-53e8-9e94-c65bf2f4d472
+		summarizeBy: none
+		sourceColumn: Escenario
+
+		annotation SummarizationSetBy = User
+
+	column Esperado
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: bb96f305-0dcb-5578-8ee6-7f197a01b849
+		summarizeBy: none
+		sourceColumn: Esperado
+
+		annotation SummarizationSetBy = User
+
+	column 'Mínimo'
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 9539e5cf-07ed-5274-bf21-6131cb00aa84
+		summarizeBy: none
+		sourceColumn: Mínimo
+
+		annotation SummarizationSetBy = User
+
+	column 'Máximo'
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 4b0203d3-8537-5a67-9ea0-151fb49a0491
+		summarizeBy: none
+		sourceColumn: Máximo
+
+		annotation SummarizationSetBy = User
+
+	column Referencia
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: fb731a2b-932b-5a3d-89d8-15fadedc24da
+		summarizeBy: none
+		sourceColumn: Referencia
+
+		annotation SummarizationSetBy = User
+
+	column 'Año de referencia'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 8a098828-b23a-57de-a6e6-ef13abe7af6c
+		summarizeBy: none
+		sourceColumn: Año de referencia
+
+		annotation SummarizationSetBy = User
+
+	column Prioridad
+		dataType: string
+		lineageTag: 9a890c00-296f-5c58-9a19-41dc3ea1e7f6
+		summarizeBy: none
+		sourceColumn: Prioridad
+
+		annotation SummarizationSetBy = User
+
+	partition 'Pronóstico' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/pronostico.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

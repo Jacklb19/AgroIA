@@ -217,3 +217,8 @@ infra/ecs/rds-ca.pem
 /datos_modelo/
 /ensayo_local/
 /version_modelarts/
+
+# Power BI: datos exportados y archivos locales de Desktop
+web/public/datos/
+powerbi/**/.pbi/
+*.pbix

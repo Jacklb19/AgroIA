@@ -1,0 +1,104 @@
+"""El informe de Power BI se genera completo y solo usa campos que existen. No necesita base de datos ni Power BI."""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from powerbi import exportar_datos, informe, modelo
+
+RAIZ = Path(__file__).parents[1]
+
+
+@pytest.fixture(scope="module")
+def proyecto(tmp_path_factory):
+    d = tmp_path_factory.mktemp("pbi")
+    informe.escribir(d, modelo.SERVIDOR)
+    return d
+
+
+def campos(nodo):
+    """Todas las referencias a columnas y medidas dentro de un visual."""
+    if isinstance(nodo, dict):
+        for tipo in ("Column", "Measure"):
+            c = nodo.get(tipo)
+            if isinstance(c, dict) and "Property" in c:
+                origen = c["Expression"]["SourceRef"]
+                yield tipo, origen.get("Entity"), c["Property"]
+        for v in nodo.values():
+            yield from campos(v)
+    elif isinstance(nodo, list):
+        for v in nodo:
+            yield from campos(v)
+
+
+def test_cada_visual_usa_campos_que_existen(proyecto):
+    columnas = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}
+    nombres = {c for _, c in columnas}
+    visuales = list((proyecto / "Alpa.Report").rglob("visual.json"))
+    assert len(visuales) > 100
+    for f in visuales:
+        for tipo, tabla, prop in campos(json.loads(f.read_text(encoding="utf-8"))):
+            if tipo == "Measure":
+                assert prop in modelo.MEDIDAS, f"{f}: medida {prop}"
+            elif tabla:
+                assert (tabla, prop) in columnas, f"{f}: columna {tabla}[{prop}]"
+            else:
+                assert prop in nombres, f"{f}: columna {prop}"
+
+
+def test_las_medidas_solo_citan_medidas_y_columnas_que_existen():
+    columnas = {c for _, _, cs in modelo.TABLAS.values() for c, *_ in cs}
+    for nombre, (_, _, dax, _) in modelo.MEDIDAS.items():
+        for cita in re.findall(r"\[([^\]]+)\]", dax):
+            assert cita in modelo.MEDIDAS or cita in columnas, f"{nombre} cita [{cita}]"
+
+
+def test_relaciones_apuntan_a_la_llave_de_una_dimension():
+    llaves = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, _, o in cs if o.get("clave")}
+    columnas = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}
+    for desde, col, hasta, llave in modelo.RELACIONES:
+        assert (desde, col) in columnas and (hasta, llave) in llaves
+
+
+def test_cada_tabla_tiene_consulta():
+    archivos = {archivo for archivo, *_ in modelo.TABLAS.values()}
+    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario"}
+
+
+def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):
+    decorado = {"textbox", "shape", "pageNavigator"}
+    for pagina in (proyecto / "Alpa.Report" / "definition" / "pages").glob("*/page.json"):
+        cajas = []
+        for f in pagina.parent.rglob("visual.json"):
+            v = json.loads(f.read_text(encoding="utf-8"))
+            p = v["position"]
+            assert p["x"] >= 0 and p["y"] >= 0 and p["x"] + p["width"] <= 1280.5 and p["y"] + p["height"] <= 720.5, f
+            if v["visual"]["visualType"] not in decorado:
+                cajas.append((p["x"], p["y"], p["x"] + p["width"], p["y"] + p["height"], f))
+        for i, a in enumerate(cajas):
+            for b in cajas[i + 1:]:
+                assert a[2] <= b[0] + .5 or b[2] <= a[0] + .5 or a[3] <= b[1] + .5 or b[3] <= a[1] + .5, (a[4], b[4])
+
+
+def test_el_informe_versionado_es_el_que_escribe_el_codigo(proyecto):
+    for carpeta in ("Alpa.Report", "Alpa.SemanticModel"):
+        nuevo = {f.relative_to(proyecto): f.read_text(encoding="utf-8") for f in (proyecto / carpeta / "definition").rglob("*") if f.is_file()}
+        guardado = {f.relative_to(RAIZ / "powerbi"): f.read_text(encoding="utf-8") for f in (RAIZ / "powerbi" / carpeta / "definition").rglob("*") if f.is_file()}
+        assert nuevo == guardado, "Ejecuta python -m powerbi.informe y guarda el resultado"
+
+
+def test_el_mapa_tiene_los_1122_municipios_con_codigo_de_cinco_digitos():
+    mapa = json.loads((RAIZ / "powerbi" / "recursos" / "municipios_colombia.json").read_text(encoding="utf-8"))
+    codigos = [g["properties"]["codigo"] for g in mapa["objects"]["municipios"]["geometries"]]
+    assert len(codigos) == len(set(codigos)) == 1122
+    assert all(re.fullmatch(r"\d{5}", c) for c in codigos)
+
+
+def test_nombres_como_en_la_pagina():
+    assert exportar_datos.titulo("SAN JOSÉ DE CÚCUTA") == "San José de Cúcuta"
+    assert exportar_datos.titulo("BOGOTÁ, D.C.") == "Bogotá, D.C."
+    assert exportar_datos.nombre_insumo("_15_15_15") == "Fertilizante 15-15-15"
+    assert exportar_datos.nombre_insumo("glifosato") == "Glifosato"
+    with pytest.raises(SystemExit):
+        exportar_datos.nombre_insumo("insumo_nuevo")

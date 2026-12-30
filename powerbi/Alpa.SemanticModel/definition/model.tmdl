@@ -1,0 +1,38 @@
+model Model
+	culture: es-CO
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: es-CO
+	discourageImplicitMeasures
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["Servidor", "Municipio", "Cultivo", "Calendario", "Producción", "Pronóstico", "Validación", "Error del modelo", "Cobertura del modelo", "Clima", "Lluvia medida", "El Niño", "Producto", "Mercado", "Precio mensual", "Abastecimiento", "Índice de insumos", "Aptitud del suelo", "Censo", "Fuente", "Medidas"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table Municipio
+ref table Cultivo
+ref table Calendario
+ref table 'Producción'
+ref table 'Pronóstico'
+ref table 'Validación'
+ref table 'Error del modelo'
+ref table 'Cobertura del modelo'
+ref table Clima
+ref table 'Lluvia medida'
+ref table 'El Niño'
+ref table Producto
+ref table Mercado
+ref table 'Precio mensual'
+ref table Abastecimiento
+ref table 'Índice de insumos'
+ref table 'Aptitud del suelo'
+ref table Censo
+ref table Fuente
+ref table Medidas
+
+ref cultureInfo es-CO
+
