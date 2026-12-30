@@ -39,21 +39,21 @@ Un solo modelo XGBoost para todas las series estima cuánto cambia cada precio d
 
 ### Qué tan bueno es
 
-Medido el 30 de diciembre de 2026 con 198.560 casos que no sirvieron para decidir dónde usar el modelo:
+Medido el 30 de diciembre de 2026 con 198.063 casos que no sirvieron para decidir dónde usar el modelo. Es el error absoluto medio, calculado sobre logaritmos, que en estos tamaños es casi un porcentaje del precio:
 
 | Anticipación | Error de lo publicado | Repetir el último precio | El rango contuvo el precio |
 |---|---:|---:|---:|
-| 1 día | 5,56 % | 5,56 % | 75 % |
-| 5 días | 9,77 % | 9,85 % | 73 % |
-| 10 días | 12,99 % | 13,27 % | 70 % |
-| **Todos** | **9,82 %** | **9,98 %** | **72 %** |
+| 1 día | 5,60 % | 5,60 % | 75 % |
+| 5 días | 9,81 % | 9,99 % | 73 % |
+| 10 días | 12,91 % | 13,38 % | 70 % |
+| **Todos** | **9,86 %** | **10,08 %** | **72 %** |
 
-- **La ventaja es pequeña: 1,6 %.** A un día no hay ninguna. Donde sí se usó el modelo, un tercio de los casos, el error bajó 4,2 %.
+- **La ventaja es pequeña: 2,3 %**, y cambia con los datos: el día anterior era 1,6 %. A un día no hay ninguna. Donde sí se usó el modelo, un tercio de los casos, el error bajó 5,7 %.
 - El rango se queda corto: contiene el precio 7 de cada 10 veces, no 8.
 - 22 de los 36 productos usan el modelo en algún día. En los otros 14 no aportó, y se publica el último precio.
 - El modelo no conoce el clima, los paros ni el cierre de vías. Un salto por esas causas no lo anticipa.
 
-Las cifras de la versión vigente están en `model_version.metricas_json` (`publicado`, `backtest` y `por_producto`) y en la vista `v_metricas_precios`. Una versión nueva las cambia un poco.
+Las cifras de la versión vigente están en `model_version.metricas_json` (`publicado`, con el detalle de cada día, `backtest` y `por_producto`) y en la vista `v_metricas_precios`. Una versión nueva las cambia un poco.
 
 ## El informe
 
