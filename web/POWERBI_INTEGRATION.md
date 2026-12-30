@@ -1,6 +1,6 @@
 # Tableros de Power BI
 
-Los tableros leen las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo el valor real de los años que todavía no ocurren.
+Los tableros leen las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo tres casos: el valor real de los años que todavía no ocurren, un precio mínimo o máximo que el DANE no publicó y el cambio de una serie de precios que apenas empieza.
 
 ## 1. Conectar
 
@@ -20,7 +20,8 @@ Para los colores del proyecto: **Vista → Temas → Examinar temas** y elige `w
 | Clima y sequía | `v_clima_municipal`, `v_alertas_climaticas`, `v_enso_mensual` |
 | Lluvia medida por el IDEAM | `v_monitor_climatico` |
 | Mercado | `v_precios_mayoristas`, `v_abastecimiento` |
-| Insumos | `v_precios_insumos` |
+| Precios de cada día | `v_precios_diarios`, `v_pronostico_precios`, `v_metricas_precios` |
+| Insumos | `v_precios_insumos_departamento` (pesos), `v_precios_insumos` (índice) |
 | Suelo | `v_aptitud_suelo`, `v_censo_agropecuario` |
 
 Las columnas de cada una están en el [diccionario de datos](../docs/diccionario_datos.md).
@@ -29,6 +30,9 @@ Las columnas de cada una están en el [diccionario de datos](../docs/diccionario
 
 - `v_municipio[codigo_divipola]` (uno) → `codigo_divipola` de las demás (varios). Usa los filtros de municipio, departamento y región de `v_municipio`.
 - Un calendario por mes para las vistas mensuales, unido por `fecha` (el día 1 de cada mes), y uno por año para `v_dashboard_agro` y `v_pronosticos`.
+- `v_precios_diarios` y `v_pronostico_precios` llevan un calendario por **día**: con el mensual solo cruzaría el día 1.
+- `v_precios_insumos_departamento` no tiene municipio. Se filtra por `nombre_departamento`, que se escribe igual que en `v_municipio`.
+- `v_metricas_precios` se relaciona solo con el producto.
 - `v_metricas_modelo` y `v_cobertura_modelo` no se relacionan con ninguna: describen al modelo, no a un municipio.
 - **`codigo_divipola` es texto.** Si Power BI lo convierte en número se pierde el cero inicial de Antioquia y Atlántico: cámbialo a *Texto* al importar.
 - Para mapas, marca `latitud_centroide` y `longitud_centroide` como latitud y longitud. Es la cabecera del municipio.
@@ -76,6 +80,11 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | `v_clima_municipal` | Es una estimación en la cabecera, no una medición. `docs/alpa/datos.md` trae el error |
 | `v_precios_mayoristas` | Es el precio en la central de abastos, no el que recibe quien produce |
 | `v_precios_mayoristas` | Grafica **por producto**. Un promedio por cultivo no se compara entre antes y después de **febrero de 2023**: ese mes pasa de 35 a 197 productos, y el maíz, de 1.535 a 2.667 pesos por kilogramo solo por eso. También salta donde faltan productos: abril de 2023, agosto y diciembre de 2024, y abril de 2025 |
+| `v_precios_diarios` | Hay un hueco en los fines de semana y en los días sin mercado: no es un cero. `precio_min_cop_kg` puede venir vacío; `rango_publicado` dice qué trajo la fuente |
+| `v_pronostico_precios` | Trae diez filas por mercado y producto. Muestra siempre el rango y `metodo`: «Repetir el último precio» significa que ahí el modelo no aporta |
+| `v_pronostico_precios` | El rango contuvo el precio 7 de cada 10 veces en la prueba. [Qué tan bueno es](../docs/alpa/precios.md#qué-tan-bueno-es) |
+| `v_metricas_precios` | Con `mejora_pct` negativa, el modelo falla más que repetir el último precio |
+| `v_precios_insumos_departamento` | Filtra **un insumo y una presentación**: un litro no se promedia con un bulto. Son pesos corrientes, y el promedio también se mueve si cambian las marcas (`numero_articulos`) |
 | `v_abastecimiento` | Faltan meses enteros (2021 y otros 15). Un total anual solo se compara entre años con los mismos meses. [Lista completa](../docs/alpa/datos.md#precios-y-abastecimiento) |
 | `v_monitor_climatico` | Faltan 10 meses en los que el IDEAM perdió lecturas, y otros tienen muy pocas estaciones: diciembre de 2023 tiene una y abril de 2024, dos. Muestra al lado `DISTINCTCOUNT ( v_monitor_climatico[nombre_estacion] )`. Para una serie sin cortes, `v_clima_municipal`. [Lista completa](../docs/alpa/datos.md#lluvia-medida-en-estaciones) |
 | Todas las que tienen región | Es la del departamento completo: Pasto aparece en Pacífico |

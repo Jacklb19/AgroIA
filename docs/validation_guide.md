@@ -22,6 +22,8 @@ SELECT id_fuente, periodo, filas_origen, fecha_version FROM fuente_dato ORDER BY
 | `fact_produccion_agricola` | 109.878 |
 | `fact_clima_municipio` | 268.158 |
 | `fact_precios_mayoristas` | 141.255 |
+| `fact_precio_diario` | 723.717 hasta el 29 de diciembre |
+| `fact_precio_insumo_departamento` | 367.057 |
 
 ## 2. Una cifra coincide con su fuente
 

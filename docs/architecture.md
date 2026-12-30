@@ -37,7 +37,7 @@ flowchart LR
 | Asistente | `web/lib/asistente/` | Consultas fijas de solo lectura que el modelo de lenguaje elige; nunca escribe SQL |
 | Página | `web/app/` | Inicio, predicción, datos, asistente y cómo funciona |
 
-`run_pipeline.py` encadena extracción, limpieza, carga y modelo. `--mode` acepta `core`, `extended`, `models` y `all`.
+`run_pipeline.py` encadena extracción, limpieza, carga y modelo. `--mode` acepta `core`, `extended`, `models` y `all`. `run_prices.py` hace lo mismo con los [precios de cada día](alpa/precios.md). GitHub los corre solos ([Actualización automática](alpa/actualizacion.md)); el modelo de rendimiento se entrena a mano.
 
 ## Base de datos
 

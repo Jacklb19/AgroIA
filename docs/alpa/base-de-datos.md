@@ -23,7 +23,7 @@ El ETL crea el esquema en una base vacía, pero **nunca migra una que ya tiene d
 
 ## Actualizar la base desplegada
 
-La base de la demo tiene aplicadas 000, 001 y 002 y le faltan 003 a 012. Con un usuario administrador:
+La base de la demo tiene aplicadas 000, 001 y 002 y le faltan 003 a 015. Con un usuario administrador:
 
 1. Hacer una copia de seguridad.
 2. `python -m load.migrate --ensayo` y revisar que termine sin errores.
@@ -32,9 +32,9 @@ La base de la demo tiene aplicadas 000, 001 y 002 y le faltan 003 a 012. Con un 
 
 Si el paso 3 termina con `deadlock detected`, la web estaba consultando en ese momento: no quedó nada a medias, se vuelve a ejecutar.
 
-**Primero la base y después la web.** La web anterior (`5f9f466`) funciona igual sobre la base migrada: se comprobaron sus rutas, salvo el asistente, contra una copia local. La web nueva necesita la base migrada: sin las tablas de las migraciones 007 a 012, el asistente, los precios, las recomendaciones y el catálogo no responden.
+**Primero la base y después la web.** La web anterior (`5f9f466`) funciona igual sobre la base migrada: se comprobaron sus rutas, salvo el asistente, contra una copia local. La web nueva necesita la base migrada: sin las tablas de las migraciones 007 a 014, el asistente, los precios, las recomendaciones y el catálogo no responden.
 
-Las migraciones no borran ni renombran nada que esa base tenga. Cambian estos comportamientos:
+Las migraciones no borran ni renombran ningún dato que esa base tenga. La 015 retira cuatro índices que repetían otro. Cambian estos comportamientos:
 
 - `v_dashboard_agro` muestra la temperatura de cada año, o vacío si ese año no tiene clima. Antes repetía en todos los años la más reciente del municipio, así que **los valores de los tableros van a cambiar**. También aparecen los municipios sin ningún dato de clima, que antes faltaban.
 - `v_monitor_climatico` incluye los meses que solo tienen lluvia. Un mes sin índice ONI aparece como «Sin dato»; antes copiaba la fase del mes anterior.
@@ -47,9 +47,9 @@ Las migraciones no borran ni renombran nada que esa base tenga. Cambian estos co
 | Rol | Puede | No puede |
 |---|---|---|
 | Administrador | Migrar | — |
-| `alpa_carga` | Leer y escribir `dim_*`, `fact_*`, `pred_*`, `model_version` y `fuente_dato` | Crear o borrar tablas, leer conversaciones |
+| `alpa_carga` | Leer y escribir `dim_*`, `fact_*`, `pred_*`, `model_version`, `fuente_dato`, `informe_precio_diario` e `ingest_run`. Lo usa la [actualización automática](actualizacion.md) | Crear o borrar tablas, leer conversaciones |
 | `alpa_tableros` | Leer las vistas `v_*`, para Power BI. Tiene diez minutos por consulta, porque importa vistas enteras | Leer las tablas, modificar datos |
-| `alpa_web` | Leer los datos; escribir solo en `chat_rate`. Una consulta se cancela a los 20 s | Modificar datos, leer conversaciones antiguas, ver el control de migraciones |
+| `alpa_web` | Leer los datos; escribir solo en `chat_rate`. Una consulta se cancela a los 20 s | Modificar datos, leer conversaciones antiguas, ver el control de migraciones ni los errores de `ingest_run`: para eso está `v_ingest_run` |
 
 Los roles son del servidor y no viajan en una copia de la base: después de restaurarla en otro servidor, `python -m load.migrate` los crea y les devuelve los permisos. También cubre las tablas con seguridad por filas (RLS), que a un rol sin política le devuelven cero filas sin avisar. En ese caso la copia incluye políticas que nombran a los roles, así que hay que crearlos antes de restaurar (la [copia a la demo](despliegue.md#4-traer-los-datos) quita esas políticas y no lo necesita):
 

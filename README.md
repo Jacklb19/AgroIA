@@ -49,7 +49,9 @@ Todas las fuentes son públicas y ninguna cifra es simulada. Lo que nadie public
 | Producción por municipio y cultivo | UPRA, Evaluaciones Agropecuarias | 2025 |
 | Lluvia, temperatura y sequía | CHIRPS, IDEAM y NASA POWER | noviembre de 2026 |
 | El Niño / La Niña | NOAA | trimestre septiembre-noviembre de 2026 |
-| Precios mayoristas y abastecimiento | DANE, SIPSA | noviembre de 2026 |
+| Precios mayoristas de cada día | DANE, SIPSA | al día |
+| Precios mayoristas y abastecimiento por mes | DANE, SIPSA | noviembre de 2026 |
+| Precios de insumos en pesos, por departamento | DANE, SIPSA-I | noviembre de 2026 |
 | Índice de precios de insumos | UPRA | octubre de 2026 |
 | Aptitud del suelo | UPRA | mapas vigentes |
 | Censo agropecuario | DANE | 2014 |
@@ -94,6 +96,8 @@ El asistente necesita una clave de Anthropic o de Groq en `web/.env.local`. Todo
 | [Marco metodológico](docs/marco_metodologico.md) | Decisiones de datos, modelo y evaluación |
 | [Modelo de pronóstico](docs/modelo_pronostico.md) | Variables, validación y límites |
 | [Fuentes de datos](docs/fuentes_datos.md) · [Datos](docs/alpa/datos.md) · [Diccionario](docs/diccionario_datos.md) | Qué hay, cómo se obtuvo y qué significa cada columna |
+| [Precios de cada día](docs/alpa/precios.md) | Cómo se cargan, su pronóstico y qué tan bueno es |
+| [Actualización automática](docs/alpa/actualizacion.md) | Qué carga GitHub, qué secretos necesita y qué hacer si falla |
 | [Base de datos](docs/alpa/base-de-datos.md) | Migraciones, roles, TLS y actualización |
 | [Contrato de la API](docs/alpa/contrato-api.md) | Rutas del pronóstico, evidencia y prioridad |
 | [Despliegue en Huawei Cloud](docs/alpa/despliegue.md) | Servidor, base privada, publicación, vuelta atrás y cierre |

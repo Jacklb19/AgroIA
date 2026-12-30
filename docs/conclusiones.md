@@ -10,7 +10,9 @@
 
 **4. El Niño cambia la lluvia, pero en los rendimientos anuales casi no se ve.** Llueve 18,8 % menos de lo normal en el Caribe y 15,4 % menos en la región Andina. Eso no demuestra que no afecte las cosechas: la EVA tiene siete años, un valor por año y muchas cifras repetidas, y con eso el efecto no se puede medir bien.
 
-**5. Los datos previos tenían errores que cambiaban las conclusiones.** Los rendimientos de 2022 a 2024 estaban inflados en los cultivos con dos cosechas al año, el maíz de Saldaña hasta el triple, y los precios de insumos eran simulados. Ambos se corrigieron en el origen.
+**5. Con los precios de cada día pasa lo mismo.** Repetir el último precio falla 9,98 % en promedio de uno a diez días; el pronóstico publicado, 9,82 %. El modelo solo ayuda a varios días y en 22 de 36 productos, y solo ahí se usa ([Precios](alpa/precios.md)).
+
+**6. Los datos previos tenían errores que cambiaban las conclusiones.** Los rendimientos de 2022 a 2024 estaban inflados en los cultivos con dos cosechas al año, el maíz de Saldaña hasta el triple, y los precios de insumos eran simulados. Ambos se corrigieron en el origen.
 
 ## Límites
 
@@ -27,6 +29,6 @@
 |---|---|
 | Validar la prioridad con personal técnico de El Espinal | Saber si lo que señala coincide con lo que se ve en campo |
 | Probar una regla que combine el pronóstico con la sequía observada | Hoy la prioridad no usa el SPI, y los tres municipios del piloto podrían necesitarlo |
-| Precios de insumos en pesos por departamento | El índice nacional no permite estimar costos |
+| Estimar el costo de producir una hectárea | Ya hay precios de insumos en pesos por departamento; falta cuánto usa cada cultivo |
 | Aptitud del arroz con riego | Es el cultivo con más área del Tolima y los mapas usados no lo describen |
 | Series más largas de producción | Son la única forma de medir el efecto de El Niño en el rendimiento |
