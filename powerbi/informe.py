@@ -304,9 +304,9 @@ def suelo():
     p.filtro("cultivo", "Cultivo[Cultivo]", X, Y_F, 270, "Cultivo", CULTI, True, True, filtros=[f_mayor("Municipios evaluados")])
     p.filtro("depto", "Municipio[Departamento]", X + 282, Y_F, 270, "Departamento", grupo="Departamento")
     p.filtro("lugar", "Municipio[Lugar]", X + 564, Y_F, 310, "Municipio (escribe para buscar)", grupo="Municipio")
-    cifras(p, ("k1", "Municipios donde predomina suelo apto", "Con suelo apto en su mayoría"), ("k2", "Municipios evaluados", "Municipios evaluados", dict(tono=GRIS)),
-           ("k3", "Variedad evaluada", "Lo que evaluó la UPRA", dict(tono=GRIS, tamano=11.0)), ("k4", "Área de cultivos en el censo (ha)", "Hectáreas en cultivos (2014)"),
-           ("k5", "Área rural censada (ha)", "Hectáreas censadas (2014)", dict(tono=GRIS)))
+    cifras(p, ("k3", "Variedad evaluada", "Lo que evaluó la UPRA", dict(tono=GRIS, tamano=12.0)), ("k2", "Municipios evaluados", "Municipios evaluados", dict(tono=GRIS)),
+           ("k1", "Municipios donde predomina suelo apto", "Con mayoría apta"), ("k4", "Área de cultivos en el censo (ha)", "Hectáreas en cultivos"),
+           ("k5", "Área rural censada (ha)", "Hectáreas censadas", dict(tono=GRIS)), primera=1.6)
     mapa(p, "mapa", X, Y_C, 452, Y_FIN - Y_C, "Título del mapa de suelo", "Color del suelo apto",
          [("Lugar elegido", "Municipio"), ("Suelo apto (%)", "Suelo apto (%)"), ("Aptitud alta (%)", "Aptitud alta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
          [("#e3e5e9", "< 5 %"), ("#c5e0cf", "5 a 25"), ("#7db894", "25 a 50"), ("#3b8f60", "50 a 75"), ("#12502f", "más de 75")],

@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "0e441e1a82a95e0dbb8b",
   "position": {
-    "x": 836.0,
+    "x": 880.6,
     "y": 126,
     "z": 1200,
     "height": 74,
-    "width": 208.0,
+    "width": 185.7,
     "tabOrder": 1200
   },
   "visual": {
@@ -28,7 +28,7 @@
               },
               "queryRef": "Medidas.Área de cultivos en el censo (ha)",
               "nativeQueryRef": "Área de cultivos en el censo (ha)",
-              "displayName": "Hectáreas en cultivos (2014)"
+              "displayName": "Hectáreas en cultivos"
             }
           ]
         }
@@ -91,22 +91,6 @@
             "id": "default"
           }
         }
-      ],
-      "label": [
-        {
-          "properties": {
-            "textWrap": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            }
-          },
-          "selector": {
-            "id": "default"
-          }
-        }
       ]
     },
     "visualContainerObjects": {
@@ -116,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Hectáreas en cultivos (2014)'"
+                  "Value": "'Hectáreas en cultivos'"
                 }
               }
             }

@@ -655,8 +655,12 @@ table Medidas
 		displayFolder: Suelo
 		lineageTag: d293950c-391b-5cc7-aea7-20727ea83867
 
+	/// Sin la aclaración entre paréntesis, que va en el pie de la página.
 	measure 'Variedad evaluada' =
-			SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], "Elige un cultivo" )
+			VAR a = SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], "Elige un cultivo" )
+			VAR p = SEARCH ( " (", a, 1, 0 )
+			RETURN
+				IF ( p > 0, LEFT ( a, p - 1 ), a )
 		displayFolder: Suelo
 		lineageTag: cb7009fd-e206-52a4-b411-2ada62e9f221
 

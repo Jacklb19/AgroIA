@@ -298,7 +298,8 @@ MEDIDAS = {
     "Municipios donde predomina suelo apto": ("Suelo", "#,0",
         "CALCULATE ( DISTINCTCOUNT ( 'Aptitud del suelo'[Código] ), 'Aptitud del suelo'[Clase que predomina] IN { \"Alta\", \"Media\" } ) + 0", ""),
     "Municipios evaluados": ("Suelo", "#,0", "DISTINCTCOUNT ( 'Aptitud del suelo'[Código] ) + 0", ""),
-    "Variedad evaluada": ("Suelo", None, "SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], \"Elige un cultivo\" )", ""),
+    "Variedad evaluada": ("Suelo", None,
+        "VAR a = SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], \"Elige un cultivo\" )\nVAR p = SEARCH ( \" (\", a, 1, 0 )\nRETURN\n\tIF ( p > 0, LEFT ( a, p - 1 ), a )", "Sin la aclaración entre paréntesis, que va en el pie de la página."),
     "Uso del suelo (ha)": ("Suelo", "#,0", "SUM ( Censo[Hectáreas] )", "Censo Nacional Agropecuario de 2014."),
 
     "Área de cultivos en el censo (ha)": ("Suelo", "#,0", "CALCULATE ( [Uso del suelo (ha)], Censo[Uso del suelo] = \"Cultivos\" )", ""),

@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "54b136c3d58d5282ae20",
   "position": {
-    "x": 1056.0,
+    "x": 1078.3,
     "y": 126,
     "z": 1300,
     "height": 74,
-    "width": 208.0,
+    "width": 185.7,
     "tabOrder": 1300
   },
   "visual": {
@@ -28,7 +28,7 @@
               },
               "queryRef": "Medidas.Área rural censada (ha)",
               "nativeQueryRef": "Área rural censada (ha)",
-              "displayName": "Hectáreas censadas (2014)"
+              "displayName": "Hectáreas censadas"
             }
           ]
         }
@@ -100,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Hectáreas censadas (2014)'"
+                  "Value": "'Hectáreas censadas'"
                 }
               }
             }

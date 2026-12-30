@@ -116,3 +116,21 @@ def test_medir_consulta_cada_objeto_con_los_filtros_de_su_pagina():
         assert set(re.findall(r"(?<!')\[([^\]]+)\]", q)) - {c for _, c in usadas} <= set(modelo.MEDIDAS) | {f"m{i}" for i in range(20)}, q
     precio = next(q for q in con_datos if "[Precio en el periodo ($/kg)]" in q)
     assert '"Chócolo mazorca"' in precio and "Corabastos" in precio
+
+
+def caracteres_que_caben(ancho):
+    """Rótulo de 9 puntos con los márgenes de la tarjeta, ajustado con lo que se vio en Power BI Desktop."""
+    return (ancho - 26) / 6.7
+
+
+def test_los_rotulos_de_las_tarjetas_caben():
+    # Estos dos se vieron cortados en pantalla: si la cuenta los da por buenos, la prueba no sirve.
+    assert len("Con suelo apto en su mayoría") > caracteres_que_caben(186)
+    assert len("Desde el precio anterior") > caracteres_que_caben(171)
+    for hacer in informe.PAGINAS:
+        p = hacer()
+        for v in p.visuales:
+            if v["visual"]["visualType"] == "cardVisual":
+                rotulo, ancho = v["visual"]["query"]["queryState"]["Data"]["projections"][0]["displayName"], v["position"]["width"]
+                lineas = 2 if "label" in v["visual"]["objects"] else 1
+                assert len(rotulo) <= caracteres_que_caben(ancho) * lineas, (p.nombre, rotulo, ancho)

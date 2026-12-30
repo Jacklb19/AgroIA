@@ -2,12 +2,12 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "50f0867d5ded55cf97b3",
   "position": {
-    "x": 176,
+    "x": 682.9,
     "y": 126,
-    "z": 900,
+    "z": 1100,
     "height": 74,
-    "width": 208.0,
-    "tabOrder": 900
+    "width": 185.7,
+    "tabOrder": 1100
   },
   "visual": {
     "visualType": "cardVisual",
@@ -28,7 +28,7 @@
               },
               "queryRef": "Medidas.Municipios donde predomina suelo apto",
               "nativeQueryRef": "Municipios donde predomina suelo apto",
-              "displayName": "Con suelo apto en su mayoría"
+              "displayName": "Con mayoría apta"
             }
           ]
         }
@@ -91,22 +91,6 @@
             "id": "default"
           }
         }
-      ],
-      "label": [
-        {
-          "properties": {
-            "textWrap": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            }
-          },
-          "selector": {
-            "id": "default"
-          }
-        }
       ]
     },
     "visualContainerObjects": {
@@ -116,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Con suelo apto en su mayoría'"
+                  "Value": "'Con mayoría apta'"
                 }
               }
             }
