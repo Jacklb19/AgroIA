@@ -14,7 +14,7 @@ from .piezas import (AMBAR, AMBAR_TEXTO, ANCHO, AZUL, BLANCO, DER, ESQ, GAP, GRI
 AQUI = Path(__file__).parent
 MUNI, CULTI = "Espinal, Tolima", "Maíz"
 ULTIMO, PRIMERO = 2025, 2026  # último año de la EVA y primero del pronóstico; validar.py avisa si los datos cambian de año
-Y_F, Y_K, Y_C, Y_FIN = 64, 126, 210, 690  # filtros, cifras, gráficos y final
+Y_F, Y_K, Y_C, Y_FIN = 60, 126, 210, 690  # filtros, cifras, gráficos y final
 
 
 def columnas(n, x=X, ancho=ANCHO, gap=GAP):
@@ -39,7 +39,7 @@ def mapa(p, clave, x, y, w, h, titulo, color, tips, leyenda, sub, alt):
             "PackageName": "RegisteredResources", "PackageType": 1, "ItemName": "municipios_colombia.json"}}}}}, projectionEnum="mercator")],
         "dataPoint": [{"properties": {"fill": {"solid": {"color": {"expr": modelo_campo(color)}}}},
                        "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}],
-        "defaultColors": [props(defaultShow=True, defaultColor="#eceef1", borderColor=BLANCO, borderThickness=0)],
+        "defaultColors": [props(defaultShow=True, defaultColor=BLANCO, borderColor=BLANCO, borderThickness=0)],
         "zoom": [props(autoZoom=True, selectionZoom=False, manualZoom=True)]},
         {**p._marco(titulo, alt, sub), "padding": [props(top=8, bottom=8 + pie, left=10, right=10)]})
     p.texto(clave + "_leyenda", x + 12, y + h - pie - 2, w - 24, 20,
@@ -84,7 +84,7 @@ def resumen():
            ("k2", "ONI más reciente", "Índice de El Niño (desde +0,5)", dict(tono=AMBAR)),
            ("k3", "Casos por revisar", "Pronósticos por revisar"),
            ("k4", "Municipios con pronóstico", "Municipios con pronóstico"),
-           ("k5", "Producción del último año (t)", f"Toneladas producidas en {ULTIMO}", dict(unidades=1000000.0, decimales=1)))
+           ("k5", "Producción del último año (t)", f"Toneladas producidas en {ULTIMO}", dict()))
     mapa(p, "mapa", X, Y_C, 452, Y_FIN - Y_C, "Título del mapa de lluvia", "Color de la lluvia", SPI_TIPS, SPI_LEYENDA,
          "Lluvia de los últimos tres meses frente a la de 1991 a 2020.", "Mapa de municipios según la lluvia de los últimos tres meses")
     x2, w2 = X + 464, DER - X - 464
@@ -282,7 +282,7 @@ def mercado():
     p.filtro("anio", "Calendario[Año]", X + 784, Y_F, 160, "Año", buscar=False, filtros=[f_mayor("Mercados con precio")], descendente=True)
     cifras(p, ("k1", "Precio del último mes ($/kg)", "Precio promedio ($/kg)"), ("k2", "Precio frente a hace un año con aviso", "Frente a hace un año", dict(tono=GRIS)),
            ("k3", "Último mes con precio", "Último mes con dato", dict(tono=GRIS)), ("k4", "Mercados en el último mes", "Mercados en ese mes", dict(tono=GRIS)),
-           ("k5", "Toneladas con su mes", "Toneladas del último mes", dict(tono=AZUL, tamano=15.0)))
+           ("k5", "Toneladas con su mes", "Toneladas del último mes", dict(tono=AZUL, tamano=13.0)))
     (xa, wa), (xb, wb) = columnas(2, X, ANCHO)
     h = (Y_FIN - Y_C - GAP) / 2
     p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
@@ -406,7 +406,7 @@ def calidad():
             {"labels": [props(show=True, fontSize=9, labelPrecision=0, labelPosition="InsideBase")], "valueAxis": [props(start=0.0, end=1.0)], "categoryAxis": [props(axisType="Categorical")],
              "dataPoint": [props(de_medida("Cobertura, todas las cifras"), fill=VERDE), props(de_medida("Cobertura, solo las que cambiaron"), fill=AMBAR)],
              "y1AxisReferenceLine": [props("1", show=True, value=0.9, lineColor=TINTA, style="dashed", transparency=0.0, displayName="Meta 90 %", dataLabelShow=True,
-                                           dataLabelText="Name", dataLabelColor=TINTA)]},
+                                           dataLabelText="Name", dataLabelHorizontalPosition="right", dataLabelColor=TINTA)]},
             p._marco("Cuántas veces el valor real cayó en el rango", "Cobertura del rango por año frente a la meta del 90 %",
                      "Pronósticos a un año en todo el país: no cambia con los filtros. Más de la mitad de las cifras de la EVA repite la del año anterior."), [f_valores("Cobertura del modelo[Años de anticipación]", [1])])
     p.poner("puntos", "scatterChart", xb, y2, wb, h2, {"Category": [proy("Municipio[Lugar]", "Municipio", True)], "X": [proy("Real de un cultivo (t/ha)", "Real (t/ha)")],
@@ -479,7 +479,7 @@ def escribir(destino: Path, servidor: str):
     escribir_json(d / "version.json", {"$schema": f"{ESQ}/versionMetadata/1.0.0/schema.json", "version": "2.0.0"})
     version = {"visual": "2.8.0", "report": "3.2.0", "page": "2.3.1"}
     escribir_json(d / "report.json", {
-        "$schema": f"{ESQ}/report/3.0.0/schema.json",
+        "$schema": f"{ESQ}/report/3.3.0/schema.json",
         "themeCollection": {"baseTheme": {"name": "CY26SU04", "reportVersionAtImport": version, "type": "SharedResources"},
                             "customTheme": {"name": "Alpa.json", "reportVersionAtImport": version, "type": "RegisteredResources"}},
         "objects": {"outspacePane": [props(visible=False, expanded=False)]},
@@ -489,7 +489,8 @@ def escribir(destino: Path, servidor: str):
                 {"name": "Alpa.json", "path": "Alpa.json", "type": "CustomTheme"},
                 {"name": "municipios_colombia.json", "path": "municipios_colombia.json", "type": "ShapeMap"}]}],
         "settings": {"useStylableVisualContainerHeader": True, "defaultDrillFilterOtherVisuals": True, "allowChangeFilterTypes": True, "useEnhancedTooltips": True,
-                     "useDefaultAggregateDisplayName": True, "exportDataMode": "AllowSummarized"}})
+                     "useDefaultAggregateDisplayName": True, "exportDataMode": "AllowSummarized",
+                     "locale": "es-CO"}})  # Sin esto, los números siguen el idioma del navegador de quien mira: 1,102 en vez de 1.102.
     paginas = [f() for f in PAGINAS]
     escribir_json(d / "pages" / "pages.json", {"$schema": f"{ESQ}/pagesMetadata/1.0.0/schema.json", "pageOrder": [p.id for p in paginas], "activePageName": paginas[0].id})
     for p in paginas:

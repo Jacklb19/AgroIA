@@ -237,6 +237,13 @@
                 }
               }
             },
+            "dataLabelHorizontalPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "'right'"
+                }
+              }
+            },
             "dataLabelColor": {
               "solid": {
                 "color": {

@@ -186,7 +186,7 @@ class Pagina:
                                          for s, c in (("default", "#e8f2ec"), ("hover", BLANCO), ("press", BLANCO), ("selected", OSCURO))]],
             "outline": [props(show=False)], "accentBar": [props(show=False)]}, marco={**sin, "general": [props(altText="Páginas del informe")]})
         self.texto("web", 16, 672, 136, 36, [[("alpa-colombia.vercel.app", {"fontSize": "8pt", "color": "#cfe3d7"})]])
-        self.texto("titulo", X, 10, 760, 48, [[(self.titulo, {"fontSize": "17pt", "fontWeight": "bold", "color": TINTA, "fontFamily": "Segoe UI Semibold"})],
+        self.texto("titulo", X, 4, 760, 55, [[(self.titulo, {"fontSize": "17pt", "fontWeight": "bold", "color": TINTA, "fontFamily": "Segoe UI Semibold"})],
                                               [(self.detalle, {"fontSize": "10pt", "color": GRIS})]])
         self.texto("pie", X, 698, ANCHO, 18, [[("Fuente: " + self.fuente, {"fontSize": "8pt", "color": GRIS})]])
 
@@ -202,7 +202,7 @@ class Pagina:
         if g:
             o["general"] = [{"properties": g}]
         extra = {"syncGroup": {"groupName": grupo, "fieldChanges": True, "filterChanges": True}} if grupo else None
-        return self.poner(clave, "slicer", x, y, w, 54, {"Values": [proy(col, activo=True)]}, o,
+        return self.poner(clave, "slicer", x, y, w, 60, {"Values": [proy(col, activo=True)]}, o,
                           {"general": [props(altText=f"Filtro: {etiqueta}")]}, filtros,
                           orden=(col, "Descending") if descendente else None, extra=extra)
 
