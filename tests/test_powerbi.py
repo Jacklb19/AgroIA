@@ -149,6 +149,17 @@ def test_los_rotulos_de_tarjetas_y_filtros_caben():
                 assert len(rotulo) <= caracteres_que_caben(ancho), (p.nombre, rotulo, ancho)
 
 
+def test_un_clic_no_vacia_las_listas_de_los_filtros():
+    for hacer in informe.PAGINAS:
+        p = hacer()
+        con_datos = [v for v in p.visuales if "query" in v["visual"]]
+        listas = [v["name"] for v in con_datos if v["visual"]["visualType"] == "slicer"]
+        assert len(p.sin_filtrar) == len(set(p.sin_filtrar)), p.nombre
+        for v in con_datos:
+            if v["name"] not in listas:
+                assert {(v["name"], s) for s in listas} <= set(p.sin_filtrar), (p.nombre, v["name"])
+
+
 def test_las_leyendas_de_los_mapas_caben():
     def ancho(partes):  # letra de 8 puntos; cada cuadro de color con su espacio ocupa como tres letras
         return sum(len(t) + 3 for t in partes) * 6.1

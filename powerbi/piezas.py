@@ -143,6 +143,11 @@ class Pagina:
              "position": {"x": x, "y": y, "z": n * 100, "height": h, "width": w, "tabOrder": n * 100}, "visual": v}
         if filtros:
             d["filterConfig"] = {"filters": filtros}
+        # Un clic en una gráfica o tabla nunca recorta las listas de los filtros: quedarían vacías mientras dura la selección.
+        lista = tipo == "slicer"
+        for otro in self.visuales if roles else ():
+            if (otro["visual"]["visualType"] == "slicer") != lista and "query" in otro["visual"]:
+                self.sin_filtrar.append((otro["name"], vid) if lista else (vid, otro["name"]))
         self.visuales.append(d)
         return vid
 
@@ -212,7 +217,8 @@ class Pagina:
             {"general": [props(altText=etiqueta)]})
 
     def no_filtra(self, origen, *destinos):
-        self.sin_filtrar += [(ident(self.nombre, origen), ident(self.nombre, d)) for d in destinos]
+        pares = [(ident(self.nombre, origen), ident(self.nombre, d)) for d in destinos]
+        self.sin_filtrar += [p for p in pares if p not in self.sin_filtrar]
 
     def solo_se_resalta(self, *origenes, salvo=()):
         """Un clic en estos objetos no cambia los demás: evita filtros cruzados que dejan la página vacía. Se llama al final de la página."""

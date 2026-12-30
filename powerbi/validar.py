@@ -56,6 +56,8 @@ CASOS = [
     ("Cambio anual de la producción de arroz, 2025", "Cambio anual de la producción", ["Cultivo[Cultivo] = \"Arroz\"", "Calendario[Año] = 2025"],
      "SELECT sum(produccion_total_ton) FILTER (WHERE anio = 2025) / sum(produccion_total_ton) FILTER (WHERE anio = 2024) - 1 FROM v_dashboard_agro WHERE nombre_cultivo = 'Arroz'"),
     ("Municipios que producen, 2025", "Municipios con producción", ["Calendario[Año] = 2025"], "SELECT count(DISTINCT codigo_divipola) FROM v_dashboard_agro WHERE anio = 2025 AND produccion_total_ton > 0"),
+    ("Sin registro no es sin cosecha", "Rendimiento con aviso", ["Cultivo[Cultivo] = \"Higuerilla\"", "Calendario[Año] = 2025"],
+     "SELECT CASE WHEN count(*) = 0 THEN 'Sin dato' END FROM v_dashboard_agro WHERE nombre_cultivo = 'Higuerilla' AND anio = 2025"),
     ("Pronósticos en clima neutral", "Pronósticos", [], "SELECT count(*) FROM v_pronosticos WHERE escenario = 'Neutral'"),
     ("Casos por revisar", "Casos por revisar", [], "SELECT count(*) FROM v_pronosticos WHERE escenario = 'Neutral' AND prioridad_revision = 'Revisar'"),
     ("Casos por revisar con La Niña", "Casos por revisar", ["'Pronóstico'[Escenario] = \"La Niña\""], "SELECT count(*) FROM v_pronosticos WHERE escenario = 'La Niña' AND prioridad_revision = 'Revisar'"),
@@ -139,8 +141,8 @@ def dax() -> dict:
 
 
 def igual(a, b):
-    if a is None or b is None:
-        return a is None and b is None
+    if a is None or b is None or isinstance(b, str):
+        return a == b
     return abs(float(a) - float(b)) <= max(1e-6, abs(float(b)) * 1e-6)
 
 

@@ -23,11 +23,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Toneladas del último mes"
+                  "Property": "Toneladas con su mes"
                 }
               },
-              "queryRef": "Medidas.Toneladas del último mes",
-              "nativeQueryRef": "Toneladas del último mes",
+              "queryRef": "Medidas.Toneladas con su mes",
+              "nativeQueryRef": "Toneladas con su mes",
               "displayName": "Toneladas del último mes"
             }
           ]
@@ -41,7 +41,7 @@
             "fontSize": {
               "expr": {
                 "Literal": {
-                  "Value": "20.0D"
+                  "Value": "15.0D"
                 }
               }
             },

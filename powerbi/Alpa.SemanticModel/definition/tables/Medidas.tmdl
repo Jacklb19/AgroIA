@@ -478,7 +478,7 @@ table Medidas
 	measure 'Precio frente a hace un año con aviso' =
 			VAR c = [Precio frente a hace un año]
 			RETURN
-				IF ( ISBLANK ( c ), "Sin dato previo", FORMAT ( c, "+0.0%;-0.0%;0.0%", "es-CO" ) )
+				IF ( ISBLANK ( c ), IF ( [Mercados con precio] = 0, "Sin dato", "Sin dato previo" ), FORMAT ( c, "+0.0%;-0.0%;0.0%", "es-CO" ) )
 		displayFolder: Mercado
 		lineageTag: 9b6f0774-cba6-5e53-98ff-1db6c15f1b09
 
@@ -550,6 +550,15 @@ table Medidas
 		formatString: #,0
 		displayFolder: Mercado
 		lineageTag: b92f8388-fb4b-5041-a1a3-9c4dcafbf4ba
+
+	/// El abastecimiento se publica con más atraso que los precios: el mes puede ser otro.
+	measure 'Toneladas con su mes' =
+			VAR t = [Toneladas del último mes]
+			VAR m = CALCULATE ( MAX ( Abastecimiento[Fecha] ), REMOVEFILTERS ( Producto ) )
+			RETURN
+				IF ( ISBLANK ( t ), "Sin dato", FORMAT ( t, "#,0", "es-CO" ) & " (" & FORMAT ( m, "mmm yyyy", "es-CO" ) & ")" )
+		displayFolder: Mercado
+		lineageTag: 516d498f-5299-5524-b403-8f9e6a9ef0e3
 
 	measure 'Último mes del insumo' =
 			CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), REMOVEFILTERS ( Calendario ) )
@@ -1004,7 +1013,8 @@ table Medidas
 		lineageTag: fd784315-8f6d-5eb0-a570-a3cbd3b602c1
 
 	measure 'Detalle del rendimiento' =
-			IF ( ISBLANK ( [Esperado en el primer año (t/ha)] ), "Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.", "Toneladas por hectárea." )
+			SWITCH ( TRUE (), CALCULATE ( [Pronósticos], REMOVEFILTERS ( Cultivo ) ) = 0, "Este municipio no tiene pronósticos. Elige otro municipio.",
+				ISBLANK ( [Esperado en el primer año (t/ha)] ), "Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.", "Toneladas por hectárea." )
 		displayFolder: Textos
 		lineageTag: be4de925-b1ae-5018-8a00-7e8834a15f47
 
@@ -1041,6 +1051,16 @@ table Medidas
 		displayFolder: Textos
 		lineageTag: 51349d76-9c60-5d27-8501-84146d49404f
 
+	measure 'Detalle del precio mensual' =
+			VAR anio = ISFILTERED ( Calendario[Año] )
+			RETURN
+				SWITCH ( TRUE (),
+					[Mercados con precio] = 0 && ISFILTERED ( Mercado[Mercado] ), "Este mercado no publica ese producto" & IF ( anio, " en el año elegido. Prueba otro año o mira en las barras cuáles sí.", ". Las barras muestran cuáles sí." ),
+					[Mercados con precio] = 0, "Ese producto no tiene precio en el año elegido.",
+					HASONEVALUE ( Mercado[Mercado] ), "Pesos por kilo.", "Pesos por kilo, promedio de los mercados." )
+		displayFolder: Textos
+		lineageTag: 172df1d9-68bf-50e3-8def-83c7d1cde541
+
 	measure 'Título del precio diario' =
 			VAR p = SELECTEDVALUE ( Producto[Producto], "un producto a la vez" )
 			VAR m = SELECTEDVALUE ( Mercado[Mercado] )
@@ -1052,10 +1072,14 @@ table Medidas
 	measure 'Detalle del precio diario' =
 			VAR a = [Error del modelo de precios]
 			VAR r = [Error de repetir el último precio]
+			VAR u = [Último día con precio]
+			VAR d = [Días sin precio]
 			RETURN
-				IF ( ISBLANK ( [Último día con precio] ), "Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.", "Pesos por kilo. Último precio: " & FORMAT ( [Último día con precio], "d \d\e mmmm", "es-CO" ) & "."
-					& SWITCH ( TRUE (), ISBLANK ( a ), "",
-						[Días con modelo] = 0, " Se espera el último precio: el modelo no lo mejoró lo suficiente (error de " & FORMAT ( a, "0.0%", "es-CO" ) & " frente a " & FORMAT ( r, "0.0%", "es-CO" ) & ").",
+				IF ( ISBLANK ( u ), "Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.", "Pesos por kilo. Último precio: " & FORMAT ( u, "d \d\e mmmm \d\e yyyy", "es-CO" ) & "."
+					& SWITCH ( TRUE (),
+						[Método a diez días] = "Sin pronóstico", IF ( d >= 8, " Van " & FORMAT ( d, "#,0", "es-CO" ) & " días sin precio de este producto en este mercado: por eso no hay pronóstico.", " No hay pronóstico de este producto en este mercado." ),
+						ISBLANK ( a ), "",
+						[Días con modelo] = 0, " Se espera el último precio: el modelo no lo mejoró" & IF ( a < r, " lo suficiente" ) & " (error de " & FORMAT ( a, "0.0%", "es-CO" ) & " frente a " & FORMAT ( r, "0.0%", "es-CO" ) & ").",
 						" Error medio en la prueba: " & FORMAT ( a, "0.0%", "es-CO" ) & " con el modelo y " & FORMAT ( r, "0.0%", "es-CO" ) & " repitiendo el último precio." ) )
 		displayFolder: Textos
 		lineageTag: 8a966d5d-84da-563c-ba36-174ef7f66dde
@@ -1076,7 +1100,7 @@ table Medidas
 		lineageTag: e23f66da-1276-5c46-9c55-113716cc3a95
 
 	measure 'Rendimiento con aviso' =
-			SWITCH ( TRUE (), NOT HASONEVALUE ( Cultivo[Cultivo] ), "Elige un cultivo", ISBLANK ( [Rendimiento (t/ha)] ), "Sin cosecha", FORMAT ( [Rendimiento (t/ha)], "#,0.00", "es-CO" ) )
+			SWITCH ( TRUE (), NOT HASONEVALUE ( Cultivo[Cultivo] ), "Elige un cultivo", ISEMPTY ( 'Producción' ), "Sin dato", ISBLANK ( [Rendimiento (t/ha)] ), "Sin cosecha", FORMAT ( [Rendimiento (t/ha)], "#,0.00", "es-CO" ) )
 		displayFolder: Textos
 		lineageTag: 72ae3b2e-9c96-5b60-96e1-179850339580
 
@@ -1090,7 +1114,7 @@ table Medidas
 	measure 'Color de la producción' =
 			VAR p = [Producción (t)]
 			RETURN
-				SWITCH ( TRUE (), p <= 0, "#e5e7eb", p < 1000, "#b7dcc5", p < 10000, "#7fbd98", p < 100000, "#4a9a6c", p < 1000000, "#1a7a4a", "#0b3d23" )
+				SWITCH ( TRUE (), p <= 0, "#eceef1", p < 1000, "#a3d4b5", p < 10000, "#69b188", p < 100000, "#3a8a5d", p < 1000000, "#17643b", "#08301b" )
 		displayFolder: Textos
 		lineageTag: 8f52130e-6399-51bc-b9c8-a24fe7c0e83c
 

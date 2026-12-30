@@ -22,11 +22,11 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#e5e7eb"
+                      "color": "#eceef1"
                     }
                   },
                   {
-                    "value": "sin dato    ",
+                    "value": "ninguna    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"
@@ -36,7 +36,7 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#b7dcc5"
+                      "color": "#a3d4b5"
                     }
                   },
                   {
@@ -50,7 +50,7 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#7fbd98"
+                      "color": "#69b188"
                     }
                   },
                   {
@@ -64,7 +64,7 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#4a9a6c"
+                      "color": "#3a8a5d"
                     }
                   },
                   {
@@ -78,7 +78,7 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#1a7a4a"
+                      "color": "#17643b"
                     }
                   },
                   {
@@ -92,7 +92,7 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
-                      "color": "#0b3d23"
+                      "color": "#08301b"
                     }
                   },
                   {

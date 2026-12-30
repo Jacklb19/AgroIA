@@ -130,7 +130,7 @@ def pronostico():
     p.poner("escenarios", "clusteredColumnChart", x2, Y_C, DER - x2, 200,
             {"Category": [proy("Pronóstico[Escenario]", activo=True)], "Y": [proy("Rendimiento esperado (t/ha)", "Esperado")], "Series": [proy("Calendario[Año]")]},
             {"labels": [props(show=True, fontSize=9, labelPrecision=2)], "valueAxis": [props(show=False, start=0.0)]},
-            p._marco("Si el clima cambia", "Rendimiento esperado en cada escenario de clima", "Rendimiento esperado (t/ha). Con siete años de cosechas, el modelo aún no mide bien este efecto."))
+            p._marco("Si el clima cambia", "Rendimiento esperado en cada escenario de clima", f"Rendimiento esperado (t/ha). Con {ULTIMO - 2018} años de cosechas, el modelo aún no mide bien este efecto."))
     tabla(p, "otros", x2, Y_C + 212, DER - x2, Y_FIN - Y_C - 212,
           [("Cultivo[Cultivo]", "Cultivo"), ("Último rendimiento (t/ha)", "Último"), ("Esperado en el primer año (t/ha)", str(PRIMERO)), ("Rango en el primer año", "Rango"),
            ("Qué hacer", "Qué hacer")],
@@ -158,7 +158,7 @@ def produccion():
            ("k5", "Municipios con producción", "Municipios que producen", dict(tono=GRIS)))
     mapa(p, "mapa", X, Y_C, 420, Y_FIN - Y_C, "Título del mapa de producción", "Color de la producción",
          [("Lugar elegido", "Municipio"), ("Producción (t)", "Producción (t)"), ("Área cosechada (ha)", "Área cosechada (ha)"), ("Rendimiento (t/ha)", "Rendimiento (t/ha)")],
-         [("#e5e7eb", "sin dato"), ("#b7dcc5", "< 1 mil"), ("#7fbd98", "< 10 mil"), ("#4a9a6c", "< 100 mil"), ("#1a7a4a", "< 1 millón"), ("#0b3d23", "más")],
+         [("#eceef1", "ninguna"), ("#a3d4b5", "< 1 mil"), ("#69b188", "< 10 mil"), ("#3a8a5d", "< 100 mil"), ("#17643b", "< 1 millón"), ("#08301b", "más")],
          "Toneladas del año elegido.", "Mapa de municipios según las toneladas producidas")
     x2, w2 = X + 432, DER - X - 432
     p.poner("historia", "clusteredColumnChart", x2, Y_C, w2, 172, {"Category": [proy("Calendario[Año]", activo=True)], "Y": [proy("Producción (t)")]},
@@ -279,13 +279,13 @@ def mercado():
     p.filtro("anio", "Calendario[Año]", X + 784, Y_F, 160, "Año", buscar=False, filtros=[f_mayor("Mercados con precio")], descendente=True)
     cifras(p, ("k1", "Precio del último mes ($/kg)", "Precio promedio ($/kg)"), ("k2", "Precio frente a hace un año con aviso", "Frente a hace un año", dict(tono=GRIS)),
            ("k3", "Último mes con precio", "Último mes con dato", dict(tono=GRIS)), ("k4", "Mercados en el último mes", "Mercados en ese mes", dict(tono=GRIS)),
-           ("k5", "Toneladas del último mes", "Toneladas del último mes", dict(tono=AZUL)))
+           ("k5", "Toneladas con su mes", "Toneladas del último mes", dict(tono=AZUL, tamano=15.0)))
     (xa, wa), (xb, wb) = columnas(2, X, ANCHO)
     h = (Y_FIN - Y_C - GAP) / 2
     p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
                                                     "Y": [proy("Precio mayorista ($/kg)", "Promedio"), proy("Precio máximo ($/kg)", "Máximo"), proy("Precio mínimo ($/kg)", "Mínimo")]},
             {**series(("Precio mayorista ($/kg)", VERDE, dict(w=3)), ("Precio máximo ($/kg)", SUAVE, dict(w=1)), ("Precio mínimo ($/kg)", SUAVE, dict(w=1, t="dashed"))), "valueAxis": [props(labelDisplayUnits=1.0)]},
-            p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Pesos por kilo, promedio de los mercados."), [f_mayor("Mercados con precio")])
+            p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Detalle del precio mensual"), [f_mayor("Mercados con precio")])
     p.poner("mercados", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio del último mes ($/kg)", "Precio ($/kg)")],
                                                               "Tooltips": [proy("Último mes con precio", "Mes"), proy("Precio frente a hace un año", "En un año")]},
             {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
@@ -300,8 +300,8 @@ def mercado():
            ("Mercados en el último mes", "Mercados")],
           "Qué subió y qué bajó en un año", "Tabla de productos con el cambio de su precio en un año", [f_mayor("Meses sin precio", 3, 3), f_mayor("Mercados con precio")],
           ("Precio frente a hace un año", "Descending"), "Productos con precio reciente, en los mismos mercados de hace un año. Pulsa un encabezado para ordenar.", [196, 86, 74, 74, 70])
-    p.no_filtra("producto", "cambios")
-    p.no_filtra("mercado", "mercados", "producto")
+    p.no_filtra("producto", "cambios", "mercado", "anio")  # igual que en Precios diarios: ninguna lista recorta a la otra
+    p.no_filtra("mercado", "mercados", "producto", "anio")
     p.no_filtra("mercados", "precio", "abasto", "cambios", "k1", "k2", "k3", "k4", "k5")
     p.no_filtra("cambios", "precio", "mercados", "abasto", "k1", "k2", "k3", "k4", "k5")
     p.no_filtra("precio", "mercados", "abasto", "cambios", "k1", "k2", "k3", "k4", "k5")
@@ -384,7 +384,7 @@ def calidad():
     p = Pagina("Calidad del modelo", "Qué tan bien acierta Alpa", "Pronósticos hechos sin conocer el año, comparados con lo que ocurrió.",
                "Validación de Alpa sobre las EVA de 2023, 2024 y 2025. «Con las descartadas» suma las cifras que la limpieza había quitado por dudosas.")
     p.base()
-    p.filtro("cultivo", "Cultivo[Cultivo]", X, Y_F, 270, "Cultivo", filtros=[f_mayor("Casos evaluados")])
+    p.filtro("cultivo", "Cultivo[Cultivo]", X, Y_F, 270, "Cultivo", unico=True, filtros=[f_mayor("Casos evaluados")])
     p.filtro("depto", "Municipio[Departamento]", X + 282, Y_F, 270, "Departamento", filtros=[f_mayor("Casos evaluados")])
     p.filtro("anio", "Calendario[Año]", X + 564, Y_F, 150, "Año", buscar=False, filtros=[f_mayor("Casos evaluados")])
     cifras(p, ("k1", "Casos evaluados", "Pronósticos comprobados"), ("k2", "Error medio (t/ha)", "Error medio (t/ha)", dict(tono=GRIS)),
