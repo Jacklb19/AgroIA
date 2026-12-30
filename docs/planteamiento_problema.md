@@ -4,7 +4,7 @@
 
 La agricultura, la ganadería y la pesca aportaron el [9,3 % del PIB de Colombia en 2024](https://www.elespectador.com/economia/macroeconomia/la-agricultura-se-consolida-como-motor-de-la-economia-colombiana-en-2024/). En 2025, la EVA reportó 5,1 millones de hectáreas cosechadas de 157 cultivos, repartidas en casi todos los municipios, desde el nivel del mar hasta los páramos.
 
-El clima de cada año no llega igual a todos. Con El Niño llueve cerca de un 19 % menos de lo normal en el Caribe y un 15 % menos en la región Andina, mientras que en la Amazonía casi no hay diferencia (239 meses, 2007-2026; se reproduce con `python -m validate.lluvia_enso`). A finales de 2026 hay un episodio que el [IDEAM clasifica entre fuerte y muy fuerte](https://www.portafolio.co/economia/gobierno/ideam-confirma-oficialmente-presencia-del-fenomeno-de-el-nino-en-colombia-con-intensidad-entre-fuerte-y-muy-fuerte-504147), y en noviembre 675 municipios completaban tres meses de lluvia por debajo de lo normal.
+El clima de cada año no llega igual a todos. Con El Niño llueve cerca de un 19 % menos de lo normal en el Caribe y un 15 % menos en la región Andina, mientras que en la Amazonía casi no hay diferencia (239 meses, 2007-2026; se reproduce con `python -m validate.lluvia_enso`). A finales de 2026 hay un episodio que el [IDEAM clasifica entre fuerte y muy fuerte](https://www.portafolio.co/economia/gobierno/ideam-confirma-oficialmente-presencia-del-fenomeno-de-el-nino-en-colombia-con-intensidad-entre-fuerte-y-muy-fuerte-504147), y en noviembre 675 municipios estaban en sequía por la lluvia de los últimos tres meses (SPI-3 ≤ −1).
 
 ## El problema
 
