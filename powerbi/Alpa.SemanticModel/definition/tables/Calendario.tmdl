@@ -1,0 +1,80 @@
+/// Una fila por día. Los datos anuales usan el 1 de enero y los mensuales, el día 1.
+table Calendario
+	lineageTag: 4190d6f0-477d-5ca0-b8ef-41b5365d6fe6
+	dataCategory: Time
+
+	column Fecha
+		dataType: dateTime
+		isKey
+		formatString: dd/mm/yyyy
+		lineageTag: 9f2b58e0-9ef1-51cc-9630-fb477ff3c710
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column 'Año'
+		dataType: int64
+		formatString: 0
+		lineageTag: 94297df2-4aaa-5730-9c72-caffaa35cb8c
+		summarizeBy: none
+		sourceColumn: Año
+
+		annotation SummarizationSetBy = User
+
+	column 'Número de mes'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 774cc6dc-c101-5385-b03c-363a530383cd
+		summarizeBy: none
+		sourceColumn: Número de mes
+
+		annotation SummarizationSetBy = User
+
+	column Mes
+		dataType: string
+		lineageTag: 8e053d68-d521-56d5-80dd-4d93edbb2bed
+		summarizeBy: none
+		sourceColumn: Mes
+		sortByColumn: 'Número de mes'
+
+		annotation SummarizationSetBy = User
+
+	column 'Inicio de mes'
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 7fb3f29e-e317-5b8e-b68c-e614196e1828
+		summarizeBy: none
+		sourceColumn: Inicio de mes
+
+		annotation SummarizationSetBy = User
+
+	column 'Mes y año'
+		dataType: string
+		lineageTag: c097fbd8-1bce-5a13-be81-d7c44a7e8b48
+		summarizeBy: none
+		sourceColumn: Mes y año
+		sortByColumn: 'Orden de mes y año'
+
+		annotation SummarizationSetBy = User
+
+	column 'Orden de mes y año'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e5c7699e-511a-5ea0-9fb7-1355867524f2
+		summarizeBy: none
+		sourceColumn: Orden de mes y año
+
+		annotation SummarizationSetBy = User
+
+	partition Calendario = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/calendario.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

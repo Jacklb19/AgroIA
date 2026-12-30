@@ -1,0 +1,31 @@
+/// Centrales de abastos y mercados mayoristas del SIPSA.
+table Mercado
+	lineageTag: 949cc740-5745-500d-b130-634747f8f4cd
+
+	column Mercado
+		dataType: string
+		isKey
+		lineageTag: ddc3199e-93e0-55d2-be18-ceca59b7566b
+		summarizeBy: none
+		sourceColumn: Mercado
+
+		annotation SummarizationSetBy = User
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: 0d03796e-03a0-5787-afa6-b2190a218dbb
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	partition Mercado = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/mercado.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

@@ -1,0 +1,1121 @@
+/// Todas las medidas del informe, por carpetas.
+table Medidas
+	lineageTag: 5ae8526b-0232-5528-a2e1-423d5b080dfe
+
+	/// Toneladas producidas.
+	measure 'Producción (t)' =
+			SUM ( 'Producción'[Producción] )
+		formatString: #,0
+		displayFolder: Producción
+		lineageTag: 4a6daf25-2298-5b24-b89b-3cd62825a37c
+
+	measure 'Área sembrada (ha)' =
+			SUM ( 'Producción'[Área sembrada] )
+		formatString: #,0
+		displayFolder: Producción
+		lineageTag: 747d93a3-48f3-5249-9507-98b33c029218
+
+	measure 'Área cosechada (ha)' =
+			SUM ( 'Producción'[Área cosechada] )
+		formatString: #,0
+		displayFolder: Producción
+		lineageTag: 49479e4d-a7c8-5dc3-9d9c-2b98a6fd7ad7
+
+	/// Producción total entre área cosechada total. Solo con un cultivo: las toneladas de caña y de café no se comparan.
+	measure 'Rendimiento (t/ha)' =
+			IF (
+				HASONEVALUE ( Cultivo[Cultivo] ),
+				DIVIDE ( [Producción (t)], [Área cosechada (ha)] )
+			)
+		formatString: #,0.00
+		displayFolder: Producción
+		lineageTag: a493b1cb-0ca1-5cba-b2a8-a4e1ca54aec5
+
+	measure 'Municipios con producción' =
+			CALCULATE ( DISTINCTCOUNT ( 'Producción'[Código] ), 'Producción'[Producción] > 0 ) + 0
+		formatString: #,0
+		displayFolder: Producción
+		lineageTag: b6163ea1-00c9-5ff0-8d6c-182dbf734bd2
+
+	measure 'Último año con producción' =
+			YEAR ( CALCULATE ( MAX ( 'Producción'[Fecha] ), ALL () ) )
+		formatString: 0
+		displayFolder: Producción
+		lineageTag: d9295cf7-1c3c-59c1-86cb-6767e94f9fbe
+
+	measure 'Producción del último año (t)' =
+			VAR a = [Último año con producción]
+			RETURN
+				CALCULATE ( [Producción (t)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )
+		formatString: #,0
+		displayFolder: Producción
+		lineageTag: 70d1bfdc-f404-5404-8fe5-ce09b21a498d
+
+	/// Frente al año anterior, en el mismo lugar y cultivo.
+	measure 'Cambio anual de la producción' =
+			VAR a = MAX ( Calendario[Año] )
+			VAR previa = CALCULATE ( [Producción (t)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a - 1 )
+			RETURN
+				IF ( HASONEVALUE ( Calendario[Año] ) && NOT ISBLANK ( [Producción (t)] ), DIVIDE ( [Producción (t)] - previa, previa ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Producción
+		lineageTag: 17fb4a9c-0be2-5f19-8aa5-12dfbd12e694
+
+	/// Orden de magnitud, para dar color al mapa: 3 son mil toneladas y 6, un millón.
+	measure 'Magnitud de la producción' =
+			VAR p = [Producción (t)]
+			RETURN
+				IF ( p > 0, LOG10 ( p + 1 ) )
+		formatString: 0.0
+		displayFolder: Producción
+		lineageTag: 4e6dda35-e5af-5474-a307-c66d5a25240e
+
+	measure 'Primer año pronosticado' =
+			YEAR ( CALCULATE ( MIN ( 'Pronóstico'[Fecha] ), ALL () ) )
+		formatString: 0
+		displayFolder: Pronóstico
+		lineageTag: d7d774d5-c703-58c7-8ffe-70fffb026c50
+
+	/// Un municipio y un cultivo a la vez. Sin escenario elegido, usa el neutral.
+	measure 'Rendimiento esperado (t/ha)' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), CALCULATE ( AVERAGE ( 'Pronóstico'[Esperado] ), 'Pronóstico'[Escenario] = e ) )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 9534833d-8a4a-5e8a-900e-39ac6826ff2f
+
+	/// Límite inferior del rango del 90 %.
+	measure 'Mínimo esperado (t/ha)' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), CALCULATE ( AVERAGE ( 'Pronóstico'[Mínimo] ), 'Pronóstico'[Escenario] = e ) )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: d6db2ed3-f8a0-5ea3-a7c1-1a1dfe909b4e
+
+	/// Límite superior del rango del 90 %.
+	measure 'Máximo esperado (t/ha)' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), CALCULATE ( AVERAGE ( 'Pronóstico'[Máximo] ), 'Pronóstico'[Escenario] = e ) )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 663f1144-5e32-5037-9e90-89757709396e
+
+	/// La cifra más reciente que reportó la EVA para ese municipio y cultivo.
+	measure 'Último rendimiento (t/ha)' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), CALCULATE ( AVERAGE ( 'Pronóstico'[Referencia] ), 'Pronóstico'[Escenario] = e ) )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: ff8e04c2-d46a-56f5-9721-49619e79e90b
+
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Último de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Referencia] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 3700c405-5675-5fad-8edb-50e1759de0d8
+
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Esperado de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Esperado] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 92c4c312-51b0-5f27-b01e-f8d1da5e6d85
+
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Máximo de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Máximo] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 6884e559-8115-50d9-b9df-8058f48e08c6
+
+	measure 'Cambio de la fila' =
+			DIVIDE ( [Esperado de la fila (t/ha)] - [Último de la fila (t/ha)], [Último de la fila (t/ha)] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Pronóstico
+		lineageTag: 76a148da-8a42-58a8-b0f6-2f35ef538c96
+
+	measure 'Año del último rendimiento' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), MAX ( 'Pronóstico'[Año de referencia] ) )
+		formatString: 0
+		displayFolder: Pronóstico
+		lineageTag: 87ee457e-a26a-5d01-a8ae-7733503aec48
+
+	measure 'Cambio frente al último' =
+			ROUND ( DIVIDE ( [Rendimiento esperado (t/ha)] - [Último rendimiento (t/ha)], [Último rendimiento (t/ha)] ), 3 )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Pronóstico
+		lineageTag: 809de37f-d285-5494-90ad-6379fc1b6c5f
+
+	measure 'Esperado en el primer año (t/ha)' =
+			VAR a = [Primer año pronosticado]
+			RETURN
+				CALCULATE ( [Rendimiento esperado (t/ha)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 57e09eb0-9319-58ee-8324-b0f8c53b40dc
+
+	measure 'Rango en el primer año' =
+			VAR a = [Primer año pronosticado]
+			VAR lo = CALCULATE ( [Mínimo esperado (t/ha)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )
+			VAR hi = CALCULATE ( [Máximo esperado (t/ha)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )
+			RETURN
+				IF ( NOT ISBLANK ( lo ), FORMAT ( lo, "#,0.00", "es-CO" ) & " a " & FORMAT ( hi, "#,0.00", "es-CO" ) )
+		displayFolder: Pronóstico
+		lineageTag: 2313f235-7501-57ee-aa53-3b9350275e7c
+
+	measure 'Cambio en el primer año' =
+			VAR a = [Primer año pronosticado]
+			RETURN
+				CALCULATE ( [Cambio frente al último], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Pronóstico
+		lineageTag: d43402f2-f3b8-5162-bc67-5798a26605ee
+
+	/// Revisar: todo el rango esperado queda por debajo del último rendimiento. Mira todos los años pronosticados.
+	measure 'Qué hacer' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			VAR n = CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, REMOVEFILTERS ( Calendario ) )
+			VAR r = CALCULATE ( MIN ( 'Pronóstico'[Fecha] ), 'Pronóstico'[Escenario] = e, 'Pronóstico'[Prioridad] = "Revisar", REMOVEFILTERS ( Calendario ) )
+			RETURN
+				SWITCH (
+					TRUE (),
+					NOT ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ) ), "Elige uno",
+					ISBLANK ( n ), "Sin pronóstico",
+					NOT ISBLANK ( r ), "Revisar en " & YEAR ( r ),
+					"Monitorear"
+				)
+		displayFolder: Pronóstico
+		lineageTag: 45bc2e71-4780-589f-a380-08a3c93b4f38
+
+	/// Municipio, cultivo y año.
+	measure 'Pronósticos' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e ) + 0
+		formatString: #,0
+		displayFolder: Pronóstico
+		lineageTag: 294ffe0b-c579-50bd-bd09-b1172c879e21
+
+	/// Pronósticos cuyo rango completo queda por debajo del último rendimiento.
+	measure 'Casos por revisar' =
+			VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], "Neutral" )
+			RETURN
+				CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, 'Pronóstico'[Prioridad] = "Revisar" ) + 0
+		formatString: #,0
+		displayFolder: Pronóstico
+		lineageTag: 0f03751c-51ba-5f12-a43c-720b79413ef6
+
+	measure 'Casos por revisar con aviso' =
+			IF ( ISEMPTY ( 'Pronóstico' ), "Sin pronóstico", FORMAT ( [Casos por revisar], "0" ) )
+		displayFolder: Pronóstico
+		lineageTag: 28dc3c9f-3d3e-5324-bb7b-2e67ec958aed
+
+	measure 'Municipios con pronóstico' =
+			DISTINCTCOUNT ( 'Pronóstico'[Código] ) + 0
+		formatString: #,0
+		displayFolder: Pronóstico
+		lineageTag: b15588e7-a2c1-5ca7-ad0e-a3ad96c2544d
+
+	measure 'Cultivos con pronóstico' =
+			DISTINCTCOUNT ( 'Pronóstico'[Cultivo] ) + 0
+		formatString: #,0
+		displayFolder: Pronóstico
+		lineageTag: cfb43e04-441b-5bdb-933f-ccdd274ad047
+
+	/// Para comparar la historia con el pronóstico.
+	measure 'Rendimiento observado (t/ha)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), DIVIDE ( [Producción (t)], [Área cosechada (ha)] ) )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: e4601e91-9c4a-52a3-8d47-739fb3785453
+
+	measure 'Último mes con clima' =
+			CALCULATE ( MAX ( Clima[Fecha] ), ALL () )
+		formatString: mmm yyyy
+		displayFolder: Clima
+		lineageTag: 9462173c-f7ad-539e-b226-084cb753d663
+
+	/// Último mes que dejan ver los filtros.
+	measure 'Mes del clima' =
+			MAX ( Clima[Fecha] )
+		formatString: mmm yyyy
+		displayFolder: Clima
+		lineageTag: 60bd5c23-89c9-5ee3-90b7-6f2152d7b9fb
+
+	/// Con un SPI-3 de −1 o menos en el último mes visible.
+	measure 'Municipios en sequía' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				IF ( NOT ISBLANK ( m ), CALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] <= -1, Clima[Fecha] = m ) + 0 )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: ccf76afe-4e9d-579d-bc54-4e557d7b30ba
+
+	/// Con un SPI-3 de 1 o más.
+	measure 'Municipios con exceso de lluvia' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				IF ( NOT ISBLANK ( m ), CALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] >= 1, Clima[Fecha] = m ) + 0 )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: 7e7ee4cf-4cca-5068-9301-33d8a79cbd59
+
+	measure 'Municipios con clima' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				CALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[Fecha] = m )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: 19759345-8d5a-50dd-b562-07602bac4bb1
+
+	measure '% de municipios en sequía' =
+			DIVIDE ( [Municipios en sequía], [Municipios con clima] )
+		formatString: 0.0%
+		displayFolder: Clima
+		lineageTag: dc2c3580-8c21-5bc1-a3c5-135b53a0101c
+
+	/// Lluvia de tres meses frente a la de 1991 a 2020. De −1 hacia abajo es sequía; de 1 hacia arriba, exceso.
+	measure 'SPI-3' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ), CALCULATE ( AVERAGE ( Clima[SPI-3] ), Clima[Fecha] = m ) )
+		formatString: 0.00
+		displayFolder: Clima
+		lineageTag: 08e429b1-eaa9-58e5-a357-f41d8b05d71f
+
+	measure 'Clase de lluvia del mes' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				IF ( HASONEVALUE ( Municipio[Código] ), CALCULATE ( SELECTEDVALUE ( Clima[Clase de lluvia] ), Clima[Fecha] = m ), "Elige un municipio" )
+		displayFolder: Clima
+		lineageTag: 72410a71-2155-5b5c-9e2b-70a759740eae
+
+	/// El año elegido o, si no hay, el último con datos.
+	measure 'Año de la lluvia' =
+			VAR a = YEAR ( CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ), REMOVEFILTERS ( Calendario ), VALUES ( Calendario[Año] ) ) )
+			RETURN
+				a
+		formatString: 0
+		displayFolder: Clima
+		lineageTag: f95cf31b-d581-5992-99ac-769e32248e1c
+
+	measure 'Lluvia del año elegido (mm)' =
+			VAR a = [Año de la lluvia]
+			RETURN
+				CALCULATE ( [Lluvia (mm)], KEEPFILTERS ( Calendario[Año] = a ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: b4186bdb-5850-5245-b6d8-eb39deadb98a
+
+	measure 'Lluvia normal del año elegido (mm)' =
+			VAR a = [Año de la lluvia]
+			RETURN
+				CALCULATE ( [Lluvia normal (mm)], KEEPFILTERS ( Calendario[Año] = a ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: 53db069d-2805-5217-8072-825a5e815a4c
+
+	/// Para todo el país, solo los meses con al menos veinte estaciones: con menos, el promedio no lo representa.
+	measure 'Lluvia medida del año elegido (mm)' =
+			VAR a = [Año de la lluvia]
+			VAR n = CALCULATE ( [Estaciones con dato], KEEPFILTERS ( Calendario[Año] = a ) )
+			RETURN
+				IF ( n >= 20 || ( n > 0 && ISFILTERED ( Municipio ) ), CALCULATE ( [Lluvia medida en estaciones (mm)], KEEPFILTERS ( Calendario[Año] = a ) ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: c9f0b59e-79fe-540f-b368-203f52345735
+
+	measure 'Estaciones del año elegido' =
+			VAR a = [Año de la lluvia]
+			RETURN
+				CALCULATE ( [Estaciones con dato], KEEPFILTERS ( Calendario[Año] = a ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: cd0cf9a3-04fe-5e70-9499-7680793d8b69
+
+	measure 'Meses desde el último clima' =
+			DATEDIFF ( MAX ( Clima[Fecha] ), [Último mes con clima], MONTH )
+		formatString: 0
+		displayFolder: Clima
+		lineageTag: 4acc714a-c3bd-5bec-b1ff-df3efd292399
+
+	/// Promedio por municipio.
+	measure 'Lluvia (mm)' =
+			DIVIDE ( SUM ( Clima[Lluvia] ), DISTINCTCOUNT ( Clima[Código] ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: e198b788-43ca-5839-aee0-c00c2e8d5445
+
+	/// Promedio de 1991 a 2020.
+	measure 'Lluvia normal (mm)' =
+			DIVIDE ( SUM ( Clima[Lluvia normal] ), DISTINCTCOUNT ( Clima[Código] ) )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: c1177efd-9733-5122-be42-18f8a0a8d907
+
+	measure 'Lluvia frente a lo normal' =
+			DIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) )
+		formatString: +0%;-0%;0%
+		displayFolder: Clima
+		lineageTag: a0788ab0-7155-5568-b442-8a0358b6133f
+
+	/// Los tres meses que terminan en el último mes visible.
+	measure 'Lluvia de 3 meses frente a lo normal' =
+			VAR m = CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ) )
+			VAR desde = EDATE ( m, -3 )
+			VAR primero = CALCULATE ( MIN ( Clima[Fecha] ), ALL () )
+			RETURN
+				IF (
+					desde >= EDATE ( primero, -1 ),
+					CALCULATE (
+						DIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) ),
+						REMOVEFILTERS ( Calendario ),
+						Clima[Fecha] > desde,
+						Clima[Fecha] <= m
+					)
+				)
+		formatString: +0%;-0%;0%
+		displayFolder: Clima
+		lineageTag: 1e3356ef-040e-5a8f-9f10-76d14ecbbafa
+
+	measure 'Temperatura media (°C)' =
+			AVERAGE ( Clima[Temperatura media] )
+		formatString: 0.0
+		displayFolder: Clima
+		lineageTag: ab785999-7cd6-5e2c-9cea-1e385d3f2bdb
+
+	/// Frente a 1991-2020.
+	measure 'Diferencia de temperatura (°C)' =
+			AVERAGE ( Clima[Diferencia de temperatura] )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Clima
+		lineageTag: 502ebf63-3d4e-52f3-880f-67f09f33d9c6
+
+	/// En el último mes visible, frente a 1991-2020.
+	measure 'Diferencia de temperatura del mes (°C)' =
+			VAR m = MAX ( Clima[Fecha] )
+			RETURN
+				CALCULATE ( [Diferencia de temperatura (°C)], Clima[Fecha] = m )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Clima
+		lineageTag: ee8bbd6d-faf2-5cfd-8d36-cf020db9425e
+
+	/// Promedio mensual de las estaciones con dato.
+	measure 'Lluvia medida en estaciones (mm)' =
+			AVERAGE ( 'Lluvia medida'[Lluvia medida] )
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: c08bad75-db0d-515f-8f8f-109d1358fb04
+
+	measure 'Estaciones con dato' =
+			DISTINCTCOUNT ( 'Lluvia medida'[Estación] ) + 0
+		formatString: #,0
+		displayFolder: Clima
+		lineageTag: ef690a8e-2369-55b9-863a-e7d37f62b698
+
+	/// Temperatura del Pacífico frente a lo normal. Desde +0,5 es El Niño y desde −0,5, La Niña.
+	measure ONI =
+			AVERAGE ( 'El Niño'[ONI] )
+		formatString: +0.00;-0.00;0.00
+		displayFolder: Clima
+		lineageTag: a1925bed-1047-524f-adee-b32f6b5ac923
+
+	measure 'ONI más reciente' =
+			VAR m = CALCULATE ( MAX ( 'El Niño'[Fecha] ), ALL () )
+			RETURN
+				CALCULATE ( [ONI], ALL (), 'El Niño'[Fecha] = m )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: Clima
+		lineageTag: 1ccd01ca-41fc-5fdc-a9c4-1698ea62a078
+
+	measure 'Fase más reciente' =
+			VAR m = CALCULATE ( MAX ( 'El Niño'[Fecha] ), ALL () )
+			RETURN
+				CALCULATE ( SELECTEDVALUE ( 'El Niño'[Fase] ), ALL (), 'El Niño'[Fecha] = m )
+		displayFolder: Clima
+		lineageTag: 02537c34-2031-53e3-8021-eb61873cade7
+
+	/// Promedio de los mercados. Solo con un producto: mezclar productos cambia la cifra sin que cambien los precios.
+	measure 'Precio mayorista ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio promedio] ) )
+		formatString: $ #,0
+		displayFolder: Mercado
+		lineageTag: eb760a88-8f24-5d2a-9c1b-f3625267a162
+
+	measure 'Último mes con precio' =
+			MAX ( 'Precio mensual'[Fecha] )
+		formatString: mmm yyyy
+		displayFolder: Mercado
+		lineageTag: 4a5048c2-f079-5de3-a9a0-0ed246a9b0b5
+
+	measure 'Precio del último mes ($/kg)' =
+			VAR m = MAX ( 'Precio mensual'[Fecha] )
+			RETURN
+				CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+		formatString: $ #,0
+		displayFolder: Mercado
+		lineageTag: 823cb2f3-d757-55fb-9f3c-617cbb2b1041
+
+	/// Compara solo los mercados con precio en los dos meses: así no cambia porque entró o salió uno más caro.
+	measure 'Precio frente a hace un año' =
+			VAR m = MAX ( 'Precio mensual'[Fecha] )
+			VAR ahora = CALCULATETABLE ( VALUES ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+			VAR antes = CALCULATETABLE ( VALUES ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ) )
+			VAR iguales = INTERSECT ( ahora, antes )
+			VAR a = CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m, iguales )
+			VAR b = CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ), iguales )
+			RETURN
+				IF ( NOT ISEMPTY ( iguales ), ROUND ( DIVIDE ( a - b, b ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Mercado
+		lineageTag: ea43746c-b2cb-5cb2-8b8e-8e78911cb9ed
+
+	measure 'Precio frente a hace un año con aviso' =
+			VAR c = [Precio frente a hace un año]
+			RETURN
+				IF ( ISBLANK ( c ), "Sin dato previo", FORMAT ( c, "+0.0%;-0.0%;0.0%", "es-CO" ) )
+		displayFolder: Mercado
+		lineageTag: 9b6f0774-cba6-5e53-98ff-1db6c15f1b09
+
+	/// Mercados con precio en el último mes con dato.
+	measure 'Mercados en el último mes' =
+			VAR m = MAX ( 'Precio mensual'[Fecha] )
+			RETURN
+				CALCULATE ( DISTINCTCOUNT ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: 747c1777-4de7-5b61-a5ec-2b611adf8545
+
+	/// Promedio de los mínimos de cada mercado.
+	measure 'Precio mínimo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio mínimo] ) )
+		formatString: $ #,0
+		displayFolder: Mercado
+		lineageTag: 2986d6c8-9bf4-5637-be32-f7baf2864691
+
+	/// Promedio de los máximos de cada mercado.
+	measure 'Precio máximo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio máximo] ) )
+		formatString: $ #,0
+		displayFolder: Mercado
+		lineageTag: 54c75aa9-578a-5ff3-b126-02c48bc17bae
+
+	/// Meses entre el último precio y el más reciente de todos los productos, dentro del año elegido.
+	measure 'Meses sin precio' =
+			DATEDIFF ( [Último mes con precio], CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ) ), MONTH )
+		formatString: 0
+		displayFolder: Mercado
+		lineageTag: 34bf64a4-4551-5a1a-b7b9-d99229aef6d3
+
+	measure 'Mercados con precio' =
+			DISTINCTCOUNT ( 'Precio mensual'[Mercado] ) + 0
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: 3f3d7ee6-c5cb-5a49-a3d9-a97ec457c75b
+
+	measure 'Abastecimiento (t)' =
+			SUM ( Abastecimiento[Toneladas] )
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: dd1da561-deec-57b0-a05b-e4424c56aaf2
+
+	/// Enero de 2021 = 100.
+	measure 'Índice del insumo' =
+			IF ( HASONEVALUE ( 'Índice de insumos'[Insumo] ), AVERAGE ( 'Índice de insumos'[Índice] ) )
+		formatString: 0.0
+		displayFolder: Insumos
+		lineageTag: a7b7f979-da6f-57b0-a8bf-71b42fb4dc4a
+
+	/// Suma todas las variedades del cultivo al que pertenece el producto: el DANE usa otros nombres en abastecimiento que en precios.
+	measure 'Abastecimiento del cultivo (t)' =
+			IF (
+				ISFILTERED ( Producto[Producto] ),
+				CALCULATE ( [Abastecimiento (t)], REMOVEFILTERS ( Producto ), VALUES ( Producto[Cultivo] ) ),
+				[Abastecimiento (t)]
+			)
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: 637b1ba0-08ab-57ec-ac25-56a342284896
+
+	/// Del último mes con datos de abastecimiento, dentro del año elegido.
+	measure 'Toneladas del último mes' =
+			VAR m = CALCULATE ( MAX ( Abastecimiento[Fecha] ), REMOVEFILTERS ( Producto ) )
+			RETURN
+				CALCULATE ( [Abastecimiento del cultivo (t)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: b92f8388-fb4b-5041-a1a3-9c4dcafbf4ba
+
+	measure 'Último mes del insumo' =
+			CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), REMOVEFILTERS ( Calendario ) )
+		formatString: mmm yyyy
+		displayFolder: Insumos
+		lineageTag: 35a93dad-a805-5346-88c6-e5d4ec8fa322
+
+	/// Promedio de los departamentos, por la presentación completa. Solo con un insumo.
+	measure 'Precio del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), AVERAGE ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 664a24fb-b09c-5ca9-9a8a-33b927df4e40
+
+	/// El departamento más barato.
+	measure 'Precio mínimo del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), MIN ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 9985876f-60f0-5b56-a318-1b4484f4958d
+
+	/// El departamento más caro.
+	measure 'Precio máximo del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), MAX ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 776f7ba0-0a38-5658-8eee-0b8611041ac8
+
+	measure 'Precio más reciente del insumo ($)' =
+			VAR m = [Último mes del insumo]
+			RETURN
+				CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 4a1fe38d-479e-5094-aa4b-20d106919787
+
+	/// Compara solo los departamentos con precio en los dos meses: así no cambia porque entró o salió uno más caro.
+	measure 'Insumo frente a hace un año' =
+			VAR m = [Último mes del insumo]
+			VAR ahora = CALCULATETABLE ( VALUES ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+			VAR antes = CALCULATETABLE ( VALUES ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ) )
+			VAR iguales = INTERSECT ( ahora, antes )
+			VAR a = CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m, iguales )
+			VAR b = CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ), iguales )
+			RETURN
+				IF ( NOT ISEMPTY ( iguales ), ROUND ( DIVIDE ( a - b, b ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Insumos
+		lineageTag: 2304717a-6522-5195-9106-7c1e2d386fb1
+
+	/// En el último mes con dato.
+	measure 'Departamentos con precio reciente' =
+			VAR m = [Último mes del insumo]
+			RETURN
+				CALCULATE ( DISTINCTCOUNT ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m ) + 0
+		formatString: #,0
+		displayFolder: Insumos
+		lineageTag: 16cfdc80-da6b-545f-bf18-2ca1450434ec
+
+	/// Cuenta en todo el país, aunque haya un departamento elegido.
+	measure 'Departamentos que lo publican' =
+			CALCULATE ( [Departamentos con precio reciente], REMOVEFILTERS ( 'Precio de insumo'[Departamento] ) )
+		formatString: #,0
+		displayFolder: Insumos
+		lineageTag: 18f1082b-11c8-584b-ad91-fab5b4b29a8d
+
+	measure 'Precios de insumos' =
+			COUNTROWS ( 'Precio de insumo' ) + 0
+		formatString: #,0
+		displayFolder: Insumos
+		lineageTag: 95f7824c-72cf-5064-bb54-3200c0cd2e9b
+
+	/// Meses entre el último precio del insumo y el más reciente de todos.
+	measure 'Meses sin precio del insumo' =
+			DATEDIFF ( [Último mes del insumo], CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), ALL () ), MONTH )
+		formatString: 0
+		displayFolder: Insumos
+		lineageTag: a1629bcd-d766-51b2-bc10-e2ca33d8c34a
+
+	/// Índice general de la UPRA, último mes frente al mismo mes del año anterior.
+	measure 'Todos los insumos en un año' =
+			VAR m = CALCULATE ( MAX ( 'Índice de insumos'[Fecha] ), ALL () )
+			VAR a = CALCULATE ( AVERAGE ( 'Índice de insumos'[Índice] ), ALL (), 'Índice de insumos'[Insumo] = "Todos los insumos", 'Índice de insumos'[Fecha] = m )
+			VAR b = CALCULATE ( AVERAGE ( 'Índice de insumos'[Índice] ), ALL (), 'Índice de insumos'[Insumo] = "Todos los insumos", 'Índice de insumos'[Fecha] = EDATE ( m, -12 ) )
+			RETURN
+				DIVIDE ( a - b, b )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Insumos
+		lineageTag: 0788e23c-7cfb-580d-883b-92f60631feca
+
+	/// Un producto y un mercado a la vez.
+	measure 'Precio diario ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Precio diario'[Precio promedio] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 4d975e6a-5e26-5f76-9012-da56a1b0a7b1
+
+	measure 'Último día con precio' =
+			CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ) )
+		formatString: dd/mm/yyyy
+		displayFolder: Precios diarios
+		lineageTag: e9d9af92-601e-59fd-8977-97f79d44671b
+
+	measure 'Precio más reciente ($/kg)' =
+			VAR d = [Último día con precio]
+			RETURN
+				CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = d )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 4a11eb61-25d6-5c34-8f35-0bf67833d310
+
+	/// Frente al día anterior con precio en ese mercado.
+	measure 'Cambio desde el precio anterior' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] < d ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: ec3d2719-afc6-58a5-ae78-054b73ae0490
+
+	/// Frente al precio de hace siete días o al más cercano antes de esa fecha.
+	measure 'Cambio en 7 días' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] <= d - 7 && Calendario[Fecha] > d - 21 ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: eddaf0d2-decf-5572-9710-66272791dee5
+
+	measure 'Cambio en 30 días' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] <= d - 30 && Calendario[Fecha] > d - 60 ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: 36578f02-4585-58e1-9373-f90c653db0a6
+
+	/// Los últimos días que se eligen en el filtro de periodo.
+	measure 'Precio en el periodo ($/kg)' =
+			VAR n = SELECTEDVALUE ( Periodo[Días], 91 )
+			VAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL ( Calendario ) )
+			RETURN
+				IF ( MAX ( Calendario[Fecha] ) > d - n, [Precio diario ($/kg)] )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 92825ee1-800a-5362-9f7e-7e276de554bd
+
+	/// Próximos diez días hábiles.
+	measure 'Precio esperado ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Esperado] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: bc803cfc-e03d-5afd-ad8a-25d2d6bedc99
+
+	/// El rango busca contener el precio 8 de cada 10 veces. Lo que logró está en «Cobertura del rango de precios».
+	measure 'Precio esperado, mínimo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Mínimo] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 915eda7c-2d02-5d78-9ca9-ccb48fa16ac0
+
+	measure 'Precio esperado, máximo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Máximo] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 15c279ab-a299-5803-8cc5-00e92e777ab5
+
+	/// Diez días hábiles después del último precio.
+	measure 'Precio esperado en diez días ($/kg)' =
+			CALCULATE ( [Precio esperado ($/kg)], 'Pronóstico de precio'[Días hábiles] = 10 )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: f76f2ad7-f299-513c-ad58-6a1c8eaf709a
+
+	/// Donde el modelo no supera a repetir el último precio, se publica ese precio.
+	measure 'Método del pronóstico' =
+			VAR m = SELECTEDVALUE ( 'Pronóstico de precio'[Método] )
+			RETURN
+				IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), SWITCH ( m, "Modelo Alpa", "Modelo Alpa", "Repetir el último precio", "Último precio" ) )
+		displayFolder: Precios diarios
+		lineageTag: d77ba974-b385-5cf6-a196-d47895c8796c
+
+	measure 'Método a diez días' =
+			COALESCE ( CALCULATE ( [Método del pronóstico], 'Pronóstico de precio'[Días hábiles] = 10 ), "Sin pronóstico" )
+		displayFolder: Precios diarios
+		lineageTag: 747e6b3d-5aa4-582e-8f8e-a984e077399a
+
+	/// El rango busca contener el precio 8 de cada 10 veces. Lo que logró está en «Cobertura del rango de precios».
+	measure 'Rango esperado del precio' =
+			VAR a = [Precio esperado, mínimo ($/kg)]
+			RETURN
+				IF ( NOT ISBLANK ( a ), FORMAT ( a, "$ #,0", "es-CO" ) & " a " & FORMAT ( [Precio esperado, máximo ($/kg)], "#,0", "es-CO" ) )
+		displayFolder: Precios diarios
+		lineageTag: 9df806b6-5d9b-552e-89a6-4e162d8d5054
+
+	/// Parte de los precios de la prueba que cayó dentro del rango.
+	measure 'Cobertura del rango de precios' =
+			CALCULATE ( MAX ( 'Error del precio'[Cobertura del rango] ), ALL () )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: 087ddde4-6d2f-5c6d-97e1-f8063a86b713
+
+	/// Días del pronóstico que se calcularon con el modelo.
+	measure 'Días con modelo' =
+			CALCULATE ( COUNTROWS ( 'Pronóstico de precio' ), 'Pronóstico de precio'[Método] = "Modelo Alpa" ) + 0
+		formatString: 0
+		displayFolder: Precios diarios
+		lineageTag: 27a10607-51a0-5687-8321-5348d3cc1cac
+
+	/// Error medio en la validación.
+	measure 'Error del modelo de precios' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del modelo] ) )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: e1e5a209-1d72-5f85-83ea-0b90e3eb775c
+
+	measure 'Error de repetir el último precio' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del último precio] ) )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: a89531b9-6c41-570b-8cf8-8a27c86d58d9
+
+	measure 'Mercados con precio diario' =
+			DISTINCTCOUNT ( 'Precio diario'[Mercado] ) + 0
+		formatString: #,0
+		displayFolder: Precios diarios
+		lineageTag: 796539fb-6a44-57b4-bf82-b5221a8a4cd1
+
+	measure 'Productos con precio diario' =
+			DISTINCTCOUNT ( 'Precio diario'[Producto] ) + 0
+		formatString: #,0
+		displayFolder: Precios diarios
+		lineageTag: a9f61e9d-5914-518f-9c57-32427c24f677
+
+	/// Días entre el último precio de ese mercado y el más reciente de todos.
+	measure 'Días sin precio' =
+			VAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL () )
+			RETURN
+				IF ( NOT ISBLANK ( [Último día con precio] ), INT ( d - [Último día con precio] ) )
+		formatString: 0
+		displayFolder: Precios diarios
+		lineageTag: c6e48df4-e550-5669-834e-9d884366f8d8
+
+	/// Parte del municipio con aptitud alta o media.
+	measure 'Suelo apto (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud alta] ) + SUM ( 'Aptitud del suelo'[Aptitud media] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: 3e2441d6-903b-5319-96c1-d47ae8cb5b37
+
+	measure 'Aptitud alta (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud alta] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: b5099eb9-b6b2-5c16-866b-cf7a3667d775
+
+	measure 'Aptitud media (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud media] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: 59543932-c02f-559d-94ec-712beaba331e
+
+	measure 'Aptitud baja (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud baja] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: 8ba1fb6e-b7a0-5a6b-a409-39722233d1e6
+
+	measure 'No apta (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[No apta] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: c65e448d-aa35-5c8f-a58e-b0a8f45f8a07
+
+	/// Parques, resguardos y otras zonas donde no se puede sembrar.
+	measure 'Exclusión legal (%)' =
+			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Exclusión legal] ) )
+		formatString: 0.0
+		displayFolder: Suelo
+		lineageTag: 3d38f568-b0f3-54b8-a6a7-47a8f0567f96
+
+	/// Con aptitud alta o media en más de la mitad de su área.
+	measure 'Municipios con más de la mitad apta' =
+			COUNTROWS ( FILTER ( 'Aptitud del suelo', 'Aptitud del suelo'[Aptitud alta] + 'Aptitud del suelo'[Aptitud media] > 50 ) ) + 0
+		formatString: #,0
+		displayFolder: Suelo
+		lineageTag: cf12e1a5-9716-584d-a580-11166b1ee987
+
+	measure 'Municipios evaluados' =
+			DISTINCTCOUNT ( 'Aptitud del suelo'[Código] ) + 0
+		formatString: #,0
+		displayFolder: Suelo
+		lineageTag: d293950c-391b-5cc7-aea7-20727ea83867
+
+	/// Sin la aclaración entre paréntesis, que va en el pie de la página.
+	measure 'Variedad evaluada' =
+			VAR a = IF ( ISEMPTY ( 'Aptitud del suelo' ), "Sin dato en este lugar", SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], "Elige un cultivo" ) )
+			VAR p = SEARCH ( " (", a, 1, 0 )
+			RETURN
+				IF ( p > 0, LEFT ( a, p - 1 ), a )
+		displayFolder: Suelo
+		lineageTag: cb7009fd-e206-52a4-b411-2ada62e9f221
+
+	/// Censo Nacional Agropecuario de 2014.
+	measure 'Uso del suelo (ha)' =
+			SUM ( Censo[Hectáreas] )
+		formatString: #,0
+		displayFolder: Suelo
+		lineageTag: fbf129aa-252e-5c8e-9a3e-1f5fa5cbc78b
+
+	measure 'Área de cultivos en el censo (ha)' =
+			CALCULATE ( [Uso del suelo (ha)], Censo[Uso del suelo] = "Cultivos" )
+		formatString: #,0
+		displayFolder: Suelo
+		lineageTag: d8bb6b0b-636e-510a-adb6-473f1df182a1
+
+	measure 'Área rural censada (ha)' =
+			[Uso del suelo (ha)]
+		formatString: #,0
+		displayFolder: Suelo
+		lineageTag: d19b7dfe-5945-58fd-a3b8-d02f892ac035
+
+	/// Diferencia promedio entre lo pronosticado y lo que ocurrió.
+	measure 'Error medio (t/ha)' =
+			AVERAGE ( 'Validación'[Error] )
+		formatString: 0.00
+		displayFolder: Modelo
+		lineageTag: 113eec7c-33ee-59cf-8fdd-be9d4f1da871
+
+	/// Cuántas veces el valor real cayó dentro del rango anunciado.
+	measure 'Dentro del rango' =
+			DIVIDE (
+				CALCULATE ( COUNTROWS ( 'Validación' ), FILTER ( 'Validación', 'Validación'[Real] >= 'Validación'[Mínimo] && 'Validación'[Real] <= 'Validación'[Máximo] ) ),
+				COUNTROWS ( 'Validación' )
+			)
+		formatString: 0.0%
+		displayFolder: Modelo
+		lineageTag: c5f5005f-b4ce-51cc-a280-03cedd96b35e
+
+	measure 'Casos evaluados' =
+			COUNTROWS ( 'Validación' ) + 0
+		formatString: #,0
+		displayFolder: Modelo
+		lineageTag: b3e15106-f156-5fb3-8264-ad5443550719
+
+	measure 'Valor real (t/ha)' =
+			AVERAGE ( 'Validación'[Real] )
+		formatString: #,0.00
+		displayFolder: Modelo
+		lineageTag: b5a52519-6d8e-53fe-980c-0b9005968670
+
+	measure 'Valor pronosticado (t/ha)' =
+			AVERAGE ( 'Validación'[Pronosticado] )
+		formatString: #,0.00
+		displayFolder: Modelo
+		lineageTag: e4ee0db9-95c3-52ce-9a43-1913718a6bd1
+
+	measure 'Real de un cultivo (t/ha)' =
+			VAR c = [Cultivo de los puntos]
+			RETURN
+				CALCULATE ( [Valor real (t/ha)], Cultivo[Cultivo] = c )
+		formatString: #,0.00
+		displayFolder: Modelo
+		lineageTag: 2431fd3a-1e5c-54ac-babd-d878cb3d5365
+
+	measure 'Pronosticado de un cultivo (t/ha)' =
+			VAR c = [Cultivo de los puntos]
+			RETURN
+				CALCULATE ( [Valor pronosticado (t/ha)], Cultivo[Cultivo] = c )
+		formatString: #,0.00
+		displayFolder: Modelo
+		lineageTag: e3ac7fe7-44b9-53fa-859e-d4586a8d12c5
+
+	/// Error medio absoluto. Pesa igual todos los errores.
+	measure 'MAE (t/ha)' =
+			AVERAGE ( 'Error del modelo'[Error medio] )
+		formatString: 0.00
+		displayFolder: Modelo
+		lineageTag: 317c03d0-c3c9-50da-8e38-b2c6f8fe38ea
+
+	/// Error cuadrático medio. Castiga más los errores grandes.
+	measure 'RMSE (t/ha)' =
+			AVERAGE ( 'Error del modelo'[Error cuadrático] )
+		formatString: 0.00
+		displayFolder: Modelo
+		lineageTag: 130deadd-721a-5f50-b2a4-734512255179
+
+	measure 'Cobertura, todas las cifras' =
+			AVERAGE ( 'Cobertura del modelo'[Todas las cifras] )
+		formatString: 0.0%
+		displayFolder: Modelo
+		lineageTag: 20a28b26-4abc-5d9a-842c-90d2cce91e9e
+
+	measure 'Cobertura, solo las que cambiaron' =
+			AVERAGE ( 'Cobertura del modelo'[Solo las que cambiaron] )
+		formatString: 0.0%
+		displayFolder: Modelo
+		lineageTag: a7add612-1b57-5e18-8f9f-072792f1323b
+
+	measure 'Lugar elegido' =
+			SWITCH (
+				TRUE (),
+				HASONEVALUE ( Municipio[Lugar] ), VALUES ( Municipio[Lugar] ),
+				ISFILTERED ( Municipio[Departamento] ) && HASONEVALUE ( Municipio[Departamento] ), VALUES ( Municipio[Departamento] ),
+				ISCROSSFILTERED ( Municipio ), "los municipios elegidos",
+				"Colombia"
+			)
+		displayFolder: Textos
+		lineageTag: 6477e40f-0c83-5b6c-9aa4-36165096781a
+
+	measure 'Cultivo elegido' =
+			SWITCH ( TRUE (), HASONEVALUE ( Cultivo[Cultivo] ), VALUES ( Cultivo[Cultivo] ), ISFILTERED ( Cultivo ), "los cultivos elegidos", "todos los cultivos" )
+		displayFolder: Textos
+		lineageTag: 5a2a0023-6213-55a3-8890-a631f24800d9
+
+	measure 'Cultivo en minúscula' =
+			VAR c = [Cultivo elegido]
+			RETURN
+				LOWER ( LEFT ( c, 1 ) ) & MID ( c, 2, 100 )
+		displayFolder: Textos
+		lineageTag: 2475eb7c-5cd3-56af-82b4-a12f4fa14cd8
+
+	measure 'Título del abastecimiento' =
+			VAR c = CALCULATE ( SELECTEDVALUE ( Producto[Cultivo] ) )
+			RETURN
+				IF ( ISBLANK ( c ), "Toneladas que entran a los mercados", "Toneladas de " & LOWER ( LEFT ( c, 1 ) ) & MID ( c, 2, 100 ) & " que entran a los mercados" )
+		displayFolder: Textos
+		lineageTag: 534e6ed5-da3d-5705-ae11-e46f460b0b85
+
+	measure 'Título del mapa de lluvia' =
+			IF ( ISBLANK ( [Mes del clima] ), "Sin datos de clima para ese mes", "Sequía y exceso de lluvia en " & FORMAT ( [Mes del clima], "mmmm \d\e yyyy", "es-CO" ) )
+		displayFolder: Textos
+		lineageTag: 9b9494f0-725b-5c06-98d9-d2b26d0e8ae7
+
+	measure 'Título de la lluvia' =
+			"Lluvia de cada mes de " & [Año de la lluvia]
+		displayFolder: Textos
+		lineageTag: db77d49d-32d2-5635-9c99-c75080bb6f66
+
+	measure 'Detalle de los casos por revisar' =
+			IF ( [Casos por revisar] = 0, "Ningún pronóstico cumple la regla con este lugar y cultivo.", "Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral." )
+		displayFolder: Textos
+		lineageTag: fd784315-8f6d-5eb0-a570-a3cbd3b602c1
+
+	measure 'Detalle del rendimiento' =
+			IF ( ISBLANK ( [Esperado en el primer año (t/ha)] ), "Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.", "Toneladas por hectárea." )
+		displayFolder: Textos
+		lineageTag: be4de925-b1ae-5018-8a00-7e8834a15f47
+
+	/// Mezclar cultivos en una misma nube de puntos no es comparable: sin elección, muestra maíz.
+	measure 'Cultivo de los puntos' =
+			SELECTEDVALUE ( Cultivo[Cultivo], "Maíz" )
+		displayFolder: Textos
+		lineageTag: 7177b83d-b5bf-5166-b90a-b1a468321165
+
+	measure 'Título de los puntos' =
+			[Cultivo de los puntos] & ": real y pronosticado en cada municipio"
+		displayFolder: Textos
+		lineageTag: 62f09daf-32c7-5f59-b35d-ec4a4e0521df
+
+	measure 'Título del mapa de producción' =
+			"Producción de " & [Cultivo en minúscula] & IF ( HASONEVALUE ( Calendario[Año] ), " en " & VALUES ( Calendario[Año] ) )
+		displayFolder: Textos
+		lineageTag: fbfb7094-ae5d-593a-ba1f-65b065bc51d1
+
+	measure 'Título del mapa de suelo' =
+			"Suelo apto para " & [Cultivo en minúscula]
+		displayFolder: Textos
+		lineageTag: 113ec7de-fdaa-5636-9190-9bf4f64fcb8f
+
+	measure 'Título del rendimiento' =
+			"Rendimiento de " & [Cultivo en minúscula] & " en " & [Lugar elegido]
+		displayFolder: Textos
+		lineageTag: 57f08982-5064-5cb5-80f2-4f8e36e9dddb
+
+	measure 'Título del precio' =
+			VAR p = SELECTEDVALUE ( Producto[Producto], "un producto a la vez" )
+			RETURN
+				"Precio de " & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 )
+		displayFolder: Textos
+		lineageTag: 51349d76-9c60-5d27-8501-84146d49404f
+
+	measure 'Título del precio diario' =
+			VAR p = SELECTEDVALUE ( Producto[Producto], "un producto a la vez" )
+			VAR m = SELECTEDVALUE ( Mercado[Mercado] )
+			RETURN
+				"Precio de " & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 ) & IF ( NOT ISBLANK ( m ), " en " & m )
+		displayFolder: Textos
+		lineageTag: b4549f9b-be1f-5434-9f1d-f3e98d2783d7
+
+	measure 'Detalle del precio diario' =
+			VAR a = [Error del modelo de precios]
+			VAR r = [Error de repetir el último precio]
+			RETURN
+				IF ( ISBLANK ( [Último día con precio] ), "Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.", "Pesos por kilo. Último precio: " & FORMAT ( [Último día con precio], "d \d\e mmmm", "es-CO" ) & "."
+					& SWITCH ( TRUE (), ISBLANK ( a ), "",
+						[Días con modelo] = 0, " Se espera el último precio: el modelo no lo mejoró lo suficiente (error de " & FORMAT ( a, "0.0%", "es-CO" ) & " frente a " & FORMAT ( r, "0.0%", "es-CO" ) & ").",
+						" Error medio en la prueba: " & FORMAT ( a, "0.0%", "es-CO" ) & " con el modelo y " & FORMAT ( r, "0.0%", "es-CO" ) & " repitiendo el último precio." ) )
+		displayFolder: Textos
+		lineageTag: 8a966d5d-84da-563c-ba36-174ef7f66dde
+
+	measure 'Detalle del rango de precios' =
+			"Pesos por kilo. El rango busca contener el precio 8 de cada 10 veces; en la prueba lo logró " & FORMAT ( [Cobertura del rango de precios] * 10, "0" ) & "."
+		displayFolder: Textos
+		lineageTag: 5d947f58-811e-5afd-ba73-4aa72ea02ff8
+
+	measure 'Título del insumo' =
+			SELECTEDVALUE ( Insumo[Insumo], "Elige un insumo" )
+		displayFolder: Textos
+		lineageTag: fb0d1774-a162-54e3-8cac-cebde6fea546
+
+	measure 'Último rendimiento con año' =
+			IF ( NOT ISBLANK ( [Último rendimiento (t/ha)] ), FORMAT ( [Último rendimiento (t/ha)], "#,0.00", "es-CO" ) & " (" & [Año del último rendimiento] & ")", "Sin dato" )
+		displayFolder: Textos
+		lineageTag: e23f66da-1276-5c46-9c55-113716cc3a95
+
+	measure 'Rendimiento con aviso' =
+			SWITCH ( TRUE (), NOT HASONEVALUE ( Cultivo[Cultivo] ), "Elige un cultivo", ISBLANK ( [Rendimiento (t/ha)] ), "Sin cosecha", FORMAT ( [Rendimiento (t/ha)], "#,0.00", "es-CO" ) )
+		displayFolder: Textos
+		lineageTag: 72ae3b2e-9c96-5b60-96e1-179850339580
+
+	measure 'Color de la lluvia' =
+			VAR s = [SPI-3]
+			RETURN
+				SWITCH ( TRUE (), ISBLANK ( s ), "#eceef1", s <= -2, "#8c3b0a", s <= -1, "#d97706", s < 1, "#e3e5e9", s < 2, "#7aa9d4", "#1d4f8a" )
+		displayFolder: Textos
+		lineageTag: cd26bdb6-3312-5f1b-aca5-7abdbdafda5b
+
+	measure 'Color de la producción' =
+			VAR p = [Producción (t)]
+			RETURN
+				SWITCH ( TRUE (), p <= 0, "#e5e7eb", p < 1000, "#b7dcc5", p < 10000, "#7fbd98", p < 100000, "#4a9a6c", p < 1000000, "#1a7a4a", "#0b3d23" )
+		displayFolder: Textos
+		lineageTag: 8f52130e-6399-51bc-b9c8-a24fe7c0e83c
+
+	measure 'Color del suelo apto' =
+			VAR a = [Suelo apto (%)]
+			RETURN
+				SWITCH ( TRUE (), ISBLANK ( a ), "#a9b0bb", a < 5, "#e3e5e9", a < 25, "#c5e0cf", a < 50, "#7db894", a < 75, "#3b8f60", "#12502f" )
+		displayFolder: Textos
+		lineageTag: 2320f591-d43c-5c69-8b64-e1f99cb77168
+
+	column Columna
+		dataType: string
+		isHidden
+		lineageTag: 65b26509-630b-5279-b357-f62572fb5b29
+		summarizeBy: none
+		sourceColumn: Columna
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Medidas = m
+		mode: import
+		source =
+				let
+				    Origen = #table ( type table [Columna = text], {} )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

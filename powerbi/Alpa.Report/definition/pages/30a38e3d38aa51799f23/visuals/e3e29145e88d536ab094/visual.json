@@ -1,0 +1,357 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "e3e29145e88d536ab094",
+  "position": {
+    "x": 640,
+    "y": 210,
+    "z": 1600,
+    "height": 240,
+    "width": 624,
+    "tabOrder": 1600
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Municipio"
+                    }
+                  },
+                  "Property": "Lugar"
+                }
+              },
+              "queryRef": "Municipio.Lugar",
+              "nativeQueryRef": "Lugar",
+              "displayName": "Municipio"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Suelo apto (%)"
+                }
+              },
+              "queryRef": "Medidas.Suelo apto (%)",
+              "nativeQueryRef": "Suelo apto (%)",
+              "displayName": "Apto (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Aptitud alta (%)"
+                }
+              },
+              "queryRef": "Medidas.Aptitud alta (%)",
+              "nativeQueryRef": "Aptitud alta (%)",
+              "displayName": "Alta (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Aptitud media (%)"
+                }
+              },
+              "queryRef": "Medidas.Aptitud media (%)",
+              "nativeQueryRef": "Aptitud media (%)",
+              "displayName": "Media (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Aptitud baja (%)"
+                }
+              },
+              "queryRef": "Medidas.Aptitud baja (%)",
+              "nativeQueryRef": "Aptitud baja (%)",
+              "displayName": "Baja (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "No apta (%)"
+                }
+              },
+              "queryRef": "Medidas.No apta (%)",
+              "nativeQueryRef": "No apta (%)",
+              "displayName": "No apta (%)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Exclusión legal (%)"
+                }
+              },
+              "queryRef": "Medidas.Exclusión legal (%)",
+              "nativeQueryRef": "Exclusión legal (%)",
+              "displayName": "Exclusión legal (%)"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Medidas"
+                  }
+                },
+                "Property": "Suelo apto (%)"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "171.14754098360655D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Municipio.Lugar"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "58.950819672131146D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.Suelo apto (%)"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "57.04918032786885D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.Aptitud alta (%)"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "62.75409836065573D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.Aptitud media (%)"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "57.04918032786885D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.Aptitud baja (%)"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "74.1639344262295D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.No apta (%)"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "98.88524590163934D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Medidas.Exclusión legal (%)"
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Municipios con más suelo apto'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Exclusión legal: parques, resguardos y otras zonas donde no se puede sembrar.'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Tabla de municipios con el porcentaje de suelo de cada aptitud'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "2c065364c4d85eef87f8",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Medidas"
+              }
+            },
+            "Property": "Suelo apto (%)"
+          }
+        },
+        "type": "Advanced",
+        "howCreated": "User",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "m",
+              "Entity": "Medidas",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "Comparison": {
+                  "ComparisonKind": 1,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "m"
+                        }
+                      },
+                      "Property": "Suelo apto (%)"
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "-1.0D"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

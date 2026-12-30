@@ -1,0 +1,178 @@
+"""El informe de Power BI se genera completo y solo usa campos que existen. No necesita base de datos ni Power BI."""
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from powerbi import exportar_datos, informe, medir, modelo
+from powerbi.piezas import ident
+
+RAIZ = Path(__file__).parents[1]
+
+
+@pytest.fixture(scope="module")
+def proyecto(tmp_path_factory):
+    d = tmp_path_factory.mktemp("pbi")
+    informe.escribir(d, modelo.SERVIDOR)
+    return d
+
+
+def campos(nodo):
+    """Todas las referencias a columnas y medidas dentro de un visual."""
+    if isinstance(nodo, dict):
+        for tipo in ("Column", "Measure"):
+            c = nodo.get(tipo)
+            if isinstance(c, dict) and "Property" in c:
+                origen = c["Expression"]["SourceRef"]
+                yield tipo, origen.get("Entity"), c["Property"]
+        for v in nodo.values():
+            yield from campos(v)
+    elif isinstance(nodo, list):
+        for v in nodo:
+            yield from campos(v)
+
+
+def test_cada_visual_usa_campos_que_existen(proyecto):
+    columnas = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}
+    nombres = {c for _, c in columnas}
+    visuales = list((proyecto / "Alpa.Report").rglob("visual.json"))
+    assert len(visuales) > 100
+    for f in visuales:
+        for tipo, tabla, prop in campos(json.loads(f.read_text(encoding="utf-8"))):
+            if tipo == "Measure":
+                assert prop in modelo.MEDIDAS, f"{f}: medida {prop}"
+            elif tabla:
+                assert (tabla, prop) in columnas, f"{f}: columna {tabla}[{prop}]"
+            else:
+                assert prop in nombres, f"{f}: columna {prop}"
+
+
+def test_las_medidas_solo_citan_medidas_y_columnas_que_existen():
+    columnas = {c for _, _, cs in modelo.TABLAS.values() for c, *_ in cs}
+    for nombre, (_, _, dax, _) in modelo.MEDIDAS.items():
+        for cita in re.findall(r"\[([^\]]+)\]", dax):
+            assert cita in modelo.MEDIDAS or cita in columnas, f"{nombre} cita [{cita}]"
+
+
+def test_relaciones_apuntan_a_la_llave_de_una_dimension():
+    llaves = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, _, o in cs if o.get("clave")}
+    columnas = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}
+    for desde, col, hasta, llave in modelo.RELACIONES:
+        assert (desde, col) in columnas and (hasta, llave) in llaves
+
+
+def test_cada_tabla_tiene_consulta():
+    archivos = {archivo for archivo, *_ in modelo.TABLAS.values()}
+    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario", "periodo", "insumo"}
+
+
+def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):
+    decorado = {"textbox", "shape", "pageNavigator"}
+    for pagina in (proyecto / "Alpa.Report" / "definition" / "pages").glob("*/page.json"):
+        cajas = []
+        for f in pagina.parent.rglob("visual.json"):
+            v = json.loads(f.read_text(encoding="utf-8"))
+            p = v["position"]
+            assert p["x"] >= 0 and p["y"] >= 0 and p["x"] + p["width"] <= 1280.5 and p["y"] + p["height"] <= 720.5, f
+            if v["visual"]["visualType"] not in decorado:
+                cajas.append((p["x"], p["y"], p["x"] + p["width"], p["y"] + p["height"], f))
+        for i, a in enumerate(cajas):
+            for b in cajas[i + 1:]:
+                assert a[2] <= b[0] + .5 or b[2] <= a[0] + .5 or a[3] <= b[1] + .5 or b[3] <= a[1] + .5, (a[4], b[4])
+
+
+def test_el_informe_versionado_es_el_que_escribe_el_codigo(proyecto):
+    for carpeta in ("Alpa.Report", "Alpa.SemanticModel"):
+        nuevo = {f.relative_to(proyecto): f.read_text(encoding="utf-8") for f in (proyecto / carpeta / "definition").rglob("*") if f.is_file()}
+        guardado = {f.relative_to(RAIZ / "powerbi"): f.read_text(encoding="utf-8") for f in (RAIZ / "powerbi" / carpeta / "definition").rglob("*") if f.is_file()}
+        assert nuevo == guardado, "Ejecuta python -m powerbi.informe y guarda el resultado"
+
+
+def test_el_mapa_tiene_los_1122_municipios_con_codigo_de_cinco_digitos():
+    mapa = json.loads((RAIZ / "powerbi" / "recursos" / "municipios_colombia.json").read_text(encoding="utf-8"))
+    codigos = [g["properties"]["codigo"] for g in mapa["objects"]["municipios"]["geometries"]]
+    assert len(codigos) == len(set(codigos)) == 1122
+    assert all(re.fullmatch(r"\d{5}", c) for c in codigos)
+
+
+def test_nombres_como_en_la_pagina():
+    assert exportar_datos.titulo("SAN JOSÉ DE CÚCUTA") == "San José de Cúcuta"
+    assert exportar_datos.titulo("BOGOTÁ, D.C.") == "Bogotá, D.C."
+    assert exportar_datos.nombre_insumo("_15_15_15") == "Fertilizante 15-15-15"
+    assert exportar_datos.nombre_insumo("glifosato") == "Glifosato"
+    with pytest.raises(SystemExit):
+        exportar_datos.nombre_insumo("insumo_nuevo")
+
+
+def test_medir_consulta_cada_objeto_con_los_filtros_de_su_pagina():
+    paginas = [hacer() for hacer in informe.PAGINAS]
+    consultas = {(p.nombre, v["name"]): medir.consulta(p, v) for p in paginas for v in p.visuales}
+    con_datos = [q for q in consultas.values() if q]
+    assert len(con_datos) > 100
+    for q in con_datos:
+        assert q.startswith("EVALUATE ROW ( \"n\", COUNTROWS (") and q.count("(") == q.count(")"), q
+        usadas = set(re.findall(r"'([^']+)'\[([^\]]+)\]", q))
+        assert usadas <= {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}, q
+        assert set(re.findall(r"(?<!')\[([^\]]+)\]", q)) - {c for _, c in usadas} <= set(modelo.MEDIDAS) | {f"m{i}" for i in range(20)}, q
+    for nombre, elegidos, origen, clic, vacios in medir.COMBINACIONES:
+        p = next(p for p in paginas if p.nombre == nombre)
+        claves = {v["name"] for v in p.visuales}
+        assert {ident(nombre, c) for c in {*vacios, *([origen] if origen else [])}} <= claves, nombre
+        for v in p.visuales:
+            q = medir.consulta(p, v, elegidos, origen, clic) or ""
+            assert q.count("(") == q.count(")"), q
+    precio = next(q for q in con_datos if "[Precio en el periodo ($/kg)]" in q)
+    assert '"Chócolo mazorca"' in precio and "Corabastos" in precio
+
+
+def caracteres_que_caben(ancho):
+    """Rótulo de 9 puntos con los márgenes de la tarjeta, ajustado con lo que se vio en Power BI Desktop."""
+    return (ancho - 26) / 6.7
+
+
+def test_los_rotulos_de_tarjetas_y_filtros_caben():
+    # Estos tres se vieron cortados en pantalla: si la cuenta los da por buenos, la prueba no sirve.
+    assert len("Con suelo apto en su mayoría") > caracteres_que_caben(186)
+    assert len("Desde el precio anterior") > caracteres_que_caben(171)
+    assert len("Año (vacío: el último)") > caracteres_que_caben(146)
+    for hacer in informe.PAGINAS:
+        p = hacer()
+        for v in p.visuales:
+            if v["visual"]["visualType"] == "cardVisual":
+                rotulo, ancho = v["visual"]["query"]["queryState"]["Data"]["projections"][0]["displayName"], v["position"]["width"]
+                lineas = 2 if "label" in v["visual"]["objects"] else 1
+                assert len(rotulo) <= caracteres_que_caben(ancho) * lineas, (p.nombre, rotulo, ancho)
+            elif v["visual"]["visualType"] == "slicer":
+                rotulo, ancho = v["visual"]["objects"]["header"][0]["properties"]["text"]["expr"]["Literal"]["Value"].strip("'"), v["position"]["width"]
+                assert len(rotulo) <= caracteres_que_caben(ancho), (p.nombre, rotulo, ancho)
+
+
+def test_las_leyendas_de_los_mapas_caben():
+    def ancho(partes):  # letra de 8 puntos; cada cuadro de color con su espacio ocupa como tres letras
+        return sum(len(t) + 3 for t in partes) * 6.1
+    assert ancho(["sin producción", "< 1.000 t", "< 10.000", "< 100.000", "< 1 millón", "más"]) > 396  # se vio cortada en pantalla
+    vistas = 0
+    for hacer in informe.PAGINAS:
+        for v in hacer().visuales:
+            if v["visual"]["visualType"] == "textbox":
+                partes = [r["value"].strip() for q in v["visual"]["objects"]["general"][0]["properties"]["paragraphs"] for r in q["textRuns"]]
+                if "■" in partes:
+                    vistas += 1
+                    assert ancho([t for t in partes if t != "■"]) <= v["position"]["width"], partes
+    assert vistas == 4
+
+
+def test_cada_presentacion_es_un_insumo_distinto():
+    t = pd.DataFrame([
+        ("fertilizante", "Urea 46%", "50 kilogramos", "TOLIMA", 160000), ("fertilizante", "Urea 46%", "1 kilogramo", "NORTE DE SANTANDER", 4000),
+        ("fertilizante", "Azufre", "1 litro", "TOLIMA", 30000), ("fungicida", "Azufre", "1 litro", "TOLIMA", 31000),
+        ("jornal", "Jornal con alimentación", "No aplica", "BOGOTÁ, D.C.", 70000), ("fertilizante", "Urea 46%", "50 kilogramos", "META", 150000),
+    ], columns=["Tipo", "Nombre", "Presentación", "Departamento", "Precio"]).assign(Fecha="2026-11-01")
+    insumos, precios = exportar_datos.separar_insumos(t)
+    assert sorted(insumos["Insumo"]) == ["Azufre (1 litro), fertilizante", "Azufre (1 litro), fungicida", "Jornal con alimentación", "Urea 46% (1 kilogramo)", "Urea 46% (50 kilogramos)"]
+    assert len(precios) == len(t) and precios["Clave"].notna().all()
+    unido = precios.merge(insumos, on="Clave").set_index("Precio")
+    assert unido.loc[4000, "Insumo"] == "Urea 46% (1 kilogramo)" and unido.loc[4000, "Departamento"] == "Norte de Santander"
+    assert unido.loc[31000, "Tipo"] == "Fungicida" and unido.loc[70000, "Departamento"] == "Bogotá, D.C."

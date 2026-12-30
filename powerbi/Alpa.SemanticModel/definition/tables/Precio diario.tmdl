@@ -1,0 +1,71 @@
+/// Precio mayorista de cada día en los últimos dos años (SIPSA, DANE).
+table 'Precio diario'
+	lineageTag: 97df0541-55ca-54d1-be98-fd2a4c25e49e
+
+	column Mercado
+		dataType: string
+		isHidden
+		lineageTag: 70d267a8-f8d5-5b56-95b3-3c85925e6d6b
+		summarizeBy: none
+		sourceColumn: Mercado
+
+		annotation SummarizationSetBy = User
+
+	column Producto
+		dataType: string
+		isHidden
+		lineageTag: 5a48055d-4f8d-509b-b062-f37abb9d4c95
+		summarizeBy: none
+		sourceColumn: Producto
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 143782e1-5c6f-59a2-9ca5-92c8992c40db
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column 'Precio mínimo'
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: 5e352b71-287f-56c5-b552-8f731e080997
+		summarizeBy: none
+		sourceColumn: Precio mínimo
+
+		annotation SummarizationSetBy = User
+
+	column 'Precio máximo'
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: eb2c451b-1411-523d-80d8-b9d812e3ca2e
+		summarizeBy: none
+		sourceColumn: Precio máximo
+
+		annotation SummarizationSetBy = User
+
+	column 'Precio promedio'
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: eefb3021-7029-558f-a0c5-3a2e8d64374b
+		summarizeBy: none
+		sourceColumn: Precio promedio
+
+		annotation SummarizationSetBy = User
+
+	partition 'Precio diario' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/precio_diario.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

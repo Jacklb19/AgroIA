@@ -1,0 +1,87 @@
+/// Los 1.122 municipios y áreas no municipalizadas de la DIVIPOLA.
+table Municipio
+	lineageTag: 24ec8bee-3a67-50d8-b80c-7167389eaba3
+
+	/// Código DIVIPOLA de cinco dígitos. Es texto: conserva el cero inicial.
+	column 'Código'
+		dataType: string
+		isKey
+		lineageTag: 7002aeaf-1db2-5849-8c81-d48f61e4e5b0
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column Municipio
+		dataType: string
+		lineageTag: 8ac5dc75-6ffe-5063-9df8-14ff5d119e27
+		summarizeBy: none
+		sourceColumn: Municipio
+
+		annotation SummarizationSetBy = User
+
+	column Departamento
+		dataType: string
+		lineageTag: 53e0decc-fa0b-5689-bd6b-b5dd0789b03a
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: Departamento
+
+		annotation SummarizationSetBy = User
+
+	/// Región natural del departamento completo.
+	column 'Región'
+		dataType: string
+		lineageTag: d1126e33-9567-5661-befb-b951f5565bab
+		summarizeBy: none
+		sourceColumn: Región
+
+		annotation SummarizationSetBy = User
+
+	/// Municipio y departamento. Distingue los municipios que se llaman igual.
+	column Lugar
+		dataType: string
+		lineageTag: ec4f1090-0cda-5c0b-a2c8-422df76a5bbd
+		summarizeBy: none
+		sourceColumn: Lugar
+
+		annotation SummarizationSetBy = User
+
+	column Latitud
+		dataType: double
+		formatString: 0.0000
+		lineageTag: e8e72ee5-078d-543a-95c1-6c18862a0030
+		dataCategory: Latitude
+		summarizeBy: none
+		sourceColumn: Latitud
+
+		annotation SummarizationSetBy = User
+
+	column Longitud
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 4a5c6f23-6338-52d8-a4d4-d62bb9c6307b
+		dataCategory: Longitude
+		summarizeBy: none
+		sourceColumn: Longitud
+
+		annotation SummarizationSetBy = User
+
+	column Altitud
+		dataType: double
+		formatString: #,0
+		lineageTag: 0b299b68-911f-587e-8d40-d2d97a82e33d
+		summarizeBy: none
+		sourceColumn: Altitud
+
+		annotation SummarizationSetBy = User
+
+	partition Municipio = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/municipio.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

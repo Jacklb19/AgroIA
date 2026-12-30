@@ -1,0 +1,81 @@
+/// Área, producción y rendimiento anual por municipio y cultivo (EVA, UPRA).
+table 'Producción'
+	lineageTag: ee4ac9da-0c9c-5048-a7f7-4bd3aa4ac648
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: 68264f67-fd91-5b52-8212-e462395d5f10
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column Cultivo
+		dataType: string
+		isHidden
+		lineageTag: 6b7c4e33-9096-5435-9a5d-e9ae6c4c0e05
+		summarizeBy: none
+		sourceColumn: Cultivo
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: d52d7687-8f32-507a-a988-3f31bd4121f4
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column 'Área sembrada'
+		dataType: double
+		isHidden
+		formatString: #,0
+		lineageTag: 6c92ab7b-b88e-55c8-a831-f6f70722a86d
+		summarizeBy: none
+		sourceColumn: Área sembrada
+
+		annotation SummarizationSetBy = User
+
+	column 'Área cosechada'
+		dataType: double
+		isHidden
+		formatString: #,0
+		lineageTag: 65164961-3c17-517f-a51e-8e73535cf5c9
+		summarizeBy: none
+		sourceColumn: Área cosechada
+
+		annotation SummarizationSetBy = User
+
+	column 'Producción'
+		dataType: double
+		isHidden
+		formatString: #,0
+		lineageTag: a2786408-eef1-5111-9c1b-2a4cd6f3bcf0
+		summarizeBy: none
+		sourceColumn: Producción
+
+		annotation SummarizationSetBy = User
+
+	column 'Rendimiento reportado'
+		dataType: double
+		isHidden
+		formatString: #,0.00
+		lineageTag: 379e7b93-a798-5f12-bedf-d59ba8caec47
+		summarizeBy: none
+		sourceColumn: Rendimiento reportado
+
+		annotation SummarizationSetBy = User
+
+	partition 'Producción' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/produccion.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

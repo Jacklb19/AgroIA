@@ -1,0 +1,38 @@
+/// Cultivos de las Evaluaciones Agropecuarias Municipales.
+table Cultivo
+	lineageTag: c99df89f-09f5-5a79-88c4-1b02693e9a40
+
+	column Cultivo
+		dataType: string
+		isKey
+		lineageTag: a55764a3-e5b4-52c4-a59f-9e5702c271b4
+		summarizeBy: none
+		sourceColumn: Cultivo
+
+		annotation SummarizationSetBy = User
+
+	column Grupo
+		dataType: string
+		lineageTag: ccae4fbd-c74d-56c1-b9b4-1ca9db4dcb4a
+		summarizeBy: none
+		sourceColumn: Grupo
+
+		annotation SummarizationSetBy = User
+
+	column Ciclo
+		dataType: string
+		lineageTag: 5cc6ff22-fe97-5518-b5b4-31982cd0d662
+		summarizeBy: none
+		sourceColumn: Ciclo
+
+		annotation SummarizationSetBy = User
+
+	partition Cultivo = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/cultivo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

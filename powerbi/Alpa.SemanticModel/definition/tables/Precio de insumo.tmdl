@@ -1,0 +1,51 @@
+/// Precio de cada insumo por departamento y mes, en pesos (SIPSA, DANE).
+table 'Precio de insumo'
+	lineageTag: 795d2aa2-831d-5a26-91aa-f3afd7641f94
+
+	column Clave
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2d955c65-eff0-5bdc-821d-dcbd39a8dbd0
+		summarizeBy: none
+		sourceColumn: Clave
+
+		annotation SummarizationSetBy = User
+
+	column Departamento
+		dataType: string
+		lineageTag: 576d7f88-2a55-52a2-89c4-a7797aa73b1a
+		summarizeBy: none
+		sourceColumn: Departamento
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 3501acea-1833-5665-8baf-1b0319d11d68
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column Precio
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: 0984eb7e-b8be-52ac-9805-c872bc577088
+		summarizeBy: none
+		sourceColumn: Precio
+
+		annotation SummarizationSetBy = User
+
+	partition 'Precio de insumo' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/precio_insumo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

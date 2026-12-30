@@ -1,0 +1,89 @@
+/// De dónde sale cada dato y qué tan reciente es.
+table Fuente
+	lineageTag: bc17ddb8-dccc-5fbc-a222-5b54320a2b61
+
+	column Fuente
+		dataType: string
+		lineageTag: f3cde4e8-e221-5fea-ba0f-bb9bb86b1144
+		summarizeBy: none
+		sourceColumn: Fuente
+
+		annotation SummarizationSetBy = User
+
+	column Entidad
+		dataType: string
+		lineageTag: aa3c7f07-81c5-55cc-b86c-f611858b33c2
+		summarizeBy: none
+		sourceColumn: Entidad
+
+		annotation SummarizationSetBy = User
+
+	column Periodo
+		dataType: string
+		lineageTag: 69be20d5-930a-525f-928f-c92f5799ccad
+		summarizeBy: none
+		sourceColumn: Periodo
+
+		annotation SummarizationSetBy = User
+
+	column Unidad
+		dataType: string
+		lineageTag: 9bfa1824-e7c3-563b-9dd2-4f6de11e338d
+		summarizeBy: none
+		sourceColumn: Unidad
+
+		annotation SummarizationSetBy = User
+
+	column Licencia
+		dataType: string
+		lineageTag: 6da2f4db-addf-581c-8e1d-791c14bf9693
+		summarizeBy: none
+		sourceColumn: Licencia
+
+		annotation SummarizationSetBy = User
+
+	column Enlace
+		dataType: string
+		lineageTag: 95f1fba5-b59c-5c6d-adeb-f78eb6ae4f70
+		dataCategory: WebUrl
+		summarizeBy: none
+		sourceColumn: Enlace
+
+		annotation SummarizationSetBy = User
+
+	column 'Fecha de la versión'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: 6c0fa387-de5a-5e04-81a1-5ef616ae279f
+		summarizeBy: none
+		sourceColumn: Fecha de la versión
+
+		annotation SummarizationSetBy = User
+
+	column 'Fecha de consulta'
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		lineageTag: ca2b9e75-7e35-56af-852b-4733aa2eee62
+		summarizeBy: none
+		sourceColumn: Fecha de consulta
+
+		annotation SummarizationSetBy = User
+
+	column 'Filas de origen'
+		dataType: int64
+		formatString: #,0
+		lineageTag: a99d3643-fc66-5544-9ae3-65a63c430b3b
+		summarizeBy: none
+		sourceColumn: Filas de origen
+
+		annotation SummarizationSetBy = User
+
+	partition Fuente = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/fuente.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

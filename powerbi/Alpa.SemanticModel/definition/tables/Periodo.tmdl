@@ -1,0 +1,32 @@
+/// Cuánta historia muestra el gráfico de precios diarios.
+table Periodo
+	lineageTag: f531a4e8-bb6f-5468-ba2a-14b64d20001e
+
+	column Periodo
+		dataType: string
+		lineageTag: ef9e0f62-83ce-5bfd-95e6-29bed97f1699
+		summarizeBy: none
+		sourceColumn: Periodo
+		sortByColumn: 'Días'
+
+		annotation SummarizationSetBy = User
+
+	column 'Días'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 62a76826-3d13-5b6f-b0bb-d0496467d651
+		summarizeBy: none
+		sourceColumn: Días
+
+		annotation SummarizationSetBy = User
+
+	partition Periodo = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/periodo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

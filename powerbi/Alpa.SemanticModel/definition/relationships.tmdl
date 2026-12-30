@@ -1,0 +1,139 @@
+relationship e356aad0-26ac-5caa-b393-7ebabb1afeac
+	fromColumn: 'Producción'.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 5fd24ad9-8337-569b-99f8-6db6c5131810
+	fromColumn: 'Producción'.Cultivo
+	toColumn: Cultivo.Cultivo
+
+relationship e322869a-7c68-58b4-aceb-93249cf623eb
+	fromColumn: 'Producción'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship f339739c-841b-50bf-bcd1-785e0f9ff4ab
+	fromColumn: 'Pronóstico'.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 504bfad2-f4c5-55c7-87bf-fd72a50b6ec3
+	fromColumn: 'Pronóstico'.Cultivo
+	toColumn: Cultivo.Cultivo
+
+relationship 2b209851-393e-58b0-b03a-bc0e7d5b351c
+	fromColumn: 'Pronóstico'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 50466d6b-b037-5a65-bf7d-bbdf39e4f815
+	fromColumn: 'Validación'.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 903e6471-394b-5f75-9919-a36a1be41520
+	fromColumn: 'Validación'.Cultivo
+	toColumn: Cultivo.Cultivo
+
+relationship b92b9186-d1a9-514a-a592-d0b5e6b4f943
+	fromColumn: 'Validación'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 9752ccd5-3daf-58b2-984c-dc83a67013a9
+	fromColumn: Clima.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 5837db31-24a6-5272-b720-3c51a9869c80
+	fromColumn: Clima.Fecha
+	toColumn: Calendario.Fecha
+
+relationship b42a51a4-81bb-5b36-9133-5db950796b79
+	fromColumn: 'Lluvia medida'.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 701a87d0-dac8-5723-aacc-a14f90ae7b12
+	fromColumn: 'Lluvia medida'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 106bc101-1daa-5272-9b54-dfd09a24861d
+	fromColumn: 'El Niño'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 89a9e228-17d1-5a25-b14e-34dabd60706e
+	fromColumn: Producto.Cultivo
+	toColumn: Cultivo.Cultivo
+
+relationship 916502e8-6584-5046-8d44-613cc5ff66e9
+	fromColumn: Mercado.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 47333ae3-ada6-580f-bc54-1124150b515e
+	fromColumn: 'Precio mensual'.Mercado
+	toColumn: Mercado.Mercado
+
+relationship ec04b705-4bfc-5a25-a53f-10efe15c4a0f
+	fromColumn: 'Precio mensual'.Producto
+	toColumn: Producto.Producto
+
+relationship bc52a335-aaff-5775-9ee1-b2c7ebecbf0e
+	fromColumn: 'Precio mensual'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 86b3bffa-00c6-560c-ad83-061e7315030f
+	fromColumn: 'Precio diario'.Mercado
+	toColumn: Mercado.Mercado
+
+relationship 97570dc8-2bf3-50f0-91fd-f552cc0c99f6
+	fromColumn: 'Precio diario'.Producto
+	toColumn: Producto.Producto
+
+relationship b51cbbf6-e9d5-5e5d-a73c-ade70e394769
+	fromColumn: 'Precio diario'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship e81df26e-560a-5c3a-8245-8d8c39fa48ed
+	fromColumn: 'Pronóstico de precio'.Mercado
+	toColumn: Mercado.Mercado
+
+relationship d57f9c4f-160d-5a59-af67-2df9845487d0
+	fromColumn: 'Pronóstico de precio'.Producto
+	toColumn: Producto.Producto
+
+relationship 829a8766-de56-5fec-b45c-6b7f8b786e19
+	fromColumn: 'Pronóstico de precio'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship f631c995-cc2a-569c-9f0c-895c528a842a
+	fromColumn: 'Error del precio'.Producto
+	toColumn: Producto.Producto
+
+relationship 27ba84a0-9b97-5282-9197-e4f4f879c80a
+	fromColumn: Abastecimiento.Mercado
+	toColumn: Mercado.Mercado
+
+relationship ce48fcbf-5c29-5f85-ad24-5f10290c9cd7
+	fromColumn: Abastecimiento.Producto
+	toColumn: Producto.Producto
+
+relationship 5b1ba130-8d4a-5bb8-a0a5-423ff14bd3fc
+	fromColumn: Abastecimiento.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 728e28fa-50f4-58fe-847e-04f691ebb50a
+	fromColumn: 'Índice de insumos'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 7c9fcae2-abdc-5a90-a736-c538b82eaee9
+	fromColumn: 'Precio de insumo'.Clave
+	toColumn: Insumo.Clave
+
+relationship f331ec2e-8adb-5dc7-b607-772b35fec605
+	fromColumn: 'Precio de insumo'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship 7fb7741e-0a6f-5f37-986e-204763103fe7
+	fromColumn: 'Aptitud del suelo'.'Código'
+	toColumn: Municipio.'Código'
+
+relationship 2566fd34-647c-55f3-86d2-b7d45bd7f11c
+	fromColumn: 'Aptitud del suelo'.Cultivo
+	toColumn: Cultivo.Cultivo
+
+relationship b6628fa3-8878-5ff5-a56f-8e0c3e65c022
+	fromColumn: Censo.'Código'
+	toColumn: Municipio.'Código'

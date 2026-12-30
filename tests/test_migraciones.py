@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import psycopg2
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 
 from load import migrate
 from load.db import init_schema
@@ -419,20 +419,39 @@ def test_la_api_publica_de_supabase_queda_sin_acceso(bd_vacia):
             crudo(bd_vacia, "DROP OWNED BY anon; DROP ROLE anon")
 
 
-def test_la_clave_habilita_el_rol(bd, url_prueba):
+@pytest.fixture
+def rol_web_intacto(bd):
+    """Los roles son de todo el servidor: al terminar, alpa_web queda como estaba."""
     previo = sql(bd, "SELECT rolcanlogin, rolpassword FROM pg_authid WHERE rolname = 'alpa_web'")[0]
+    yield
+    with bd.begin() as conn:
+        conn.exec_driver_sql("ALTER ROLE alpa_web " + ("LOGIN" if previo[0] else "NOLOGIN"))
+        conn.exec_driver_sql("ALTER ROLE alpa_web PASSWORD " + (f"'{previo[1]}'" if previo[1] else "NULL"))
+
+
+@pytest.mark.parametrize("solo_texto", [False, True], ids=["cifrada", "como la pide Neon"])
+def test_la_clave_habilita_el_rol(bd, url_prueba, rol_web_intacto, monkeypatch, solo_texto):
     parametros = dict(host=url_prueba.host, port=url_prueba.port, dbname=url_prueba.database, user="alpa_web")
     clave = "clave-de-prueba-con-%-y-'comilla'"
-    try:
-        with pytest.raises(migrate.ErrorMigracion, match="al menos 12"):
-            migrate.fijar_clave(bd, "alpa_web", "corta")
+    if solo_texto:
+        def rechazar(*a, **k):
+            raise DBAPIError("ALTER ROLE", None, psycopg2.InternalError("Neon only supports being given plaintext passwords"))
+        monkeypatch.setattr("psycopg2.extensions.encrypt_password", rechazar)
+    with pytest.raises(migrate.ErrorMigracion, match="al menos 12"):
+        migrate.fijar_clave(bd, "alpa_web", "corta")
+    migrate.fijar_clave(bd, "alpa_web", clave)
+    guardada = sql(bd, "SELECT rolpassword FROM pg_authid WHERE rolname = 'alpa_web'")[0][0]
+    assert guardada.startswith("SCRAM-SHA-256$") and clave not in guardada
+    psycopg2.connect(password=clave, **parametros).close()
+    with pytest.raises(psycopg2.OperationalError):
+        psycopg2.connect(password="otra-clave-cualquiera", **parametros)
+
+
+def test_si_el_servidor_rechaza_la_clave_el_error_no_la_muestra(bd, monkeypatch):
+    clave = "clave-que-no-debe-aparecer"
+    def rechazar(*a, **k):
+        raise DBAPIError(f"ALTER ROLE alpa_web PASSWORD '{clave}'", None, psycopg2.InternalError("insecure password"))
+    monkeypatch.setattr("psycopg2.extensions.encrypt_password", rechazar)
+    with pytest.raises(migrate.ErrorMigracion, match="insecure password") as e:
         migrate.fijar_clave(bd, "alpa_web", clave)
-        guardada = sql(bd, "SELECT rolpassword FROM pg_authid WHERE rolname = 'alpa_web'")[0][0]
-        assert guardada.startswith("SCRAM-SHA-256$") and clave not in guardada
-        psycopg2.connect(password=clave, **parametros).close()
-        with pytest.raises(psycopg2.OperationalError):
-            psycopg2.connect(password="otra-clave-cualquiera", **parametros)
-    finally:
-        with bd.begin() as conn:
-            conn.exec_driver_sql("ALTER ROLE alpa_web " + ("LOGIN" if previo[0] else "NOLOGIN"))
-            conn.exec_driver_sql("ALTER ROLE alpa_web PASSWORD " + (f"'{previo[1]}'" if previo[1] else "NULL"))
+    assert clave not in str(e.value) and e.value.__suppress_context__

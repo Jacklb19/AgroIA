@@ -1,6 +1,8 @@
 # Tableros de Power BI
 
-Los tableros leen las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo tres casos: el valor real de los años que todavía no ocurren, un precio mínimo o máximo que el DANE no publicó y el cambio de una serie de precios que apenas empieza.
+El informe que muestra la página está en [`powerbi/`](../powerbi/README.md): se escribe con código, lee los archivos que publica la propia página y no necesita la base ni una contraseña. Para cambiarlo, empieza por esa guía.
+
+Esta sirve para otra cosa: hacer **un tablero propio** conectado a la base. Lee las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo tres casos: el valor real de los años que todavía no ocurren, un precio mínimo o máximo que el DANE no publicó y el cambio de una serie de precios que apenas empieza.
 
 ## 1. Conectar
 
@@ -73,6 +75,7 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | `v_pronosticos` | Trae tres filas por municipio, cultivo y año, una por escenario. Filtra siempre `escenario` |
 | `v_pronosticos` | No sumes ni compares t/ha de cultivos distintos: el tomate rinde muchas veces más que el café |
 | `v_precios_insumos` | Es un índice (enero de 2021 = 100), no pesos. Los `total_…` son índices de grupo: no los mezcles con los insumos |
+| `v_precios_insumos_departamento` | Filtra **un insumo y una presentación**: un litro no se promedia con un bulto. Cada tipo de insumo se publica cada uno, dos o tres meses. Son pesos corrientes, y el promedio también se mueve si cambian las marcas (`numero_articulos`) |
 | `v_alertas_climaticas` | Trae todos los meses, también los normales (`nivel_riesgo = "BAJO"`). Describe lo que ya ocurrió: no es una alerta oficial |
 | `v_predicciones_modelo` | `rendimiento_real` y `error_absoluto` están vacíos en los años por venir. Para medir el error, filtra `tipo = "backtest"` |
 | `v_metricas_modelo` | Una fila por método, horizonte y grupo de casos. Filtra `anios_adelante` y `casos_evaluados`: los errores no se suman ni se promedian |
@@ -84,17 +87,14 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | `v_pronostico_precios` | Trae diez filas por mercado y producto. Muestra siempre el rango y `metodo`: «Repetir el último precio» significa que ahí el modelo no aporta |
 | `v_pronostico_precios` | El rango contuvo el precio 7 de cada 10 veces en la prueba. [Qué tan bueno es](../docs/alpa/precios.md#qué-tan-bueno-es) |
 | `v_metricas_precios` | Con `mejora_pct` negativa, el modelo falla más que repetir el último precio |
-| `v_precios_insumos_departamento` | Filtra **un insumo y una presentación**: un litro no se promedia con un bulto. Son pesos corrientes, y el promedio también se mueve si cambian las marcas (`numero_articulos`) |
 | `v_abastecimiento` | Faltan meses enteros (2021 y otros 15). Un total anual solo se compara entre años con los mismos meses. [Lista completa](../docs/alpa/datos.md#precios-y-abastecimiento) |
 | `v_monitor_climatico` | Faltan 10 meses en los que el IDEAM perdió lecturas, y otros tienen muy pocas estaciones: diciembre de 2023 tiene una y abril de 2024, dos. Muestra al lado `DISTINCTCOUNT ( v_monitor_climatico[nombre_estacion] )`. Para una serie sin cortes, `v_clima_municipal`. [Lista completa](../docs/alpa/datos.md#lluvia-medida-en-estaciones) |
 | Todas las que tienen región | Es la del departamento completo: Pasto aparece en Pacífico |
 | `v_censo_agropecuario` | Es de 2014 |
 
-## 6. Mostrarlos en la página
+## 6. Mostrar otro informe en la página
 
-El reporte actual está publicado con **Archivo → Insertar informe → Publicar en la web** desde la cuenta de Power BI del equipo, y su enlace está en `BASE_PBI`, en `app/components/PageDatos.jsx`.
+La dirección del informe y el nombre de sus páginas están en `app/components/tableros.js`.
 
-- Publicar en la web hace el reporte visible para cualquiera. Todos los datos son públicos, pero no incluyas nada más.
-- La copia pública se refresca sola al actualizar el modelo semántico en powerbi.com, con hasta una hora de retraso.
-- Si el reporte se publica de nuevo desde otra cuenta, cambia el enlace en `BASE_PBI` y el nombre de cada página en la misma lista.
-- El `.pbix` no está en el repositorio. Conviene agregarlo sin credenciales para que otra persona del equipo pueda mantenerlo.
+- Se obtiene en powerbi.com con **Archivo → Insertar informe → Publicar en la web**. Eso lo hace visible para cualquiera: no incluyas nada que no sea público.
+- La copia pública se actualiza sola después del modelo semántico, con hasta una hora de retraso.
