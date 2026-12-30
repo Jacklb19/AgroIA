@@ -107,6 +107,15 @@ def test_precios_por_mes():
         ["Limón", 2026, 11, 900, 1400, 1100], ["Yuca", 2026, 11, 800, 900, 850]]      # diciembre de 2024 se contradice: se omite
 
 
+def test_un_minimo_que_no_sirve_queda_vacio():
+    """En 2021 el DANE entregó mínimos en cero. Sin ese día, el menor de los demás puede superar el promedio del mes."""
+    diarios = _precios(("Yuca criolla", "Bogotá", "2021-05-03", 0, 700, 500), ("Yuca criolla", "Bogotá", "2021-05-04", 1400, 1600, 1500),
+                       ("Papa parda", "Bogotá", "2021-05-03", 0, 1200, 1000), ("Papa parda", "Bogotá", "2021-05-04", 900, 1300, 1100))
+    precios = unir_precios(*normalizar_sipsa(diarios, diarios.iloc[:0], antes_de=date(2026, 12, 1)))
+    assert precios.astype(object).where(precios.notna(), None)[["cultivo", "precio_min", "precio_max", "precio_promedio"]].values.tolist() == [
+        ["Papa", 900, 1300, 1050], ["Yuca", None, 1600, 1000]]
+
+
 def test_un_mercado_que_cambia_de_nombre_sigue_siendo_uno():
     diarios = _precios(("Yuca criolla", "Cali, Santa Helena", "2022-02-08", 900, 1100, 1000),
                        ("Yuca criolla", "Cali, Santa Elena", "2022-02-12", 1000, 1400, 1200))

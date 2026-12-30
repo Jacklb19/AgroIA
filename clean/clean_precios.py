@@ -3,6 +3,7 @@ import logging
 import re
 from datetime import date
 
+import numpy as np
 import pandas as pd
 
 from clean.clean_municipios import Municipios
@@ -117,6 +118,16 @@ def _con_cultivo(df: pd.DataFrame) -> pd.DataFrame:
     return df.dropna(subset=["cultivo"])
 
 
+def limpiar_rango(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Deja vacío el mínimo o el máximo que el DANE no tiene: en varios días de 2021 lo entrega en cero. Además los redondea al
+    peso, como ya viene el promedio, porque con decimales el mínimo podía quedar por encima de él.
+    """
+    rango = np.floor(df[["precio_min", "precio_max"]].where(lambda p: p > 0) + 0.5)
+    return df.assign(precio_min=rango["precio_min"].where(rango["precio_min"] <= df["precio_promedio"]),
+                     precio_max=rango["precio_max"].where(rango["precio_max"] >= df["precio_promedio"]))
+
+
 def unir_precios(diarios: pd.DataFrame, mensuales: pd.DataFrame) -> pd.DataFrame:
     """
     Una fila por producto, mercado y mes: mínimo, máximo y promedio.
@@ -125,10 +136,11 @@ def unir_precios(diarios: pd.DataFrame, mensuales: pd.DataFrame) -> pd.DataFrame
     de la mensual; donde esta trae varias cifras distintas para el mismo mes (diciembre de 2024) no hay cómo saber
     cuál es la buena y se omite.
     """
-    d = diarios.groupby(LLAVE, as_index=False).agg(
+    d = limpiar_rango(diarios).groupby(LLAVE, as_index=False).agg(
         precio_min=("precio_min", "min"), precio_max=("precio_max", "max"), precio_promedio=("precio_promedio", "mean"))
     m = mensuales.drop_duplicates([*LLAVE, *PRECIOS]).drop_duplicates(LLAVE, keep=False)
-    df = pd.concat([d, m], ignore_index=True).drop_duplicates(LLAVE, keep="first")
+    # Si el día más barato vino sin mínimo, el menor de los demás puede superar el promedio del mes: tampoco sirve.
+    df = limpiar_rango(pd.concat([d, m], ignore_index=True).drop_duplicates(LLAVE, keep="first"))
     return _con_cultivo(df)[[*LLAVE, "cultivo", *PRECIOS]].reset_index(drop=True)
 
 
