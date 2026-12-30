@@ -16,6 +16,7 @@ Power BI lee los archivos de la página, que son datos públicos. Por eso se act
 python -m powerbi.exportar_datos    # genera los archivos de datos (necesita la base)
 python -m powerbi.informe           # vuelve a escribir Alpa.Report y Alpa.SemanticModel
 python -m powerbi.validar           # compara 58 cifras y conteos del informe con SQL (informe abierto en Desktop)
+python -m powerbi.medir             # cada objeto trae datos y tarda menos de 3 s (informe abierto en Desktop)
 ```
 
 Para probar cambios sin publicar la página:

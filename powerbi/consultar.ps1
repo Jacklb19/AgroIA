@@ -1,6 +1,7 @@
 # Consulta en DAX el modelo que esta abierto en Power BI Desktop. Lee la consulta de la entrada estandar.
 #   "EVALUATE ROW ( ""n"", [Casos por revisar] )" | powershell -File consultar.ps1 [-Json]
-param([switch]$Json, [switch]$Tablas, [int]$Max = 200)
+# Con -Lote recibe una lista JSON de consultas que devuelven una celda y responde el valor, los milisegundos y el error de cada una.
+param([switch]$Json, [switch]$Tablas, [switch]$Lote, [int]$Max = 200, [int]$Segundos = 60)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $consulta = (New-Object IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)).ReadToEnd()
@@ -21,6 +22,16 @@ foreach ($p in Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe'" | Sort
   $con.Close()
 }
 if (-not $modelo) { 'Abre powerbi/Alpa.pbip en Power BI Desktop y actualiza los datos.'; exit 1 }
+if ($Lote) {
+  $cmd.CommandTimeout = $Segundos
+  $filas = foreach ($c in (ConvertFrom-Json $consulta)) {
+    $cmd.CommandText = $c; $n = $null; $fallo = $null; $reloj = [Diagnostics.Stopwatch]::StartNew()
+    try { $r = $cmd.ExecuteReader(); if ($r.Read() -and -not $r.IsDBNull(0)) { $n = $r.GetValue(0) }; $r.Close() }
+    catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $fallo = $e.Message }
+    [pscustomobject]@{ n = $n; ms = $reloj.ElapsedMilliseconds; error = $fallo }
+  }
+  $modelo.Close(); ConvertTo-Json -InputObject @($filas) -Compress; exit 0
+}
 if ($Tablas) { $consulta = "SELECT [Name], [State], [ErrorMessage] FROM `$SYSTEM.TMSCHEMA_PARTITIONS" }
 $cmd.CommandText = $consulta
 try { $r = $cmd.ExecuteReader() } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $e.Message; exit 1 }

@@ -68,11 +68,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Último rendimiento (t/ha)"
+                  "Property": "Último de la fila (t/ha)"
                 }
               },
-              "queryRef": "Medidas.Último rendimiento (t/ha)",
-              "nativeQueryRef": "Último rendimiento (t/ha)",
+              "queryRef": "Medidas.Último de la fila (t/ha)",
+              "nativeQueryRef": "Último de la fila (t/ha)",
               "displayName": "Último (t/ha)"
             },
             {
@@ -83,11 +83,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Rendimiento esperado (t/ha)"
+                  "Property": "Esperado de la fila (t/ha)"
                 }
               },
-              "queryRef": "Medidas.Rendimiento esperado (t/ha)",
-              "nativeQueryRef": "Rendimiento esperado (t/ha)",
+              "queryRef": "Medidas.Esperado de la fila (t/ha)",
+              "nativeQueryRef": "Esperado de la fila (t/ha)",
               "displayName": "Esperado"
             },
             {
@@ -98,11 +98,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Máximo esperado (t/ha)"
+                  "Property": "Máximo de la fila (t/ha)"
                 }
               },
-              "queryRef": "Medidas.Máximo esperado (t/ha)",
-              "nativeQueryRef": "Máximo esperado (t/ha)",
+              "queryRef": "Medidas.Máximo de la fila (t/ha)",
+              "nativeQueryRef": "Máximo de la fila (t/ha)",
               "displayName": "Máximo esperado"
             },
             {
@@ -113,11 +113,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Cambio frente al último"
+                  "Property": "Cambio de la fila"
                 }
               },
-              "queryRef": "Medidas.Cambio frente al último",
-              "nativeQueryRef": "Cambio frente al último",
+              "queryRef": "Medidas.Cambio de la fila",
+              "nativeQueryRef": "Cambio de la fila",
               "displayName": "Cambio"
             }
           ]
@@ -133,7 +133,7 @@
                     "Entity": "Medidas"
                   }
                 },
-                "Property": "Cambio frente al último"
+                "Property": "Cambio de la fila"
               }
             },
             "direction": "Ascending"
@@ -197,7 +197,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Último rendimiento (t/ha)"
+            "metadata": "Medidas.Último de la fila (t/ha)"
           }
         },
         {
@@ -211,7 +211,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Rendimiento esperado (t/ha)"
+            "metadata": "Medidas.Esperado de la fila (t/ha)"
           }
         },
         {
@@ -225,7 +225,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Máximo esperado (t/ha)"
+            "metadata": "Medidas.Máximo de la fila (t/ha)"
           }
         },
         {
@@ -239,7 +239,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Cambio frente al último"
+            "metadata": "Medidas.Cambio de la fila"
           }
         }
       ]
@@ -278,7 +278,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Todo el rango esperado queda por debajo del último rendimiento reportado.'"
+                  "Value": "'Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral.'"
                 }
               }
             }
@@ -346,6 +346,60 @@
                       {
                         "Literal": {
                           "Value": "'Revisar'"
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "howCreated": "User"
+      },
+      {
+        "name": "1a4fe48a3d90591a8b89",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Pronóstico"
+              }
+            },
+            "Property": "Escenario"
+          }
+        },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "t",
+              "Entity": "Pronóstico",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "t"
+                          }
+                        },
+                        "Property": "Escenario"
+                      }
+                    }
+                  ],
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'Neutral'"
                         }
                       }
                     ]

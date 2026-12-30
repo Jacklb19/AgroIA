@@ -174,6 +174,12 @@ MEDIDAS = {
     "Último rendimiento (t/ha)": ("Pronóstico", "#,0.00",
         f"{ESC}\nRETURN\n\tIF ( {UNO}, CALCULATE ( AVERAGE ( 'Pronóstico'[Referencia] ), 'Pronóstico'[Escenario] = e ) )",
         "La cifra más reciente que reportó la EVA para ese municipio y cultivo."),
+    # Para tablas de todo el país ya filtradas por escenario. Las medidas de arriba deciden caso por caso y cruzar así todos los
+    # municipios, cultivos y años tarda más de un minuto; estas solo recorren los pronósticos que existen.
+    "Último de la fila (t/ha)": ("Pronóstico", "#,0.00", "AVERAGE ( 'Pronóstico'[Referencia] )", "Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario."),
+    "Esperado de la fila (t/ha)": ("Pronóstico", "#,0.00", "AVERAGE ( 'Pronóstico'[Esperado] )", "Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario."),
+    "Máximo de la fila (t/ha)": ("Pronóstico", "#,0.00", "AVERAGE ( 'Pronóstico'[Máximo] )", "Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario."),
+    "Cambio de la fila": ("Pronóstico", "+0.0%;-0.0%;0.0%", "DIVIDE ( [Esperado de la fila (t/ha)] - [Último de la fila (t/ha)], [Último de la fila (t/ha)] )", ""),
     "Año del último rendimiento": ("Pronóstico", "0", f"IF ( {UNO}, MAX ( 'Pronóstico'[Año de referencia] ) )", ""),
     "Cambio frente al último": ("Pronóstico", "+0.0%;-0.0%;0.0%",
         "ROUND ( DIVIDE ( [Rendimiento esperado (t/ha)] - [Último rendimiento (t/ha)], [Último rendimiento (t/ha)] ), 3 )", ""),
@@ -219,7 +225,8 @@ MEDIDAS = {
     "Lluvia normal (mm)": ("Clima", "#,0", "DIVIDE ( SUM ( Clima[Lluvia normal] ), DISTINCTCOUNT ( Clima[Código] ) )", "Promedio de 1991 a 2020."),
     "Lluvia frente a lo normal": ("Clima", "+0%;-0%;0%", "DIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) )", ""),
     "Lluvia de 3 meses frente a lo normal": ("Clima", "+0%;-0%;0%",
-        f"{ULT_CLIMA}\nRETURN\n\tCALCULATE (\n\t\t[Lluvia frente a lo normal],\n\t\tREMOVEFILTERS ( Calendario ),\n\t\tCalendario[Fecha] > EDATE ( m, -3 ) && Calendario[Fecha] <= m\n\t)",
+        # El último mes es el mismo en todo el país: buscarlo una sola vez, y no por municipio, baja el mapa de 5 s a 0,03 s.
+        "VAR m = CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ) )\nVAR desde = EDATE ( m, -3 )\nRETURN\n\tCALCULATE (\n\t\tDIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) ),\n\t\tREMOVEFILTERS ( Calendario ),\n\t\tClima[Fecha] > desde,\n\t\tClima[Fecha] <= m\n\t)",
         "Los tres meses que terminan en el último mes visible."),
     "Temperatura media (°C)": ("Clima", "0.0", "AVERAGE ( Clima[Temperatura media] )", ""),
     "Diferencia de temperatura (°C)": ("Clima", "+0.0;-0.0;0.0", "AVERAGE ( Clima[Diferencia de temperatura] )", "Frente a 1991-2020."),

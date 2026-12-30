@@ -89,11 +89,11 @@ def resumen():
          "Lluvia de los últimos tres meses frente a la de 1991 a 2020.", "Mapa de municipios según la lluvia de los últimos tres meses")
     x2, w2 = X + 464, DER - X - 464
     tabla(p, "revisar", x2, Y_C, w2, 232,
-          [("Municipio[Lugar]", "Municipio"), ("Cultivo[Cultivo]", "Cultivo"), ("Calendario[Año]", "Año"), ("Último rendimiento (t/ha)", "Último (t/ha)"),
-           ("Rendimiento esperado (t/ha)", "Esperado"), ("Máximo esperado (t/ha)", "Máximo esperado"), ("Cambio frente al último", "Cambio")],
+          [("Municipio[Lugar]", "Municipio"), ("Cultivo[Cultivo]", "Cultivo"), ("Calendario[Año]", "Año"), ("Último de la fila (t/ha)", "Último (t/ha)"),
+           ("Esperado de la fila (t/ha)", "Esperado"), ("Máximo de la fila (t/ha)", "Máximo esperado"), ("Cambio de la fila", "Cambio")],
           "Pronósticos por revisar primero", "Tabla de pronósticos cuyo rango completo queda por debajo del último rendimiento",
-          [f_valores("Pronóstico[Prioridad]", ["Revisar"])], ("Cambio frente al último", "Ascending"),
-          "Todo el rango esperado queda por debajo del último rendimiento reportado.", [158, 92, 44, 66, 72, 76, 62])
+          [f_valores("Pronóstico[Prioridad]", ["Revisar"]), f_valores("Pronóstico[Escenario]", ["Neutral"])], ("Cambio de la fila", "Ascending"),
+          "Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral.", [158, 92, 44, 66, 72, 76, 62])
     p.poner("sequia", "areaChart", x2, Y_C + 244, w2, Y_FIN - Y_C - 244,
             {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("% de municipios en sequía")]},
             {"dataPoint": [props(de_medida("% de municipios en sequía"), fill=AMBAR)], "legend": [props(show=False)],

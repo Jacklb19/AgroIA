@@ -112,6 +112,33 @@ table Medidas
 		displayFolder: Pronóstico
 		lineageTag: ff8e04c2-d46a-56f5-9721-49619e79e90b
 
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Último de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Referencia] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 3700c405-5675-5fad-8edb-50e1759de0d8
+
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Esperado de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Esperado] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 92c4c312-51b0-5f27-b01e-f8d1da5e6d85
+
+	/// Solo en tablas con un municipio, un cultivo y un año por fila, filtradas por escenario.
+	measure 'Máximo de la fila (t/ha)' =
+			AVERAGE ( 'Pronóstico'[Máximo] )
+		formatString: #,0.00
+		displayFolder: Pronóstico
+		lineageTag: 6884e559-8115-50d9-b9df-8058f48e08c6
+
+	measure 'Cambio de la fila' =
+			DIVIDE ( [Esperado de la fila (t/ha)] - [Último de la fila (t/ha)], [Último de la fila (t/ha)] )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Pronóstico
+		lineageTag: 76a148da-8a42-58a8-b0f6-2f35ef538c96
+
 	measure 'Año del último rendimiento' =
 			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), MAX ( 'Pronóstico'[Año de referencia] ) )
 		formatString: 0
@@ -286,12 +313,14 @@ table Medidas
 
 	/// Los tres meses que terminan en el último mes visible.
 	measure 'Lluvia de 3 meses frente a lo normal' =
-			VAR m = MAX ( Clima[Fecha] )
+			VAR m = CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ) )
+			VAR desde = EDATE ( m, -3 )
 			RETURN
 				CALCULATE (
-					[Lluvia frente a lo normal],
+					DIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) ),
 					REMOVEFILTERS ( Calendario ),
-					Calendario[Fecha] > EDATE ( m, -3 ) && Calendario[Fecha] <= m
+					Clima[Fecha] > desde,
+					Clima[Fecha] <= m
 				)
 		formatString: +0%;-0%;0%
 		displayFolder: Clima

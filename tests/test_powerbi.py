@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from powerbi import exportar_datos, informe, modelo
+from powerbi import exportar_datos, informe, medir, modelo
 
 RAIZ = Path(__file__).parents[1]
 
@@ -102,3 +102,17 @@ def test_nombres_como_en_la_pagina():
     assert exportar_datos.nombre_insumo("glifosato") == "Glifosato"
     with pytest.raises(SystemExit):
         exportar_datos.nombre_insumo("insumo_nuevo")
+
+
+def test_medir_consulta_cada_objeto_con_los_filtros_de_su_pagina():
+    paginas = [hacer() for hacer in informe.PAGINAS]
+    consultas = {(p.nombre, v["name"]): medir.consulta(p, v) for p in paginas for v in p.visuales}
+    con_datos = [q for q in consultas.values() if q]
+    assert len(con_datos) > 100
+    for q in con_datos:
+        assert q.startswith("EVALUATE ROW ( \"n\", COUNTROWS (") and q.count("(") == q.count(")"), q
+        usadas = set(re.findall(r"'([^']+)'\[([^\]]+)\]", q))
+        assert usadas <= {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}, q
+        assert set(re.findall(r"(?<!')\[([^\]]+)\]", q)) - {c for _, c in usadas} <= set(modelo.MEDIDAS) | {f"m{i}" for i in range(20)}, q
+    precio = next(q for q in con_datos if "[Precio en el periodo ($/kg)]" in q)
+    assert '"Chócolo mazorca"' in precio and "Corabastos" in precio
