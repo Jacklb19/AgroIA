@@ -119,7 +119,8 @@ def retirar_mercados_sin_datos(engine):
         conn.execute(text("""
             DELETE FROM dim_central_abastos c
             WHERE NOT EXISTS (SELECT 1 FROM fact_precios_mayoristas f WHERE f.id_central = c.id_central)
-              AND NOT EXISTS (SELECT 1 FROM fact_abastecimiento f WHERE f.id_central = c.id_central)"""))
+              AND NOT EXISTS (SELECT 1 FROM fact_abastecimiento f WHERE f.id_central = c.id_central)
+              AND NOT EXISTS (SELECT 1 FROM fact_precio_diario f WHERE f.id_central = c.id_central)"""))
 
 
 def load_fact_aptitud_suelo(engine, aptitud: pd.DataFrame, minimo: float = MINIMO):

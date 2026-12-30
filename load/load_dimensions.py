@@ -61,5 +61,12 @@ def load_dim_producto_mayorista(engine, productos: pd.DataFrame):
            df[["producto", "id_cultivo"]].rename(columns={"producto": "nombre_producto"}), ["nombre_producto"])
 
 
+def load_dim_insumo(engine, insumos: pd.DataFrame):
+    llave = ["tipo_insumo", "nombre_insumo", "presentacion"]
+    upsert(engine, "dim_insumo", insumos[llave].drop_duplicates(), llave)
+
+
 def load_dim_central_abastos(engine, mercados: pd.DataFrame):
-    upsert(engine, "dim_central_abastos", mercados, ["nombre_central", "ciudad"])
+    """`mercados`: nombre_central, ciudad e id_municipio."""
+    departamentos = pd.read_sql("SELECT id_municipio, id_departamento, nombre_departamento FROM dim_municipio", engine)
+    upsert(engine, "dim_central_abastos", mercados.merge(departamentos, on="id_municipio", how="left"), ["nombre_central", "ciudad"])

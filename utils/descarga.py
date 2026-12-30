@@ -14,6 +14,10 @@ ESPERA_LIMITE = 61.0    # si el servidor dice "demasiadas peticiones" y no indic
 class ErrorDescarga(RuntimeError):
     """La fuente no respondió. Quien llama decide si el proceso puede seguir sin ella."""
 
+    def __init__(self, mensaje: str, codigo: int | None = None):
+        super().__init__(mensaje)
+        self.codigo = codigo        # estado HTTP, si el servidor llegó a responder
+
 
 def _espera(respuesta, intento: int) -> float | None:
     """Segundos hasta el siguiente intento. None si repetir no sirve de nada."""
@@ -33,13 +37,14 @@ def pedir(url: str, *, metodo: str = "GET", espera: tuple = (20, 180), **opcione
             r.raise_for_status()
             return r
         except requests.RequestException as exc:
-            motivo = f"HTTP {exc.response.status_code}" if exc.response is not None else type(exc).__name__
+            codigo = exc.response.status_code if exc.response is not None else None
+            motivo = f"HTTP {codigo}" if codigo else type(exc).__name__
             pausa = _espera(exc.response, intento)
         logger.warning("%s: intento %s de %s, %s", url, intento + 1, INTENTOS, motivo)
         if pausa is None or intento == INTENTOS - 1:
             break
         time.sleep(pausa)
-    raise ErrorDescarga(f"No se pudo descargar {url} ({motivo}).")
+    raise ErrorDescarga(f"No se pudo descargar {url} ({motivo}).", codigo)
 
 
 def bajar(url: str, **opciones) -> bytes:

@@ -1,7 +1,7 @@
 """
 Precios mayoristas y abastecimiento de alimentos: servicio web del SIPSA (DANE).
 
-- Precios diarios: 36 productos en 26 mercados desde febrero de 2020, sin meses faltantes.
+- Precios diarios: 36 productos en 24 mercados desde febrero de 2020, sin meses faltantes.
 - Precios mensuales: unos 360 productos en 145 mercados desde febrero de 2023. No trae abril de 2023, agosto de 2024
   ni abril de 2025, y en diciembre de 2024 repite filas con cifras distintas (clean/clean_precios.py las omite).
 - Abastecimiento: toneladas que llegan cada mes a los mercados que el DANE mide.
@@ -28,7 +28,8 @@ SOBRE = (
 TROZO = 1 << 20
 
 PRECIOS = {"artiNombre": "producto", "fuenNombre": "mercado", "enmaFecha": "fecha",
-           "minimoKg": "precio_min", "maximoKg": "precio_max", "promedioKg": "precio_promedio"}
+           "minimoKg": "precio_min", "maximoKg": "precio_max", "promedioKg": "precio_promedio",
+           "grupNombre": "grupo", "muniId": "id_municipio"}
 PRECIOS_MES = {"artiNombre": "producto", "fuenNombre": "mercado", "fechaMesIni": "fecha",
                "minimoKg": "precio_min", "maximoKg": "precio_max", "promedioKg": "precio_promedio"}
 ABASTECIMIENTO = {"artiNombre": "producto", "fuenNombre": "mercado", "fechaMesIni": "fecha", "cantidadTon": "toneladas"}

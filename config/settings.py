@@ -26,6 +26,9 @@ DB = {
 # Token opcional de datos.gov.co: sin él la API responde igual, pero con un límite de peticiones más bajo.
 SOCRATA_TOKEN = os.getenv("SOCRATA_TOKEN")
 
+# Webhook opcional (Slack, Teams o Discord) para avisar cuando falla la carga de precios.
+ALERT_WEBHOOK_URL = os.getenv("ALERT_WEBHOOK_URL")
+
 _DATOS_GOV = "https://www.datos.gov.co/resource/{}.json"
 
 # URLs de fuentes

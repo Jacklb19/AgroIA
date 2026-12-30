@@ -1,0 +1,12 @@
+# Lo que necesita run_prices.py, sin las librerías del resto del proyecto. Las versiones son las de requirements.lock:
+#   pip install -r requirements-precios.txt -c requirements.lock
+requests
+pandas
+numpy
+openpyxl
+python-dateutil
+sqlalchemy
+psycopg2-binary
+python-dotenv
+scikit-learn
+xgboost

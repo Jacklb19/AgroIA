@@ -149,7 +149,7 @@ class Carga:
         fact.load_fact_abastecimiento(self.engine, toneladas, self.minimo)
         fact.retirar_productos_de_dim_cultivo(self.engine)
         fact.retirar_mercados_sin_datos(self.engine)
-        registrar(self.engine, "SIPSA", pd.concat([diarios, mensuales]), _periodo(precios))
+        registrar(self.engine, "SIPSA", pd.concat([diarios, mensuales], join="inner"), _periodo(precios))
         registrar(self.engine, "SIPSA-A", abasto, _periodo(toneladas))
 
     def insumos(self):

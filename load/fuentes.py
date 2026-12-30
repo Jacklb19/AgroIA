@@ -28,6 +28,7 @@ class Fuente:
 
 
 DANE = "Uso y transformación permitidos citando la fuente (términos del DANE)"
+SIPSA = "https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/sistema-de-informacion-de-precios-sipsa"
 FUENTES = {
     "gdxc-w37w": Fuente("División político-administrativa (DIVIPOLA)", "DANE", "dim_municipio", "municipio", "código y grados"),
     "GLO-90": Fuente("Modelo de elevación Copernicus de 90 m", "Agencia Espacial Europea, vía Open-Meteo", "dim_municipio",
@@ -47,10 +48,11 @@ FUENTES = {
     "s54a-sgyg": Fuente("Precipitación de estaciones automáticas", "IDEAM", "fact_clima_mensual", "estación", "mm"),
     "gwbi-fnzs": Fuente("Índice de precios de insumos agrícolas (IPIA)", "UPRA", "fact_precios_insumos", "país",
                         "índice, enero de 2021 = 100"),
-    "SIPSA": Fuente("Precios mayoristas de alimentos (SIPSA)", "DANE", "fact_precios_mayoristas", "mercado", "COP/kg",
-                    "https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/sistema-de-informacion-de-precios-sipsa", DANE),
-    "SIPSA-A": Fuente("Abastecimiento de alimentos (SIPSA)", "DANE", "fact_abastecimiento", "mercado", "t",
-                      "https://www.dane.gov.co/index.php/estadisticas-por-tema/agropecuario/sistema-de-informacion-de-precios-sipsa", DANE),
+    "SIPSA": Fuente("Precios mayoristas de alimentos (SIPSA)", "DANE", "fact_precios_mayoristas", "mercado", "COP/kg", SIPSA, DANE),
+    "SIPSA-DIARIO": Fuente("Precios mayoristas de cada día (SIPSA)", "DANE", "fact_precio_diario", "mercado", "COP/kg", SIPSA, DANE),
+    "SIPSA-I": Fuente("Precios de insumos agropecuarios (SIPSA-I)", "DANE", "fact_precio_insumo_departamento", "departamento",
+                      "COP por presentación", SIPSA + "/componente-insumos-1", DANE),
+    "SIPSA-A": Fuente("Abastecimiento de alimentos (SIPSA)", "DANE", "fact_abastecimiento", "mercado", "t", SIPSA, DANE),
     "SIPRA": Fuente("Zonificación de aptitud del suelo", "UPRA", "fact_aptitud_suelo", "municipio", "% del municipio",
                     "https://www.datos.gov.co/browse?q=zonificacion%20de%20aptitud%20UPRA", "CC BY-SA 4.0"),
     "CNA-2014": Fuente("Censo Nacional Agropecuario 2014", "DANE", "fact_censo_agropecuario", "municipio", "ha",
