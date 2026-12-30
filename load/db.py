@@ -128,13 +128,24 @@ def reemplazar(engine, table: str, df, donde: str = "TRUE", valores: tuple = (),
     carga anterior o la nueva, nunca una mezcla.
 
     Si `df` trae menos del `minimo` de las filas que había, no cambia nada.
+
+    Las filas que siguen iguales no se tocan. PostgreSQL no libera el espacio de lo borrado hasta después de la transacción:
+    borrar todo y volver a insertarlo duplicaba el tamaño de la tabla, y la base tiene que caber en un plan gratuito.
     """
-    filas = _filas(df)
+    filas, columnas = _filas(df), ", ".join(df.columns)
+    esta_en = f"EXISTS (SELECT 1 FROM {{}} x WHERE x.fila = ROW({columnas})::text)"
     with engine.begin() as conn, conn.connection.driver_connection.cursor() as cur:
         cur.execute(f"LOCK TABLE {table} IN SHARE ROW EXCLUSIVE MODE")
-        cur.execute(f"DELETE FROM {table} WHERE {donde}", valores)
+        cur.execute(f"CREATE TEMP TABLE anteriores ON COMMIT DROP AS SELECT ROW({columnas})::text AS fila FROM {table} WHERE {donde}", valores)
         if not filas or len(filas) < minimo * cur.rowcount:
             raise ErrorCarga(f"{table}: la carga trae {len(filas)} filas y hay {cur.rowcount}; no se reemplaza nada. "
                              "Si es a propósito, repite con --aceptar-menos.")
-        execute_values(cur, f"INSERT INTO {table} ({', '.join(df.columns)}) VALUES %s", filas, page_size=FILAS_POR_LOTE)
-    logger.info("%s: %d filas cargadas", table, len(filas))
+        cur.execute(f"CREATE TEMP TABLE carga ON COMMIT DROP AS SELECT {columnas} FROM {table} WITH NO DATA")
+        execute_values(cur, "INSERT INTO carga VALUES %s", filas, page_size=FILAS_POR_LOTE)
+        cur.execute(f"CREATE TEMP TABLE nuevas ON COMMIT DROP AS SELECT ROW({columnas})::text AS fila FROM carga")
+        cur.execute("ANALYZE anteriores; ANALYZE carga; ANALYZE nuevas")
+        cur.execute(f"DELETE FROM {table} WHERE ({donde}) AND NOT {esta_en.format('nuevas')}", valores)
+        borradas = cur.rowcount
+        cur.execute(f"INSERT INTO {table} ({columnas}) SELECT {columnas} FROM carga WHERE NOT {esta_en.format('anteriores')}")
+        insertadas = cur.rowcount
+    logger.info("%s: %d filas en la carga; %d entran y %d salen", table, len(filas), insertadas, borradas)

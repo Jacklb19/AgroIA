@@ -3,7 +3,7 @@ from datetime import date
 
 import pandas as pd
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
 import run_pipeline
 from load import load_facts as fact
@@ -36,6 +36,27 @@ def test_reemplazar_protege_de_una_descarga_incompleta(sembrada):
     with pytest.raises(ErrorCarga, match="no se reemplaza nada"):
         reemplazar(sembrada, "fact_produccion_agricola", pd.DataFrame({"id_municipio": ["73268"], "id_cultivo": [1], "id_tiempo": [1]}))
     assert _uno(sembrada, "SELECT COUNT(*) FROM fact_produccion_agricola") == antes
+
+
+def test_reemplazar_solo_escribe_lo_que_cambia(sembrada):
+    """Una fila que se borra y se vuelve a insertar ocupa el doble. Los vacíos iguales tampoco son un cambio."""
+    carga = create_engine(sembrada.url, connect_args={"options": "-c role=alpa_carga"})      # el rol de la actualización automática
+    columnas = ["id_central", "id_producto", "id_cultivo", "id_tiempo", "precio_min_cop_kg", "precio_max_cop_kg", "precio_promedio_cop_kg"]
+    with sembrada.begin() as conn:
+        conn.execute(text("UPDATE fact_precios_mayoristas SET precio_min_cop_kg = NULL"))
+    consulta = f"SELECT xmin::text AS escrita, {', '.join(columnas)} FROM fact_precios_mayoristas ORDER BY id_producto"
+    antes = pd.read_sql(consulta, sembrada)
+    reemplazar(carga, "fact_precios_mayoristas", antes[columnas])
+    pd.testing.assert_frame_equal(pd.read_sql(consulta, sembrada), antes)
+
+    cambio = antes[columnas].copy()
+    cambio.loc[0, "precio_promedio_cop_kg"] += 0.1
+    cambio.loc[1, "id_tiempo"] -= 1
+    reemplazar(carga, "fact_precios_mayoristas", cambio)
+    carga.dispose()
+    despues = pd.read_sql(consulta, sembrada)
+    pd.testing.assert_frame_equal(despues[columnas], cambio)
+    assert (despues["escrita"] != antes["escrita"]).all()
 
 
 def test_ninguna_tabla_acepta_una_carga_a_medias_por_defecto(sembrada):
