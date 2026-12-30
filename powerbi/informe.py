@@ -163,7 +163,7 @@ def produccion():
          "Toneladas del año elegido.", "Mapa de municipios según las toneladas producidas")
     x2, w2 = X + 432, DER - X - 432
     p.poner("historia", "clusteredColumnChart", x2, Y_C, w2, 172, {"Category": [proy("Calendario[Año]", activo=True)], "Y": [proy("Producción (t)")]},
-            {"categoryAxis": [props(axisType="Categorical")], "legend": [props(show=False)]},
+            {"categoryAxis": [props(axisType="Categorical")], "valueAxis": [props(labelDisplayUnits=1.0)], "legend": [props(show=False)]},
             p._marco("Producción por año", "Toneladas producidas por año", "Toneladas. Responde a los filtros de lugar y cultivo."), [f_mayor("Producción (t)")])
     (xa, wa), (xb, wb) = columnas(2, x2, w2)
     for clave, col, titulo, x, w, c in (("cultivos", "Cultivo[Cultivo]", "Cultivos con más producción", xa, wa, VERDE),
@@ -295,7 +295,7 @@ def mercado():
             p._marco("Precio en cada mercado", "Precio más reciente en cada mercado", "Mercados con precio en los últimos tres meses, de mayor a menor."),
             [f_mayor("Meses sin precio", 3, 3), f_mayor("Mercados con precio")], ("Precio del último mes ($/kg)", "Descending"))
     p.poner("abasto", "clusteredColumnChart", xa, Y_C + h + GAP, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Abastecimiento del cultivo (t)", "Toneladas")]},
-            {"dataPoint": [props(defaultColor=AZUL), props(de_medida("Abastecimiento del cultivo (t)"), fill=AZUL)], "legend": [props(show=False)]},
+            {"dataPoint": [props(defaultColor=AZUL), props(de_medida("Abastecimiento del cultivo (t)"), fill=AZUL)], "valueAxis": [props(labelDisplayUnits=1.0)], "legend": [props(show=False)]},
             p._marco("Título del abastecimiento", "Toneladas mensuales del cultivo elegido", "Suma todas sus variedades. El DANE no publica 2021 ni algunos meses de 2022 a 2025."),
             [f_mayor("Abastecimiento del cultivo (t)")])
     tabla(p, "cambios", xb, Y_C + h + GAP, wb, h,
