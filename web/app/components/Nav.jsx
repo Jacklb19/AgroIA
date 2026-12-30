@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/",            label: "Inicio" },
   { href: "/prioridades", label: "Qué revisar primero" },
   { href: "/prediccion",  label: "Predicción" },
+  { href: "/precios",     label: "Precios" },
   { href: "/datos",       label: "Explorar datos" },
   { href: "/asistente",   label: "Asistente" },
   { href: "/metodologia", label: "Cómo funciona" },
@@ -32,10 +33,10 @@ export default function Nav() {
   return (
     <header className="nav" onKeyDown={onKeyDown}>
       <div className="container nav-inner">
-        <Link href="/" className="brand" aria-label="Alpa, inicio">
+        <Link href="/" className="brand" aria-label="Alpa Inteligencia agroclimática, inicio">
           <span className="brand-mark"><Icon.sprout size={20} /></span>
           <span className="brand-text">
-            <strong>Alpa</strong>
+            <strong>Alpa</strong>{" "}
             <span>Inteligencia agroclimática</span>
           </span>
         </Link>

@@ -72,3 +72,13 @@ export async function consultar(sql, valores = [], { reintentar = true } = {}) {
     return consultar(sql, valores, { reintentar: false });
   }
 }
+
+/* Para tablas de una migración que la base quizá no tiene todavía: si faltan, responde como si estuvieran vacías. */
+export async function consultarSiExiste(sql, valores) {
+  try {
+    return await consultar(sql, valores);
+  } catch (err) {
+    if (err.code === "42P01") return [];
+    throw err;
+  }
+}

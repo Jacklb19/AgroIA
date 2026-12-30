@@ -33,9 +33,9 @@ flowchart LR
 | Carga | `load/` | Reemplazo atómico de cada tabla, registro de fuentes, migraciones y roles |
 | Modelo | `models/` | Variables, entrenamiento, validación y publicación de versiones |
 | Validación | `validate/` | Auditoría de vacíos y análisis de la lluvia con El Niño |
-| API | `web/app/api/` | Lee la base con `web/lib/db.js`. La especificación está en `/api/openapi` |
+| API | `web/app/api/` | Lee la base con `web/lib/db.js`. La especificación está en `/api/openapi`; `/api/estado` dice de cuándo es cada dato, y precios, insumos y prioridades se descargan con `formato=csv` |
 | Asistente | `web/lib/asistente/` | Consultas fijas de solo lectura que el modelo de lenguaje elige; nunca escribe SQL |
-| Página | `web/app/` | Inicio, predicción, datos, asistente y cómo funciona |
+| Página | `web/app/` | Inicio, predicción, precios e insumos, datos, asistente y cómo funciona. Lo que se edita sin tocar código: textos y video en `components/contenido.js`, informe de Power BI en `components/tableros.js` y términos en `lib/glosario.js` |
 | Informe de Power BI | `powerbi/` | Se genera con código y se comprueba contra SQL. Lee los archivos que publica la página ([guía](../powerbi/README.md)) |
 
 `run_pipeline.py` encadena extracción, limpieza, carga y modelo. `--mode` acepta `core`, `extended`, `models` y `all`. `run_prices.py` hace lo mismo con los [precios de cada día](alpa/precios.md). GitHub los corre solos ([Actualización automática](alpa/actualizacion.md)); el modelo de rendimiento se entrena a mano.

@@ -28,7 +28,7 @@ Principios que no se negocian:
 - **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio.
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
-- **Web**: Next.js 16 en Vercel, con una copia incrustada de los datos o con una base en la nube.
+- **Web**: Next.js 16 en Vercel, con una copia incrustada de los datos o con una base en la nube. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
 - **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
 
@@ -50,7 +50,7 @@ run_prices.py      precios diarios
 
 - Base local: `docker compose up -d db` (PostgreSQL 16 en `127.0.0.1:55432`), `python -m load.migrate`.
 - Python: `ruff check .` y `pytest -q`. Las pruebas `db` necesitan `TEST_DATABASE_URL` con una base **desechable** cuyo nombre termine en `_test`: borran el esquema `public`. No corras dos a la vez contra el mismo servidor: comparten los roles.
-- Web, desde `web/`: `npm test`, `npm run build` y `npm run test:api` contra la página levantada.
+- Web, desde `web/`: `npm test` (incluye accesibilidad con axe), `npm run build` y `npm run test:api` contra la página levantada. Las pruebas llaman a `python -m load.migrate`: el Python del `PATH` debe tener las dependencias.
 - Power BI: `python -m powerbi.validar` y `python -m powerbi.medir` con el informe abierto en Desktop (Windows).
 - Una prueba no debe fijar cifras que cambian al recargar los datos.
 
@@ -58,7 +58,7 @@ run_prices.py      precios diarios
 
 - **Página**: <https://alpa-colombia.vercel.app>. Cómo se publica: `docs/alpa/vercel.md`.
 - **Base en la nube**: Neon o Supabase, con `python -m load.subir`. La contraseña del dueño solo vive en `.env`; la página usa `alpa_web`, de solo lectura.
-- **Datos de Power BI**: archivos que publica la página en `/datos`, sin contraseñas ni puerta de enlace.
+- **Datos de Power BI**: archivos que publica la página en `/datos`, sin contraseñas ni puerta de enlace. La dirección del informe va en `web/app/components/tableros.js`.
 - Meses que ninguna fuente publica y valores vacíos aceptados: `docs/alpa/datos.md`.
 
 ## 6. Pendientes

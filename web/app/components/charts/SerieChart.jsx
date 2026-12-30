@@ -4,7 +4,7 @@ import useAncho from "./useAncho";
 import { fmtNum } from "@/lib/format";
 
 /* Marcas "redondas" del eje Y (1, 2, 2,5 o 5 × 10^n). */
-function escala(min, max, n = 4) {
+export function escala(min, max, n = 4) {
   const bruto = (max - min) / n || 1;
   const mag = 10 ** Math.floor(Math.log10(bruto));
   const paso = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= bruto);

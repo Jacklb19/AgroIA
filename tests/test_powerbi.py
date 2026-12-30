@@ -149,6 +149,11 @@ def test_los_rotulos_de_tarjetas_y_filtros_caben():
                 assert len(rotulo) <= caracteres_que_caben(ancho), (p.nombre, rotulo, ancho)
 
 
+def test_la_pagina_anuncia_las_mismas_paginas_del_informe():
+    web = (RAIZ / "web/app/components/tableros.js").read_text(encoding="utf-8")
+    assert re.findall(r'nombre: "([^"]+)"', web) == [hacer().nombre for hacer in informe.PAGINAS]
+
+
 def test_un_clic_no_vacia_las_listas_de_los_filtros():
     for hacer in informe.PAGINAS:
         p = hacer()

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /* Pide JSON a la API; con `cuerpo` envía un POST. Si falla lanza un error con un mensaje que se puede mostrar: el
    motivo que dio la API o qué pasó. */
@@ -44,4 +44,11 @@ export default function useConsulta(url, cuerpo, { recordar = false } = {}) {
 
   const { datos, error } = clave && resultado.clave === clave ? resultado : {};
   return { datos: datos ?? (recordar ? recordada(url) : undefined), error, reintentar: () => setIntento((n) => n + 1) };
+}
+
+/* Los datos de una consulta o, mientras llegan los nuevos, los de la anterior: así la página no salta al cambiar un filtro. */
+export function useAnterior({ datos, error }) {
+  const anterior = useRef(null);
+  useEffect(() => { if (datos) anterior.current = datos; });
+  return datos ?? (error ? null : anterior.current);
 }

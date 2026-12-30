@@ -22,6 +22,7 @@ export async function abrirNavegador() {
   const proceso = spawn(EJECUTABLE, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${perfil}`, "--no-first-run",
     "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",     // nada sale a internet, tampoco desde un marco incrustado
     ...(process.env.CI ? ["--no-sandbox"] : []),      // el contenedor de CI ya está aislado y solo abre esta web
     "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
@@ -94,12 +95,15 @@ export async function abrirNavegador() {
       }),
     ]);
 
-    /* Espera a que la página termine de cargar y pase medio segundo sin peticiones. El margen inicial le deja reaccionar a
-       lo último que se hizo, aunque no pida nada a la red. */
+    /* Espera a que la página termine de cargar, pase medio segundo sin peticiones y no le quede trabajo: con el equipo
+       cargado puede tardar más que eso en hacer la siguiente petición. El margen inicial le deja reaccionar a lo último
+       que se hizo, aunque no pida nada a la red. */
     async function reposo() {
       await esperar(100);
       const limite = Date.now() + 45_000;
-      while (!cargada || enVuelo.size > 0 || Date.now() - ultimaActividad < 500) {
+      const activa = () => !cargada || enVuelo.size > 0 || Date.now() - ultimaActividad < 500;
+      const sinTrabajo = () => evaluar(() => new Promise((listo) => requestIdleCallback(() => listo(), { timeout: 5000 }))).catch(() => {});
+      while (activa() || (await sinTrabajo(), activa())) {
         if (Date.now() > limite) throw new Error(`La página no terminó de cargar. Peticiones abiertas: ${[...enVuelo.values()].join(", ") || "ninguna"}`);
         await esperar(50);
       }

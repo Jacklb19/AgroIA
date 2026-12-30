@@ -1,12 +1,13 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import useAncho from "./charts/useAncho";
+import { Icon } from "./icons";
 import { mesDe, plural } from "./lecturas";
 import { Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
-import { fmtNum, signed } from "@/lib/format";
+import { cop, fmtNum, signed } from "@/lib/format";
 
-const COP = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("es-CO")}`);
 const GRUPOS = ["Fertilizantes", "Agroquímicos"];
 
 /* Índice mensual de precios de insumos (fertilizantes y agroquímicos). `serie` trae al menos dos meses con dato. */
@@ -97,6 +98,7 @@ function Mayoristas({ periodo, ciudades, productos }) {
               : "Todavía no hay precios mayoristas cargados."}
           </p>
         </div>
+        <Link href="/precios" className="link-arrow small">Ver los de cada día <Icon.arrow className="arrow" /></Link>
       </div>
       {productos.length > 0 && (
         <>
@@ -114,8 +116,8 @@ function Mayoristas({ periodo, ciudades, productos }) {
                   {visibles.map((p) => (
                     <tr key={p.producto}>
                       <th scope="row">{p.producto}</th>
-                      <td className="num"><strong>{COP(p.promedio)}</strong></td>
-                      <td className="num">{p.centrales > 1 ? `${COP(p.minimo)} – ${COP(p.maximo)}` : "—"}</td>
+                      <td className="num"><strong>{cop(p.promedio)}</strong></td>
+                      <td className="num">{p.centrales > 1 ? `${cop(p.minimo)} – ${cop(p.maximo)}` : "—"}</td>
                       <td className="num">{p.centrales}</td>
                     </tr>
                   ))}
@@ -155,6 +157,7 @@ export default function PreciosInsumos() {
               Índice de precios de insumos agrícolas: muestra cuánto cambia el precio frente a enero de 2021, que vale 100. No es el precio en pesos.
             </p>
           </div>
+          <Link href="/precios/insumos" className="link-arrow small">Ver precios en pesos <Icon.arrow className="arrow" /></Link>
         </div>
         <div className="card-body">
           {resumen && (

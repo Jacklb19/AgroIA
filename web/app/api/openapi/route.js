@@ -22,12 +22,18 @@ const DIVIPOLA = { ...texto, pattern: "^\\d{5}$", example: "73268", description:
 const ANIO     = { ...entero, minimum: 2000, maximum: 2100, example: 2027 };
 const DEPTO    = { ...texto, pattern: "^\\d{2}$", example: "73", description: "Código DIVIPOLA del departamento, de dos dígitos, como texto" };
 const FECHA    = { ...texto, format: "date" };
+const DIA_PRECIO = { ...FECHA, example: "2026-12-29" };
+const MES      = { ...texto, pattern: "^\\d{4}-(0[1-9]|1[0-2])$", example: "2026-11" };
+const RECORTE  = { ...nulo(entero), description: "Meses de historia que lleva la copia incluida en el despliegue; null si se lee la base completa" };
 const DE_BD    = { ...cierto, description: "La respuesta salió de la base de datos" };
 
 const q = (name, description, schema = texto, required = false) => ({ name, in: "query", required, description, schema });
 const cuerpo = (schema) => ({ required: true, content: json(schema) });
 
 const con = (description, schema) => ({ description, content: json(schema) });
+/* La misma lista en un archivo para Excel: punto y coma entre columnas y coma decimal. */
+const conCsv = (description, schema) => ({ description, content: { ...json(schema), "text/csv": { schema: texto } } });
+const FORMATO = q("formato", "csv: descarga la tabla en un archivo que Excel abre en español", { ...texto, enum: ["json", "csv"], default: "json" });
 const ERROR = {
   "400": con("Entrada inválida: el mensaje dice qué corregir", ref("Error")),
   "413": con("El cuerpo de la petición es demasiado grande", ref("Error")),
@@ -46,7 +52,8 @@ const SPEC = {
   servers: [{ url: "/api", description: "Servidor actual" }],
   tags: [
     { name: "Pronóstico", description: "Rendimiento esperado, comparaciones y escenarios" },
-    { name: "Datos",      description: "Fuentes, cobertura, precios y clima" },
+    { name: "Precios",    description: "Precio por kilo de cada día en las centrales mayoristas, que no es el que recibe quien produce, y precio de los insumos en pesos" },
+    { name: "Datos",      description: "Fuentes, cobertura, precios de cada mes y clima" },
     { name: "Asistente",  description: "Preguntas en lenguaje natural sobre los mismos datos" },
     { name: "Sistema",    description: "Estado del servicio y versión del modelo" },
   ],
@@ -89,10 +96,10 @@ const SPEC = {
       tags: ["Pronóstico"], summary: "Qué pronósticos revisar primero: los que cumplen la regla de prioridad y luego los de mayor caída esperada",
       parameters: [
         q("departamento", "Departamento; si falta, todo el país", DEPTO), q("cultivo", "id_cultivo; si falta, todos", entero),
-        q("anio", "Año del pronóstico; si falta, todos", ANIO), q("limite", "Cuántas filas", { ...entero, minimum: 1, maximum: 100, default: 20 }),
+        q("anio", "Año del pronóstico; si falta, todos", ANIO), q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 100, default: 20 }), FORMATO,
       ],
       responses: {
-        "200": con("Un pronóstico neutral por fila. Es un orden, no un puntaje: el área y la lluvia reciente son contexto y no lo cambian", objeto({
+        "200": conCsv("Un pronóstico neutral por fila. Es un orden, no un puntaje: el área y la lluvia reciente son contexto y no lo cambian", objeto({
           fromDB: DE_BD,
           conteo: {
             ...objeto({ revisar: entero, monitorear: entero, sin_evidencia: entero, total: entero }),
@@ -192,6 +199,112 @@ const SPEC = {
       })),
       ...errores(),
     } } },
+    "/precios": { get: {
+      tags: ["Precios"], summary: "Último precio mayorista de cada producto en cada mercado, con su cambio frente al dato anterior, la semana y el mes",
+      parameters: [
+        q("buscar", "Palabras del nombre del producto, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("grupo", "Grupo de productos, como sale en /precios/filtros"),
+        q("departamento", "Departamento del mercado", DEPTO), q("mercado", "Id del mercado", entero), q("producto", "Id del producto", entero),
+        q("orden", "producto: por nombre. sube y baja: lo que más cambió en la semana. precio: el más bajo primero", { ...texto, enum: ["producto", "sube", "baja", "precio"], default: "producto" }),
+        q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
+      ],
+      responses: {
+        "200": conCsv("Productos con precio en los 30 días anteriores al último boletín. Sin datos, las listas quedan vacías", objeto({
+          fromDB: DE_BD, actualizacion: ref("Actualizacion"),
+          conteo: { ...objeto({ precios: entero, productos: entero, mercados: entero }), description: "Todo lo que cumple el filtro, no solo las filas que se entregan" },
+          filas: lista(ref("Precio")),
+        })),
+        ...errores("400"),
+      },
+    } },
+    "/precios/filtros": { get: { tags: ["Precios"], summary: "Productos, grupos, departamentos y mercados con precios recientes", responses: {
+      "200": con("Listas ordenadas por nombre", objeto({
+        fromDB: DE_BD, productos: lista(texto), grupos: lista(texto), departamentos: lista(ref("Departamento")),
+        mercados: lista(objeto({ id: entero, nombre: texto, departamento: nulo(DEPTO) })),
+      })),
+      ...errores(),
+    } } },
+    "/precios/serie": { get: {
+      tags: ["Precios"], summary: "Un producto en un mercado: último precio, historia y pronóstico de los próximos diez días hábiles",
+      parameters: [
+        q("producto", "Id del producto", entero, true), q("mercado", "Id del mercado", entero, true),
+        q("dias", "Días de historia, contados desde el último precio", { ...entero, minimum: 7, maximum: 4000, default: 90 }), FORMATO,
+      ],
+      responses: {
+        "200": conCsv("La serie, o sin_datos: true si ese mercado no reporta ese producto", uno(
+          objeto({
+            fromDB: DE_BD, ultimo: ref("Precio"), actualizacion: ref("Actualizacion"),
+            desde: { ...DIA_PRECIO, description: "Primer precio que hay de esa serie" }, recorte_meses: RECORTE,
+            serie: lista(objeto({ fecha: DIA_PRECIO, precio: numero, minimo: nulo(numero), maximo: nulo(numero) })),
+            pronostico: { ...oNulo(ref("PronosticoPrecio")), description: "null si a la serie le faltan días con precio para pronosticarla" },
+          }),
+          objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
+        )),
+        ...errores("400"),
+      },
+    } },
+    "/insumos": { get: {
+      tags: ["Precios"], summary: "Último precio en pesos de cada insumo, jornal, arriendo o servicio agrícola",
+      parameters: [
+        q("buscar", "Palabras del nombre, la presentación o el tipo, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("tipo", "Tipo de insumo, como sale en /insumos/filtros"),
+        q("departamento", "Departamento; si falta, el más bajo y el más alto entre todos", DEPTO),
+        q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
+      ],
+      responses: {
+        "200": conCsv("Insumos con precio en los doce meses anteriores al último dato. Sin datos, filas queda vacío", objeto({
+          fromDB: DE_BD, ultimo_mes: nulo(MES), conteo: { ...entero, description: "Todos los que cumplen el filtro, no solo las filas que se entregan" },
+          filas: lista(objeto({
+            insumo: ref("Insumo"), mes: MES, departamentos: { ...entero, description: "Cuántos lo reportaron ese mes" }, minimo: numero, maximo: numero,
+            cambio_anual: ref("CambioAnual"),
+          })),
+        })),
+        ...errores("400"),
+      },
+    } },
+    "/insumos/filtros": { get: { tags: ["Precios"], summary: "Tipos de insumo y departamentos con precios recientes", responses: {
+      "200": con("Listas ordenadas por nombre", objeto({ fromDB: DE_BD, tipos: lista(texto), departamentos: lista(ref("Departamento")) })),
+      ...errores(),
+    } } },
+    "/insumos/serie": { get: {
+      tags: ["Precios"], summary: "Un insumo: su historia mensual en un departamento y su último precio en cada uno",
+      parameters: [q("insumo", "Id del insumo", entero, true), q("departamento", "Departamento; si falta, solo la comparación. El CSV sin departamento trae la historia de todos", DEPTO), FORMATO],
+      responses: {
+        "200": conCsv("La historia y la comparación, o sin_datos: true si no hay precios de ese insumo", uno(
+          objeto({
+            fromDB: DE_BD, insumo: ref("Insumo"), departamentos: { ...lista(ref("Departamento")), description: "Los que lo han reportado alguna vez" },
+            ultimo: { ...oNulo(objeto({ departamento: ref("Departamento"), mes: MES, precio: numero, marcas: entero, cambio_anual: ref("CambioAnual") })), description: "null sin departamento, o si ese no lo reporta" },
+            recorte_meses: RECORTE,
+            serie: lista(objeto({ mes: MES, precio: numero, marcas: { ...entero, description: "Cuántas marcas promedia ese precio" } })),
+            comparacion: { ...lista(objeto({ departamento: ref("Departamento"), mes: MES, precio: numero, marcas: entero })), description: "Del más barato al más caro, con el último precio de los doce meses anteriores" },
+          }),
+          objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
+        )),
+        ...errores("400"),
+      },
+    } },
+    "/precios/informe": { get: {
+      tags: ["Precios"], summary: "Informe de un día: lo que más cambió, dónde está más barato y qué precios conviene confirmar",
+      parameters: [q("fecha", "Día del informe; si falta, el más reciente", DIA_PRECIO)],
+      responses: {
+        "200": con("El informe, o informe: null si ese día no hay", objeto({
+          fromDB: DE_BD, actualizacion: ref("Actualizacion"), fechas: { ...lista(DIA_PRECIO), description: "Los últimos treinta días con informe" },
+          informe: oNulo(objeto({
+            fecha: DIA_PRECIO,
+            cobertura: objeto({ precios: nulo(entero), mercados: nulo(entero), mercados_activos: nulo(entero) }),
+            dia: ref("Movimientos"), semana: ref("Movimientos"),
+            diferencias: { ...lista(objeto({ producto: ref("Nombrado"), mercados: entero, barato: ref("Extremo"), caro: ref("Extremo") })), description: "El mismo producto, el mismo día, en distintos mercados" },
+            departamentos: lista(objeto({
+              departamento: texto, precios: entero, suben: entero, bajan: entero,
+              cambio_dia_pct: { ...nulo(numero), description: "Mediana, en %" }, cambio_semana_pct: { ...nulo(numero), description: "Mediana, en %" },
+            })),
+            por_confirmar: {
+              ...lista(objeto({ producto: ref("Nombrado"), mercado: ref("Mercado"), precio: numero, promedio_30d: nulo(numero) })),
+              description: "Precios muy alejados de los de su mercado en 30 días: puede ser un cambio real o un error de reporte",
+            },
+          })),
+        })),
+        ...errores("400"),
+      },
+    } },
     "/catalogo": { get: { tags: ["Datos"], summary: "Fuentes abiertas, sus filas y la fecha en que estaban disponibles", responses: {
       "200": con("Fuentes registradas por el ETL y, para el resto, una lista fija. También responde con PostgreSQL caído, con filas en null", lista(objeto({
         id: texto, titulo: texto, entidad: texto, uri: texto,
@@ -199,6 +312,20 @@ const SPEC = {
         periodo: nulo(texto), fecha_disponible: nulo(FECHA),
       }))),
       "500": ERROR["500"],
+    } } },
+    "/estado": { get: { tags: ["Datos"], summary: "De cuándo es el último dato de cada fuente y si está atrasada", responses: {
+      "200": con("Fuentes registradas por el ETL; vacío si la base no las registra", objeto({
+        fromDB: booleano,
+        atrasadas: { ...entero, description: "Cuántas fuentes ya deberían tener un dato más nuevo" },
+        fuentes: lista(objeto({
+          id: texto, titulo: texto, entidad: texto, uri: texto, periodo: nulo(texto),
+          dato_hasta: { ...nulo(FECHA), description: "Último día que cubren los datos; null si la fuente no lo dice" },
+          consultada: { ...nulo(FECHA), description: "Última vez que Alpa consultó la fuente" },
+          frecuencia: { enum: ["diaria", "mensual", "anual", "unica", null], description: "Cada cuánto llega un dato nuevo; «unica» no se repite y null cambia sin fecha fija" },
+          estado: { enum: ["al_dia", "atrasada", null], description: "null si no hay una fecha contra la cual compararla" },
+        })),
+      })),
+      ...errores(),
     } } },
     "/calidad": { get: { tags: ["Datos"], summary: "Completitud y duplicados de la última extracción de cada fuente", responses: {
       "200": con("Un reporte por fuente", objeto({
@@ -268,6 +395,54 @@ const SPEC = {
       unidad: { ...texto, const: "t/ha" },
       fuentes: lista(ref("Fuente")),
     }),
+    Nombrado: objeto({ id: { ...nulo(entero), description: "null si el nombre ya no está en las tablas" }, nombre: texto }),
+    Mercado: objeto({ id: nulo(entero), nombre: texto, departamento: nulo(texto) }),
+    Extremo: objeto({ mercado: ref("Mercado"), precio: numero }),
+    Departamento: objeto({ id: DEPTO, nombre: texto }),
+    Insumo: objeto({ id: entero, nombre: texto, presentacion: { ...nulo(texto), description: "Lo que se compra por ese precio; null en jornales, arriendos y servicios" }, tipo: texto }),
+    CambioAnual: { ...oNulo(objeto({ pct: numero, mes: MES })), description: "Frente al mismo mes del año anterior; null sin ese dato o sin departamento" },
+    Actualizacion: {
+      ...oNulo(objeto({
+        fecha: { ...DIA_PRECIO, description: "Día del último precio" }, dias_habiles: { ...entero, description: "Días de lunes a viernes desde entonces, sin descontar festivos" },
+        atrasado: { ...booleano, description: "true si pasaron más de tres" },
+      })),
+      description: "De cuándo son los precios; null si no hay",
+    },
+    CambioPrecio: {
+      ...oNulo(objeto({ pct: numero, fecha: { ...DIA_PRECIO, description: "Día del precio con el que se compara" } })),
+      description: "Cambio en %; null si no hay un precio de esos días con qué comparar",
+    },
+    Precio: objeto({
+      producto: objeto({ id: entero, nombre: texto, grupo: nulo(texto) }), mercado: ref("Mercado"),
+      fecha: DIA_PRECIO, precio: { ...numero, description: "Promedio del día en pesos por kilo, en la central mayorista" },
+      minimo: { ...nulo(numero), description: "null si el DANE no lo publicó ese día" }, maximo: nulo(numero),
+      cambio_dia: ref("CambioPrecio"), cambio_semana: ref("CambioPrecio"), cambio_mes: ref("CambioPrecio"),
+    }),
+    PronosticoPrecio: objeto({
+      vence: { ...DIA_PRECIO, description: "Último día pronosticado" },
+      modelo_desde: { ...nulo(entero), description: "Desde qué día hábil se usa el modelo con ese producto; antes se repite el último precio. null: nunca" },
+      error: {
+        ...oNulo(objeto({ modelo_pct: numero, sin_cambio_pct: numero, n: entero })),
+        description: "Error medio de las pruebas con ese producto, en %: el del modelo y el de suponer que el precio no cambia",
+      },
+      prueba: {
+        ...oNulo(objeto({
+          error_pct: numero, sin_cambio_pct: numero, mejora_pct: nulo(numero),
+          dentro_del_rango_pct: { ...nulo(numero), description: "Veces que el precio real cayó entre low y high" }, n: entero,
+        })),
+        description: "Cómo le fue en las pruebas a lo que se publica de todos los productos, con sus días en que se repite el último precio, frente a repetirlo siempre",
+      },
+      dias: {
+        ...lista(objeto({
+          fecha: DIA_PRECIO, dia_habil: { ...entero, minimum: 1, maximum: 10 }, precio: numero, low: nulo(numero), high: nulo(numero),
+          confianza: { ...texto, enum: ["alta", "media", "baja"], description: "Cuánto mejora el modelo frente a suponer que el precio no cambia" },
+          sin_cambio: { ...booleano, description: "true si el modelo no mejora esa suposición: entonces precio no es un pronóstico, es el último reportado" },
+        })),
+        description: "Los días que no han pasado; vacía si el pronóstico venció. low y high buscan contener el precio 8 de cada 10 veces; lo que lograron en las pruebas está en prueba",
+      },
+    }),
+    Movimientos: objeto({ subidas: ref("ListaMovimientos"), bajadas: ref("ListaMovimientos") }),
+    ListaMovimientos: lista(objeto({ producto: ref("Nombrado"), mercado: ref("Mercado"), precio: numero, anterior: numero, pct: numero })),
     PrioridadRevision: objeto({
       nivel: { ...texto, enum: ["revisar", "monitorear", "sin_evidencia"] },
       motivo: texto,

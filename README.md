@@ -4,7 +4,7 @@
 
 Proyecto del equipo **SUMAK**, Universidad Cooperativa de Colombia, para la Huawei ICT Competition (Innovación).
 
-**[Ver la demo](https://alpa-colombia.vercel.app)**
+**[Ver la demo y el video](https://alpa-colombia.vercel.app)**
 
 ---
 
@@ -22,6 +22,8 @@ Proyecto del equipo **SUMAK**, Universidad Cooperativa de Colombia, para la Huaw
 | **Prioriza** | Ordena los pronósticos por la caída esperada y marca «revisar» cuando ni el extremo alto del rango alcanza el último rendimiento conocido. Es una regla exigente: hoy la cumplen 8 de 32.538 |
 | **Muestra la evidencia** | Versión del modelo, fecha de corte de los datos y cada fuente con su enlace |
 | **Reúne el contexto** | Lluvia y sequía mes a mes, aptitud del suelo, precios mayoristas e insumos de cada municipio |
+| **Sigue los precios** | Precio mayorista de cada día por producto y mercado, con lo que se espera en los próximos diez días hábiles, y el costo de insumos, jornales y arriendos por departamento |
+| **Deja explorar los datos** | Un informe de Power BI de once páginas, descargas en CSV y la fecha de cada fuente |
 | **Responde preguntas** | Un asistente que consulta la base y no contesta lo que no está en ella |
 
 El piloto es el maíz de El Espinal (Tolima): se esperan 5,09 t/ha en 2026, con un rango de 4,36 a 6,35, frente a 5,13 en 2025.

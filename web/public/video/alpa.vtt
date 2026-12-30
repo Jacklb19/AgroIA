@@ -1,0 +1,272 @@
+WEBVTT
+
+1
+00:00:01.400 --> 00:00:04.765
+Colombia siembra desde la orilla del mar
+hasta la montaña fría.
+
+2
+00:00:04.785 --> 00:00:07.423
+Y el clima no le llega igual a todos.
+
+3
+00:00:08.140 --> 00:00:10.063
+Hoy El Niño está activo.
+
+4
+00:00:10.083 --> 00:00:16.313
+En noviembre, 675 de los 1.122 municipios
+completaron tres meses con lluvias
+
+5
+00:00:16.333 --> 00:00:17.952
+por debajo de lo normal.
+
+6
+00:00:18.375 --> 00:00:22.028
+Ahora ponte en el lugar de quien asesora
+a los productores en una alcaldía
+
+7
+00:00:22.048 --> 00:00:24.090
+o en una secretaría de agricultura.
+
+8
+00:00:24.352 --> 00:00:26.817
+—No puedo visitar todo a la vez.
+
+9
+00:00:27.121 --> 00:00:28.452
+—¿Por dónde empiezo?
+
+10
+00:00:29.027 --> 00:00:31.324
+La información existe, pero está regada:
+
+11
+00:00:31.344 --> 00:00:35.343
+la producción en un portal,
+la lluvia en otro, los precios en otro.
+
+12
+00:00:35.363 --> 00:00:38.887
+Y cada uno con sus propios
+códigos y nombres.
+
+13
+00:00:39.563 --> 00:00:41.322
+Para eso hicimos Alpa:
+
+14
+00:00:41.342 --> 00:00:44.149
+un solo lugar que reúne
+los datos públicos del campo
+
+15
+00:00:44.169 --> 00:00:46.750
+y ayuda a decidir qué revisar primero.
+
+16
+00:00:47.211 --> 00:00:48.946
+Todo empieza con una lista.
+
+17
+00:00:48.966 --> 00:00:52.493
+Arriba quedan los casos en los que
+ni el valor más alto del pronóstico
+
+18
+00:00:52.513 --> 00:00:54.908
+alcanza el último rendimiento conocido.
+
+19
+00:00:54.928 --> 00:00:57.542
+Son muy pocos,
+y ahí conviene mirar primero.
+
+20
+00:00:57.912 --> 00:01:00.656
+Luego eliges un municipio y un cultivo.
+
+21
+00:01:00.676 --> 00:01:02.619
+Maíz en El Espinal, Tolima:
+
+22
+00:01:02.639 --> 00:01:06.147
+para 2026 se esperan
+5,1 toneladas por hectárea,
+
+23
+00:01:06.167 --> 00:01:09.713
+dentro de un rango de 4,4 a 6,4.
+
+24
+00:01:09.733 --> 00:01:12.619
+En 2025 fueron 5,1.
+
+25
+00:01:12.639 --> 00:01:14.479
+Aquí basta con monitorear.
+
+26
+00:01:14.742 --> 00:01:16.439
+Y no tienes que creerle a ciegas:
+
+27
+00:01:16.459 --> 00:01:20.383
+Alpa muestra qué movió el resultado
+y de dónde salió cada dato,
+
+28
+00:01:20.403 --> 00:01:22.187
+con su fuente y su fecha.
+
+29
+00:01:22.400 --> 00:01:26.729
+También están los precios mayoristas,
+los insumos, la lluvia, la sequía
+
+30
+00:01:26.749 --> 00:01:29.099
+y las gráficas para explorar el país.
+
+31
+00:01:29.745 --> 00:01:30.886
+—¿Qué rendimiento se espera
+
+32
+00:01:30.906 --> 00:01:32.595
+para maíz en El Espinal?
+
+33
+00:01:32.824 --> 00:01:36.021
+El asistente está hecho para entender
+preguntas así y responder
+
+34
+00:01:36.041 --> 00:01:37.833
+con esos mismos datos.
+
+35
+00:01:37.853 --> 00:01:40.769
+Y si algo no está,
+decirlo, no inventarlo.
+
+36
+00:01:41.113 --> 00:01:42.716
+¿Y cómo lo calcula?
+
+37
+00:01:42.736 --> 00:01:46.848
+El modelo aprende sobre todo
+de las cosechas de 2019 a 2025,
+
+38
+00:01:46.868 --> 00:01:50.999
+y también del clima habitual
+y del suelo de cada municipio.
+
+39
+00:01:51.019 --> 00:01:53.810
+Con eso pronostica más de
+dieciséis mil combinaciones
+
+40
+00:01:53.830 --> 00:01:55.482
+de municipio y cultivo.
+
+41
+00:01:55.877 --> 00:01:58.329
+Para probarlo, lo entrenamos
+con los años anteriores
+
+42
+00:01:58.349 --> 00:02:00.284
+y lo comparamos con 2025.
+
+43
+00:02:00.745 --> 00:02:04.914
+Frente a repetir la última cifra,
+el error cuadrático bajó un 11 %,
+
+44
+00:02:04.934 --> 00:02:06.404
+porque evita errores grandes.
+
+45
+00:02:06.424 --> 00:02:11.208
+Y el rango contuvo el valor real
+en casi el 97 % de los casos.
+
+46
+00:02:11.810 --> 00:02:13.753
+También decimos lo que no logra.
+
+47
+00:02:13.773 --> 00:02:17.337
+En error promedio, todavía no le gana
+a repetir el dato anterior.
+
+48
+00:02:17.357 --> 00:02:19.111
+No ve una granizada ni una plaga.
+
+49
+00:02:19.131 --> 00:02:23.273
+Y con siete años de cosechas,
+no puede medir cuánto pega El Niño.
+
+50
+00:02:23.581 --> 00:02:26.504
+Alpa ordena qué revisar,
+con una regla que todavía
+
+51
+00:02:26.524 --> 00:02:28.353
+debe validar un técnico.
+
+52
+00:02:28.373 --> 00:02:32.063
+No es una alerta oficial
+ni reemplaza a quien conoce la finca.
+
+53
+00:02:32.605 --> 00:02:34.896
+Por dentro es un solo recorrido:
+
+54
+00:02:34.916 --> 00:02:38.889
+datos abiertos, limpieza, modelo,
+API y página.
+
+55
+00:02:39.105 --> 00:02:42.179
+La arquitectura para Huawei Cloud
+ya está preparada.
+
+56
+00:02:42.199 --> 00:02:44.556
+Ensayamos en local
+el despliegue y el entrenamiento,
+
+57
+00:02:44.576 --> 00:02:46.473
+y falta llevarlos a la nube.
+
+58
+00:02:47.222 --> 00:02:49.503
+Nadie puede adivinar una cosecha.
+
+59
+00:02:49.523 --> 00:02:52.138
+Pero sí podemos saber por dónde empezar.
+
+60
+00:02:52.523 --> 00:02:53.232
+Alpa:
+
+61
+00:02:53.486 --> 00:02:56.817
+datos abiertos para mirar primero
+donde más importa.

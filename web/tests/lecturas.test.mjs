@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, fechaDe, lecturaEnso, lecturaLluvia, mesDe,
-  numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
+  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
+  lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
 } from "../app/components/lecturas.js";
-import { enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
+import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
 import { antiguedad, revisionDe } from "../app/components/revision.js";
 
 const HOY = new Date(2026, 11, 30);
@@ -20,6 +20,28 @@ test("plurales, listas y fechas se leen en español", () => {
   assert.equal(mesDe(2026, 10), "octubre de 2026");
   assert.equal(fechaDe("2026-08-28"), "28 de agosto de 2026");
   for (const malo of ["2026-02-30", "2026-8-28", "ayer", null, undefined]) assert.equal(fechaDe(malo), null);
+});
+
+test("el pronóstico del precio no promete más de lo que sabe el modelo", () => {
+  const dia = (fecha, precio, sin_cambio = false) => ({ fecha, precio, low: precio - 200, high: precio + 200, sin_cambio });
+  const lee = (dias, precio = 2000) => lecturaPronostico({ dias, vence: "2027-01-13" }, precio);
+  assert.match(lecturaPronostico(null, 2000), /^No hay pronóstico/);
+  assert.match(lee([]), /llegaba hasta el 13 de enero de 2027, que ya pasó/);
+  assert.equal(lee([dia("2027-01-12", 2500), dia("2027-01-13", 2600)]), "Para el 13 de enero de 2027 se espera cerca de $2.600 por kilo, entre $2.400 y $2.800.");
+  assert.match(lee([dia("2027-01-13", 2100)]), /Ese rango incluye el último precio, así que puede subir o bajar\.$/);
+  /* El día que solo repite el último precio no se presenta como un pronóstico. */
+  assert.match(lee([dia("2027-01-12", 2500), dia("2027-01-13", 2000, true)]), /^Para el 12 de enero/);
+  assert.match(lee([dia("2027-01-13", 2000, true)]), /^No pronosticamos un cambio: .*entre \$1\.800 y \$2\.200\.$/);
+  assert.equal(fechaCorta("2026-12-05"), "5 dic 2026");
+
+  const prueba = { error_pct: 11.63, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 };
+  const [rango, error] = lecturaPrueba(prueba);
+  assert.equal(rango, "El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró 7 de cada 10 (68,4\u00a0%).");
+  assert.match(error, /se equivocó en promedio 11,63\s% y repetir siempre el último precio, 12,00\s%: la mejora es pequeña, del 3,1\s%\.$/);
+  assert.match(lecturaPrueba({ ...prueba, dentro_del_rango_pct: 79 })[0], /lo logró \(79\s%\)/);
+  assert.match(lecturaPrueba({ ...prueba, mejora_pct: -1 })[1], /no lo mejora\.$/);
+  assert.equal(lecturaPrueba({ ...prueba, dentro_del_rango_pct: null }).length, 1);
+  assert.deepEqual(lecturaPrueba(null), []);
 });
 
 test("la fase de El Niño sale del dato y lleva su mes; sin dato no se afirma ninguna", () => {
@@ -56,6 +78,7 @@ test("se explica por qué el año todavía es un pronóstico y qué municipios n
 
 test("la dirección se lee sin los valores vacíos y el aviso nombra lo que no existe", () => {
   assert.deepEqual(leerDireccion(new URLSearchParams("departamento=&cultivo=x&otro=1"), ["departamento", "cultivo", "anio"]), { cultivo: "x" });
+  assert.equal(enlaceSinDatos(["un mercado"], "precios recientes"), "El enlace no corresponde a un mercado con precios recientes.");
   assert.equal(enlaceSinPronostico(["un municipio"]), "El enlace no corresponde a un municipio con pronóstico.");
   assert.equal(enlaceSinPronostico(["un cultivo", "un año"]), "El enlace no corresponde a un cultivo y un año con pronóstico.");
 });

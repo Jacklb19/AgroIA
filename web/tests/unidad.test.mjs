@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anioDe, divipola, entero, leerJson, redondear, ruta } from "../lib/api.js";
+import { anioDe, divipola, entero, fechaIso, leerJson, opcion, redondear, ruta } from "../lib/api.js";
 import { motivoDeLimite } from "../lib/asistente/limite.js";
 import { fueraDeTema } from "../lib/asistente/prompt.js";
+import { aCsv } from "../lib/csv.js";
 import { opcionesTls } from "../lib/db.js";
+import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
+import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 
 const rechaza = (fn) => assert.throws(fn, ErrorEntrada);
 const peticion = (cuerpo) => new Request("http://x/", { method: "POST", body: cuerpo });
@@ -22,6 +25,43 @@ test("entero y anioDe acotan los valores que llegarían a PostgreSQL", () => {
   assert.equal(anioDe(2027), 2027);
   for (const malo of ["87abc", "1.5", 1.5, 0, -1, "", null, true, [1], 2147483648, "1e3"]) rechaza(() => entero(malo, "id"));
   for (const malo of [1999, 2101, 40000]) rechaza(() => anioDe(malo));
+});
+
+test("fechaIso y opcion solo dejan pasar lo que la consulta espera", () => {
+  assert.equal(fechaIso("2026-12-30", "fecha"), "2026-12-30");
+  for (const mala of ["2026-02-30", "2026-13-01", "30/12/2026", "2026-12-30T00:00", "ayer"]) rechaza(() => fechaIso(mala, "fecha"));
+  assert.deepEqual([opcion(null, "orden", ["a", "b"]), opcion("b", "orden", ["a", "b"])], ["a", "b"]);
+  rechaza(() => opcion("precio; DROP TABLE x", "orden", ["a", "b"]));
+});
+
+test("aCsv: punto y coma, coma decimal, BOM y ninguna fórmula", () => {
+  assert.equal(aCsv(["Mercado", "Precio"], [["Ibagué, Plaza La 21", 2200.5], ["Dice \"hoy\"; mañana", null], ["dos\nlíneas", -3.1]]),
+    '\uFEFFMercado;Precio\r\nIbagué, Plaza La 21;2200,5\r\n"Dice ""hoy""; mañana";\r\n"dos\nlíneas";-3,1\r\n');
+  for (const formula of ["=1+1", "+1", "-1", "@SUM(A1)", " =1+1", "\t=1+1"]) {
+    assert.ok(aCsv(["a"], [[formula]]).includes(`\r\n'${formula}`), formula);
+  }
+  assert.equal(aCsv(["a"], [["=HIPERVINCULO(\"x\";1)"]]).split("\r\n")[1], '"\'=HIPERVINCULO(""x"";1)"');
+});
+
+test("un boletín está atrasado cuando pasan más de tres días hábiles", () => {
+  assert.equal(diasHabiles("2026-12-24", "2026-12-28"), 2);     // jueves a lunes
+  assert.equal(diasHabiles("2026-12-25", "2026-12-27"), 0);     // viernes a domingo
+  assert.deepEqual(actualizacion("2026-12-24", "2026-12-29"), { fecha: "2026-12-24", dias_habiles: 3, atrasado: false });
+  assert.equal(actualizacion("2026-12-24", "2026-12-30").atrasado, true);
+  assert.equal(actualizacion("2026-12-31", "2026-12-30").dias_habiles, 0);
+  assert.equal(actualizacion(null), null);
+  assert.equal(sinTildes("Ñame Hartón"), "NAME HARTON");
+});
+
+test("una fuente está atrasada cuando ya debería haber un dato más nuevo", () => {
+  assert.deepEqual(["2020-02 a 2026-11", "2024-02", "2019-2025", "2020-02-01 a 2026-12-29", "Mapas vigentes", null].map(hastaDe),
+    ["2026-11-30", "2024-02-29", "2025-12-31", "2026-12-29", null, null]);
+  const estado = (id, hasta, hoy) => estadoDe(id, hasta, hoy).estado;
+  assert.deepEqual(["2026-12-24", "2026-12-23"].map((d) => estado("SIPSA-DIARIO", d, "2026-12-29")), ["al_dia", "atrasada"]);
+  assert.deepEqual(["2027-02-28", "2027-03-01"].map((hoy) => estado("CHIRPS", "2026-11-30", hoy)), ["al_dia", "atrasada"]);
+  assert.deepEqual(["2027-09-27", "2027-09-28"].map((hoy) => estado("uejq-wxrr", "2025-12-31", hoy)), ["al_dia", "atrasada"]);
+  assert.deepEqual(estadoDe("CNA-2014", "2014-12-31"), { frecuencia: "unica", estado: null });
+  assert.deepEqual(estadoDe("SIPRA", null), { frecuencia: null, estado: null });
 });
 
 test("redondear no convierte un dato ausente en cero", () => {

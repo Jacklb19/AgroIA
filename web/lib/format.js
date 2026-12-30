@@ -13,6 +13,9 @@ export function fmtNum(n, dec = 1) {
   return Number(n).toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
+/* Pesos sin centavos: $2.200 */
+export const cop = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("es-CO")}`);
+
 export function signed(n, dec = 1) {
   if (n == null) return "—";
   return `${n >= 0 ? "+" : "−"}${fmtNum(Math.abs(n), dec)}`;

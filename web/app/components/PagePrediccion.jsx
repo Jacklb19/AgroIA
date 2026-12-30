@@ -9,6 +9,7 @@ import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion"
 import { Icon } from "./icons";
 import { NO_USADA, cifraDescartada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
+import Termino from "./Termino";
 import { AvisoEnlace, Estado, Fallo, SectionHead, RiskBadge } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtNum, signed } from "@/lib/format";
@@ -62,11 +63,11 @@ function ResultPanel({ r, modelo }) {
 
       <div className="result-main">
         <div>
-          <div className="result-num">{fmtNum(r.yhat)}<small>t/ha</small></div>
+          <div className="result-num">{fmtNum(r.yhat)}<small><Termino id="t_ha">t/ha</Termino></small></div>
           <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El Niño ni La Niña</div>
         </div>
         <div className="ci-block">
-          <div className="ci-title">Rango estimado</div>
+          <div className="ci-title"><Termino id="rango" /></div>
           <ConfidenceBar low={r.low} mid={r.yhat} high={r.high} vmin={Math.max(0, r.low * 0.8)} vmax={r.high * 1.08} />
         </div>
       </div>
@@ -123,6 +124,7 @@ function Escenarios({ escenarios, anio, modelo }) {
   if (lista.length < 2) return null;
   const [desde, hasta] = modelo?.metricas?.anios_datos ?? [];
   const valores = lista.map((e) => e.yhat);
+  const supuestos = supuestosEscenarios(modelo?.metricas, modelo?.enso);
   const parecidos = Math.max(...valores) - Math.min(...valores) < 0.03 * Math.max(...valores);
   return (
     <div className="scen-panel">
@@ -136,7 +138,7 @@ function Escenarios({ escenarios, anio, modelo }) {
           </li>
         ))}
       </ul>
-      <p className="scen-note">El pronóstico principal es el de un año normal. {supuestosEscenarios(modelo?.metricas, modelo?.enso)}</p>
+      <p className="scen-note">El pronóstico principal es el de un año normal. {supuestos && <>{supuestos} <Termino id="oni">¿Qué es el ONI?</Termino></>}</p>
       <p className="scen-note">
         {parecidos
           ? `Los escenarios casi no se diferencian. No significa que El Niño no afecte este cultivo: con ${desde ? `solo ${plural(hasta - desde + 1, "año", "años")} de cosechas` : "tan pocos años de cosechas"}, los datos no permiten medir un efecto mayor.`
@@ -242,7 +244,7 @@ function Comparativo({ r }) {
       <p className="panel-foot">
         La referencia es el último rendimiento que aceptó el modelo en cada municipio.
         {data.filas.some((f) => cifraDescartada(f.ultimo_real, f.referencia_anio)) && ` * La EVA trae una cifra más reciente ${NO_USADA}.`}
-        {" "}Las diferencias reflejan lo que cada municipio ha reportado en las Evaluaciones Agropecuarias Municipales (EVA).
+        {" "}Las diferencias reflejan lo que cada municipio ha reportado en las Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>).</span>
       </p>
     </>
   );

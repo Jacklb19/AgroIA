@@ -2,14 +2,18 @@
    vacía y con la base caída. Sin Chrome ni Edge se omite, salvo en CI. */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
+import axe from "axe-core";
+import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
-import { RAIZ_WEB, arrancarWeb, proveedorFalso } from "./apoyo.mjs";
+import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
-const PAGINAS = ["/", "/prioridades", "/prediccion", "/datos", "/asistente", "/metodologia"];
+const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1",
+  "/precios/insumos", "/precios/insumos/serie?insumo=1", "/datos", "/asistente", "/metodologia"];
 /* Base migrada y sin datos. Sin DB_VACIA se crea con load.migrate, que necesita Python con requirements.txt, y se borra
    al terminar. */
 const PROPIA = !process.env.DB_VACIA;
@@ -22,6 +26,7 @@ const web = {};
 
 before(async () => {
   if (omitir) return;
+  await sembrarPrecios();
   if (PROPIA) {
     await consultar(`CREATE DATABASE ${VACIA}`, [], { reintentar: false });
     await promisify(execFile)("python", ["-m", "load.migrate"], {
@@ -78,6 +83,16 @@ const escribir = async (p, selector, valor) => {
   await p.reposo();
 };
 
+/* Reglas WCAG 2.2 A y AA que axe puede comprobar solo: contraste, nombres, roles, tablas, idioma… Se carga por el protocolo
+   del navegador, porque la CSP de la web no deja insertar scripts. */
+async function accesibilidad(p) {
+  await p.cdp("Runtime.evaluate", { expression: axe.source });
+  return p.evaluar(async () => {
+    const { violations } = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"], resultTypes: ["violations"] });
+    return violations.map((v) => `${v.id}: ${v.help} → ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} (${n.any[0]?.message ?? n.failureSummary})`).join(" | ")}`);
+  });
+}
+
 /* Lo que debe cumplir cualquier página, haya datos o no. */
 async function revisar(p, nombre) {
   const r = await p.evaluar(() => {
@@ -101,6 +116,7 @@ async function revisar(p, nombre) {
   assert.deepEqual(
     { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde) },
     { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0 }, nombre);
+  assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }
 
@@ -114,7 +130,7 @@ for (const [caso, titulo] of [["datos", "con datos"], ["vacia", "con la base vac
         const avisos = await p.evaluar(() => document.querySelectorAll("[role=alert]").length);
         assert.equal(avisos > 0, caso === "caida" && ruta !== "/asistente", `${nombre}: ${avisos} avisos de fallo`);
         if (ruta === "/datos") {
-          for (const pestana of ["Precios", "Panorama"]) {
+          for (const pestana of ["Precios", "Tablero", "De cuándo son"]) {
             await pulsar(p, "[role=tab]", pestana);
             await revisar(p, `${nombre}, ${pestana}`);
           }
@@ -264,6 +280,27 @@ test("al volver a «Qué revisar primero» se conserva el lugar, también con la
   }
 });
 
+test("al volver en cuanto aparece el pronóstico también se conserva el lugar", { skip: omitir }, async () => {
+  for (const medidas of [{ ancho: 375, alto: 812 }, { ancho: 768, alto: 1024 }]) {
+    const p = await abrir("datos", "/prioridades", medidas);
+    const r = await p.evaluar(async () => {
+      const cuadros = (n) => new Promise((listo) => { const paso = () => (n-- > 0 ? requestAnimationFrame(paso) : listo()); paso(); });
+      const fila = document.querySelectorAll(".prior-fila")[15];
+      fila.scrollIntoView({ block: "center", behavior: "instant" });
+      const antes = Math.round(scrollY);
+      fila.querySelector("a").click();
+      while (!document.querySelector(".result-filled")) await cuadros(1);
+      await cuadros(4);     // la página ya se está moviendo hacia el resultado
+      history.back();
+      while (!document.querySelector(".prior-fila")) await cuadros(1);
+      await cuadros(60);
+      return { antes, despues: Math.round(scrollY) };
+    });
+    assert.ok(r.antes > medidas.alto && Math.abs(r.despues - r.antes) <= 2, `a ${medidas.ancho} px estaba en ${r.antes} y volvió a ${r.despues}`);
+    await p.cerrar();
+  }
+});
+
 test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuándo no hay ninguno", { skip: omitir }, async () => {
   const p = await abrir("datos", "/prioridades");
   assert.match(await texto(p, ".prior-balance"), /^6 pronósticos de 30 cumplen la regla/);
@@ -277,6 +314,8 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   assert.doesNotMatch(await texto(p, "main"), /sequía observada/i);
   assert.match(await texto(p, ".prior-fila"), /Maíz en Saldaña[\s\S]*Priorizar revisión[\s\S]*4,50 t\/ha[\s\S]*en 2025[\s\S]*−31,1 %/);
   await revisar(p, "prioridades filtradas");
+  const descarga = await p.evaluar(() => document.querySelector(".descarga").getAttribute("href"));
+  assert.equal(descarga, `/api/prioridades${await p.evaluar(() => location.search)}&formato=csv`, "se descarga lo que se está viendo");
 
   await pulsar(p, ".prior-fila a");
   assert.equal(await p.evaluar(() => location.pathname + location.search), "/prediccion?municipio=73671&cultivo=1&anio=2027");
@@ -289,6 +328,174 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   const q = await abrir("datos", "/prioridades", { ancho: 375, alto: 812 });
   assert.ok(await q.evaluar(() => document.querySelector(".prior-fila .link-arrow").offsetHeight) >= 44, "«Ver pronóstico» debe poder tocarse con el dedo");
   await q.cerrar();
+});
+
+/* Espera a que la dirección cambie: el buscador la actualiza cuando se deja de escribir. */
+const conDireccion = async (p, esperada) => {
+  const leer = () => p.evaluar(() => location.pathname + location.search);
+  for (let i = 0; i < 60 && (await leer()) !== esperada; i++) await new Promise((listo) => setTimeout(listo, 50));
+  assert.equal(await leer(), esperada);
+  await p.reposo();
+};
+
+test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.match(await texto(p, ".precios-resumen"), /^8 precios de 4 productos en 3 mercados\. Último boletín: \d+ de \w+ de \d{4}\./);
+  assert.match(await texto(p, "main"), /No es el que recibe quien produce/);
+
+  await escribir(p, "#pr-buscar", "name");
+  await conDireccion(p, "/precios?buscar=name");
+  assert.match((await filas()).join(), /^Ñame espino Tubérculos, raíces y plátanos Central sintética Tolima \$3\.000 entre \$2\.800 y \$3\.100 .+Sin dato Sin dato Sin dato$/);
+  await escribir(p, "#pr-buscar", "zzz");
+  await conDireccion(p, "/precios?buscar=zzz");
+  assert.match(await texto(p, ".precios-resumen"), /^Ningún precio reciente cumple esos filtros/);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga")), null, "sin filas no hay nada que descargar");
+
+  await pulsar(p, ".quitar-filtros");
+  await conDireccion(p, "/precios");
+  await escribir(p, "#pr-orden", "sube");
+  await escribir(p, "#pr-depto", "73");
+  await conDireccion(p, "/precios?orden=sube&departamento=73");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelector("#pr-mercado").options].map((o) => o.text)), ["Todos los mercados", "Central sintética"]);
+  const [primera] = await filas();
+  assert.match(primera, /^Papa parda .+\$2\.200 entre \$1\.980 y \$2\.420 .+▲ Subió 10 % desde el .+▲ Subió 25 % ▼ Bajó 20 %$/);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/precios?orden=sube&departamento=73&formato=csv");
+  await revisar(p, "precios filtrados");
+
+  await pulsar(p, ".enlace-serie", "Papa parda");
+  assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  await p.evaluar(() => history.back());
+  await conDireccion(p, "/precios?orden=sube&departamento=73");
+  assert.equal((await filas())[0], primera);
+  await p.cerrar();
+});
+
+test("un enlace a precios que no existen lo dice en palabras simples", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios?grupo=Nada&mercado=999&buscar=papa");
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un grupo y un mercado con precios recientes\. Quitamos esos filtros\.$/);
+  await conDireccion(p, "/precios?buscar=papa");
+  for (const ruta of ["/precios/serie?producto=1&mercado=99999", "/precios/serie?producto=1", "/precios/serie?producto=x&mercado=1"]) {
+    await p.ir(web.datos.url + ruta);
+    assert.equal(await texto(p, "h1"), "Precio de un producto", ruta);
+    assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios");
+    await revisar(p, ruta);
+  }
+  await p.cerrar();
+});
+
+test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
+  const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
+  const ruta = (nombre) => { const f = filas.find((x) => x.producto.nombre === nombre); return `/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}`; };
+  const p = await abrir("datos", ruta("Papa parda"), { ancho: 375, alto: 812 });
+  assert.match(await texto(p, ".precio-hoy"), /^\$2\.200 por kilo[\s\S]*entre \$1\.980 y \$2\.420 ese día/);
+  assert.match(await texto(p, ".precio-detalle"), /se espera cerca de \$2\.300 por kilo, entre \$1\.840 y \$2\.760\. Ese rango incluye el último precio/);
+  assert.match(await texto(p, ".precio-notas"), /usamos el modelo desde el día 3[\s\S]*lo logró 7 de cada 10 \(68,4\s%\)[\s\S]*la mejora es pequeña, del 3,1\s%/);
+  assert.match(await texto(p, ".precio-detalle"), /Con este producto, el modelo se equivocó en promedio 8,1\s% y suponer que no cambia, 10,4\s%/);
+
+  await p.evaluar(() => document.querySelector("[role=slider]").focus());
+  const leido = () => p.evaluar(() => [document.querySelector("[role=slider]").getAttribute("aria-valuetext"), document.querySelector(".precio-lectura")?.innerText ?? ""]);
+  assert.match((await leido())[0], /: \$2\.200, entre/, "empieza en el último precio reportado");
+  await p.tecla("End");
+  assert.match((await leido()).join(" | "), /: \$2\.300 esperado, entre \$1\.840 y \$2\.760 \| \$2\.300\s[\s\S]*· pronóstico/);
+  await p.tecla("ArrowLeft");
+  assert.match((await leido())[0], /: \$2\.290 esperado/);
+  await p.tecla("Escape");
+  assert.equal((await leido())[1], "");
+
+  await pulsar(p, ".chip", "1 año");
+  await conDireccion(p, `${ruta("Papa parda")}&dias=365`);
+  await revisar(p, "serie de un año");
+
+  await p.ir(web.datos.url + ruta("Tomate chonto"));
+  assert.match(await texto(p, ".precio-detalle"), /No pronosticamos un cambio: con este producto, el modelo no acierta más que suponer que el precio sigue igual/);
+  assert.match(await texto(p, ".chart-legend"), /Si el precio no cambia/);
+  await p.ir(web.datos.url + ruta("Ñame espino"));
+  assert.match(await texto(p, "main"), /Solo hay un precio en este periodo[\s\S]*No hay pronóstico de este producto en este mercado/);
+  await revisar(p, "serie de un solo precio");
+  await p.cerrar();
+});
+
+test("Insumos busca, filtra por departamento y abre la historia de cada uno", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  await pulsar(p, ".secciones a", "Insumos, jornales y arriendos");
+  await conDireccion(p, "/precios/insumos");
+  const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.match(await texto(p, ".precios-resumen"), /^3 insumos con precio en el último año\. El dato más reciente es de noviembre de 2026\./);
+  assert.equal((await filas())[0], "Urea sintética Fertilizante bulto por 50 kilogramos $128.000 hasta $134.000 noviembre de 2026 2");
+  assert.match(await texto(p, "main"), /sin descontar la inflación/);
+  await revisar(p, "insumos");
+
+  await escribir(p, "#in-depto", "73");
+  await escribir(p, "#in-buscar", "sintetica");
+  await conDireccion(p, "/precios/insumos?buscar=sintetica&departamento=73");
+  assert.deepEqual(await filas(), ["Urea sintética Fertilizante bulto por 50 kilogramos $134.000 noviembre de 2026 ▲ Subió 9,8 %"]);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/insumos?buscar=sintetica&departamento=73&formato=csv");
+
+  await pulsar(p, ".enlace-serie", "Urea sintética");
+  assert.equal(await texto(p, "h1"), "Urea sintética");
+  assert.match((await texto(p, ".precio-hoy")).replace(/\s+/g, " "),
+    /^\$134\.000 Promedio de 8 precios en Tolima, noviembre de 2026 En un año ▲ Subió 9,8 % desde noviembre de 2025$/);
+  await p.evaluar(() => document.querySelector("[role=slider]").focus());
+  await p.tecla("Home");
+  assert.equal(await p.evaluar(() => document.querySelector("[role=slider]").getAttribute("aria-valuetext")), "enero de 2024: $100.000");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".movimientos li")].map((l) => l.innerText.replace(/\s+/g, " "))),
+    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000 $6.000 más que aquí"]);
+  await pulsar(p, ".movimientos a", "Quindío");
+  assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
+  await revisar(p, "un insumo con un solo precio");
+  await escribir(p, "#is-depto", "05");
+  assert.match(await texto(p, ".precio-hoy"), /Antioquia, junio de 2024[\s\S]*No hay precio del mismo mes del año anterior/);
+  await p.cerrar();
+});
+
+test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { skip: omitir }, async () => {
+  const lista = await fetch(`${web.datos.url}/api/insumos`).then((r) => r.json());
+  const id = lista.filas.find((f) => f.insumo.nombre.startsWith("Fumigadora")).insumo.id;
+  const p = await abrir("datos", `/precios/insumos/serie?insumo=${id}`, { ancho: 375, alto: 812 });
+  assert.match(await texto(p, "main"), /Hay precios de 1 departamento\. Elige uno para ver su historia\./);
+  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart")), null, "sin departamento no se elige uno por la persona");
+  await escribir(p, "#is-depto", "76");
+  await conDireccion(p, `/precios/insumos/serie?insumo=${id}&departamento=76`);
+  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart path").getAttribute("d").match(/M/g).length), 3, "no une meses separados por más de medio año");
+  assert.match(await texto(p, "main"), /Ningún otro departamento reportó este insumo en el último año/);
+  await revisar(p, "insumo con nombre largo");
+  await p.ir(`${web.datos.url}/precios/insumos/serie?insumo=${id}&departamento=05`);
+  assert.match(await texto(p, "main"), /Ese departamento no ha reportado este insumo\. Elige otro de la lista\./);
+
+  for (const ruta of ["/precios/insumos/serie?insumo=999999", "/precios/insumos/serie", "/precios/insumos/serie?insumo=x"]) {
+    await p.ir(web.datos.url + ruta);
+    assert.equal(await texto(p, "h1"), "Precio de un insumo", ruta);
+    assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios/insumos");
+  }
+  await p.ir(`${web.datos.url}/precios/insumos?tipo=Nada`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un tipo de insumo con precios recientes\. Quitamos ese filtro\.$/);
+  await p.cerrar();
+});
+
+test("si el boletín de precios está atrasado, la página lo avisa", { skip: omitir }, async () => {
+  const ruta = "/api/precios?limite=30";
+  const real = await fetch(web.datos.url + ruta).then((r) => r.json());
+  assert.equal(real.actualizacion.atrasado, false);
+  const atrasada = { ...real, actualizacion: { fecha: "2026-12-01", dias_habiles: 21, atrasado: true } };
+  const p = await abrir("datos", "/precios", { respuestas: { [ruta]: atrasada } });
+  assert.match(await texto(p, "main .notice-bar"), /^El último boletín cargado es del 1 de diciembre de 2026 y ya pasaron 21 días hábiles\. Confirma el precio antes de decidir\.$/);
+  await p.cerrar();
+});
+
+test("el informe del día enlaza cada precio y se puede pedir el de otra fecha", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  await pulsar(p, "[role=tab]", "Informe del día");
+  const [hoy, antes] = await p.evaluar(() => [...document.querySelector("[role=tabpanel]:not([hidden]) select").options].map((o) => o.value));
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /7 precios reportados ese día en 3 de 3 mercados[\s\S]*Papa parda[\s\S]*▲[\s\S]*10 %[\s\S]*de \$2\.000 a \$2\.200/);
+  await pulsar(p, ".chip", "En una semana");
+  assert.match(await texto(p, ".movimientos-grid"), /25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
+  await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
+  assert.ok(hoy > antes);
+  await pulsar(p, ".movimientos a", "Papa parda");
+  assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  await p.cerrar();
 });
 
 test("una fuente sin versión dice cuándo se consultó, no desde cuándo está disponible", { skip: omitir }, async () => {
@@ -318,16 +525,69 @@ test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }
   await p.cerrar();
 });
 
-test("un tablero anterior no se carga hasta leer el aviso y pedirlo", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/datos");
-  await pulsar(p, "[role=tab]", "Panorama");
+test("el tablero se carga solo al pedirlo y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos?vista=tablero");
   const panel = "[role=tabpanel]:not([hidden])";
-  assert.match(await texto(p, panel), /versión anterior[\s\S]*hasta 2024[\s\S]*inflados[\s\S]*No son avisos oficiales/);
-  const marcos = () => p.evaluar(() => document.querySelectorAll("iframe").length);
-  assert.equal(await marcos(), 0);
-  await pulsar(p, `${panel} button`, "Abrir el tablero anterior");
-  assert.equal(await marcos(), 1);
-  assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en pantalla completa", "el foco no debe perderse con el botón");
+  const marcos = () => p.evaluar(() => [...document.querySelectorAll("iframe")].map((m) => m.src));
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".tablero-paginas h3")].map((h) => h.innerText)), TABLERO.paginas.map((x) => x.nombre));
+  assert.deepEqual(await marcos(), []);
+  if (TABLERO.url) {
+    assert.ok(TABLERO.url.startsWith("https://app.powerbi.com/"), "la política de contenido solo deja incrustar páginas de Power BI");
+    assert.equal(await p.evaluar(() => document.querySelector(".tablero-acciones a").href), TABLERO.url);
+    await pulsar(p, `${panel} button`, "Cargar el informe aquí");
+    assert.deepEqual(await marcos(), [TABLERO.url]);
+    assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en otra pestaña", "el foco no debe perderse con el botón");
+  } else {
+    assert.match(await texto(p, panel), /Lo estamos preparando[\s\S]*Qué va a traer/);
+    assert.equal(await p.evaluar((s) => document.querySelectorAll(`${s} :is(button, a)`).length, panel), 0, "sin dirección no hay nada que abrir");
+  }
+  await p.cerrar();
+});
+
+test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
+  await pulsar(p, "[role=tab]", "De cuándo son");
+  await conDireccion(p, "/datos?vista=actualizacion");
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /Precios sintéticos de cada día[\s\S]*Cada día hábil[\s\S]*Al día/);
+  await p.cerrar();
+
+  const fuente = (id, titulo, frecuencia, estado, dato_hasta, periodo) =>
+    ({ id, titulo, entidad: "Entidad", uri: "https://ejemplo.gov.co", periodo, dato_hasta, consultada: "2026-12-30", frecuencia, estado });
+  const respuestas = { "/api/estado": { fromDB: true, atrasadas: 1, fuentes: [
+    fuente("SIPRA", "Mapas de suelo", null, null, null, "Mapas vigentes"), fuente("uejq-wxrr", "Cosechas", "anual", "al_dia", "2025-12-31", "2019-2025"),
+    fuente("CHIRPS", "Lluvia", "mensual", "atrasada", "2026-08-31", "1991-01 a 2026-08"), fuente("CNA-2014", "Censo", "unica", null, "2014-12-31", "2014"),
+  ] } };
+  const q = await abrir("datos", "/datos?vista=actualizacion", { respuestas });
+  assert.match(await texto(q, "[role=tabpanel]:not([hidden])"), /^1 fuente está atrasada: Lluvia\./);
+  const filas = await q.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.deepEqual(filas, [
+    "Lluvia Entidad agosto de 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
+    "Censo Entidad 2014 No se repite 30 dic 2026 No aplica", "Mapas de suelo Entidad Mapas vigentes Sin fecha fija 30 dic 2026 No aplica",
+  ]);
+  await revisar(q, "una fuente atrasada");
+  await q.cerrar();
+});
+
+test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hueco", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/");
+  assert.match(await texto(p, ".precios-semana"), /hasta el \d+ de \w+ de \d{4}[\s\S]*No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  await p.cerrar();
+  for (const caso of ["vacia", "caida"]) {
+    const q = await abrir(caso, "/");
+    assert.equal(await texto(q, ".precios-semana"), null, caso);
+    await q.cerrar();
+  }
+});
+
+test("Inicio muestra el video solo si está publicado y, si no se puede reproducir, lo dice", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/");
+  const publicado = existsSync(path.join(RAIZ_WEB, "public", "video", "alpa.mp4"));
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".video").length), publicado ? 1 : 0);
+  if (publicado) {
+    await p.evaluar(() => document.querySelector(".video").dispatchEvent(new Event("error")));
+    await p.reposo();
+    assert.match(await texto(p, "[role=alert]"), /^No pudimos reproducir el video aquí\. Ábrelo aparte/);
+  }
   await p.cerrar();
 });
 
@@ -410,6 +670,55 @@ test("sin conexión, el catálogo dice que no se sabe cuántas filas hay", { ski
   await p.cerrar();
 });
 
+test("las palabras técnicas se explican con el cursor, el teclado y el dedo, sin salirse de la pantalla", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion", { ancho: 375, alto: 812 });
+  await pulsar(p, "form button[type=submit]");
+  const nota = () => p.evaluar(() => {
+    const visibles = [...document.querySelectorAll("[role=tooltip]")].filter((n) => n.checkVisibility());
+    if (visibles.length !== 1) return visibles.length;
+    const r = visibles[0].getBoundingClientRect(), arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { texto: visibles[0].innerText, cabe: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, tapada: !visibles[0].contains(arriba) };
+  });
+  const palabras = await p.evaluar(() => [...document.querySelectorAll(".termino")].map((b) => {
+    const descrita = document.getElementById(b.getAttribute("aria-describedby"));
+    return b.textContent && descrita?.textContent.length > 40;
+  }));
+  assert.ok(palabras.length >= 4 && palabras.every(Boolean), "cada palabra tiene su explicación, aunque esté cerrada");
+  assert.equal(await nota(), 0);
+
+  for (let i = 0; i < palabras.length; i++) {
+    await p.evaluar((n) => { const b = document.querySelectorAll(".termino")[n]; b.scrollIntoView({ block: "center" }); b.focus(); }, i);
+    await p.reposo();
+    const { texto: t, ...lugar } = await nota();
+    assert.deepEqual(lugar, { cabe: true, tapada: false }, t);
+  }
+  await p.tecla("Escape");
+  assert.equal(await nota(), 0, "Escape la cierra sin mover el foco");
+  assert.equal(await p.evaluar(() => document.activeElement.className), "termino");
+
+  const [x, y] = await p.evaluar(() => {
+    document.activeElement.blur();
+    const r = document.querySelector(".ci-title .termino").getBoundingClientRect();
+    scrollBy(0, r.top - 300);
+    const q = document.querySelector(".ci-title .termino").getBoundingClientRect();
+    return [q.left + q.width / 2, q.top + q.height / 2];
+  });
+  await p.reposo();
+  const cursor = (type, x, y, mas) => p.cdp("Input.dispatchMouseEvent", { type, x, y, ...mas });
+  await cursor("mouseMoved", x, y);
+  await p.reposo();
+  assert.match((await nota()).texto, /^Rango estimado\s+Valores entre los que esperamos/);
+  await cursor("mouseMoved", x, y + 40);
+  await new Promise((listo) => setTimeout(listo, 400));
+  assert.match((await nota()).texto, /^Rango/, "se puede llevar el cursor a la nota");
+  await cursor("mousePressed", 5, 5, { button: "left", clickCount: 1 });
+  await cursor("mouseReleased", 5, 5, { button: "left", clickCount: 1 });
+  await p.reposo();
+  assert.equal(await nota(), 0);
+  await revisar(p, "con el glosario");
+  await p.cerrar();
+});
+
 test("las pestañas se recorren con el teclado y muestran su panel", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos");
   await p.evaluar(() => document.querySelector("[role=tab][aria-selected=true]").focus());
@@ -418,8 +727,9 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
     const visibles = [...document.querySelectorAll("[role=tabpanel]")].filter((x) => x.checkVisibility());
     return [t.innerText.trim(), t.ariaSelected, visibles.length === 1 && visibles[0].id === t.getAttribute("aria-controls")];
   });
-  for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "Clima"], ["ArrowRight", "Resumen"], ["ArrowLeft", "Clima"], ["Home", "Resumen"]]) {
+  for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "De cuándo son"], ["ArrowRight", "Resumen"], ["ArrowLeft", "De cuándo son"], ["Home", "Resumen"]]) {
     await p.tecla(tecla);
+    for (let i = 0; i < 40 && (await estado())[1] !== "true"; i++) await new Promise((listo) => setTimeout(listo, 25));     // la vista viaja por la dirección
     assert.deepEqual(await estado(), [pestana, "true", true], tecla);
   }
   await p.cerrar();

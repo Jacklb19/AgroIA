@@ -3,13 +3,12 @@
 
 /* Rama del repositorio a la que apuntan los enlaces. Se fija al construir la web, con NEXT_PUBLIC_RAMA. */
 const RAMA = process.env.NEXT_PUBLIC_RAMA || "main";
-export const REPO_URL = `https://github.com/Jacklb19/AgroH/tree/${RAMA}`;
+export const REPO_URL = `https://github.com/Jacklb19/AgroIA/tree/${RAMA}`;
 export const DOCS_URL = `${REPO_URL}/docs`;
 
-/* Video explicativo de Inicio. Mientras sea null la sección no aparece. Para publicarlo, copia los archivos a
-   web/public/video/ e indica aquí sus direcciones:
-     { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subtitulos: "/video/alpa.vtt" } */
-export const VIDEO = null;
+/* Video explicativo de Inicio. Para publicarlo, copia los archivos a web/public/video/ con estos nombres y vuelve a
+   construir la web. Mientras no esté el .mp4, la sección no aparece. */
+export const VIDEO = { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subtitulos: "/video/alpa.vtt" };
 
 export const PROBLEMA = [
   {
@@ -81,7 +80,6 @@ export const TRABAJO_FUTURO = [
   "Validar con técnicos del campo la regla que decide qué pronósticos revisar primero.",
   "Cargar cosechas de años anteriores para medir mejor el efecto de El Niño y La Niña.",
   "Pronosticar por semestre para los cultivos transitorios.",
-  "Actualizar los tableros de Power BI con la misma base que usa esta página.",
   "Avisar por WhatsApp o SMS a los productores antes de cada temporada.",
 ];
 

@@ -1,16 +1,28 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import addFormats from "ajv-formats";
 import Ajv2020 from "ajv/dist/2020.js";
+import { consultar } from "../lib/db.js";
 
 export const RAIZ_WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const escuchar = (servidor) => new Promise((listo) => servidor.listen(0, "127.0.0.1", () => listo(servidor.address().port)));
+
+export async function exigirSemilla() {
+  const [version] = await consultar("SELECT ejecucion FROM model_version WHERE nombre_modelo = 'xgboost_pronostico' AND activo");
+  assert.equal(version?.ejecucion, "semilla_prueba", "La base de prueba debe tener la semilla sintética.");
+}
+
+/* Reemplaza los precios diarios por los de precios.sql. Solo en la base de prueba: borra los que haya. */
+export async function sembrarPrecios() {
+  await exigirSemilla();
+  await consultar(readFileSync(path.join(RAIZ_WEB, "tests", "precios.sql"), "utf8"), [], { reintentar: false });
+}
 
 /* Compara respuestas reales con el OpenAPI publicado. Un campo que el OpenAPI no describe también es un error. */
 export function validadorOpenapi(spec) {

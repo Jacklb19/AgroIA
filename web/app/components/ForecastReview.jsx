@@ -1,5 +1,6 @@
 import { Icon } from "./icons";
 import { fechaDe } from "./lecturas";
+import Termino from "./Termino";
 import { antiguedad, revisionDe } from "./revision";
 import { fmtNum } from "@/lib/format";
 
@@ -33,11 +34,11 @@ function Evidence({ evidence, priority }) {
     <>
       <dl className="forecast-review-details">
         <div>
-          <dt>Rendimiento de referencia</dt>
+          <dt><Termino id="referencia" /></dt>
           <dd>{fmtNum(priority.referencia_t_ha, 2)} {evidence.unidad} en {priority.referencia_anio}</dd>
         </div>
         <div>
-          <dt>Fecha de corte</dt>
+          <dt><Termino id="corte" /></dt>
           <dd><time dateTime={evidence.fecha_corte}>{fechaDe(evidence.fecha_corte)}</time></dd>
         </div>
         <div>

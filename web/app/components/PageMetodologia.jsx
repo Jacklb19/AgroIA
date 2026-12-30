@@ -3,9 +3,11 @@ import LluviaEnso from "./charts/LluviaEnso";
 import { CITA, DOCS_URL, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
+import Termino from "./Termino";
 import { Estado, SectionHead } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtCompact, fmtNum } from "@/lib/format";
+import { GLOSARIO } from "@/lib/glosario";
 import { labelFeature } from "@/lib/labels";
 import { SIN_CONCLUIR } from "@/lib/lluvia";
 import lluvia from "@/public/lluvia_enso.json";
@@ -18,7 +20,7 @@ const proceso = ([desde, hasta], prueba) => [
   },
   {
     icon: "filter", titulo: "Limpiamos y unimos", tono: "green",
-    texto: "Cada registro se asocia a su municipio con el código oficial DIVIPOLA. El rendimiento se calcula como producción ÷ área cosechada y se descartan valores imposibles.",
+    texto: <>Cada registro se asocia a su municipio con el código oficial <Termino id="divipola" />. El rendimiento se calcula como producción ÷ área cosechada y se descartan valores imposibles.</>,
   },
   {
     icon: "cpu", titulo: "Entrenamos el modelo", tono: "amber",
@@ -92,7 +94,7 @@ function Precision({ consulta }) {
       {grupos.length > 0 && (
         <div className="table-scroll" tabIndex={0} role="group" aria-label="Comparación con métodos simples">
           <table className="data-table compact">
-            <thead><tr><th scope="col">Método</th><th scope="col">Error medio (t/ha)</th><th scope="col">Error grande, RMSE (t/ha)</th></tr></thead>
+            <thead><tr><th scope="col">Método</th><th scope="col"><Termino id="error_medio">Error medio (t/ha)</Termino></th><th scope="col"><Termino id="rmse">Error grande, RMSE (t/ha)</Termino></th></tr></thead>
             {grupos.map((g) => (
               <tbody key={g.titulo}>
                 <tr className="grupo"><th scope="rowgroup" colSpan={3}>{g.titulo} · {plural(g.n, "caso", "casos")}</th></tr>
@@ -301,8 +303,8 @@ export default function PageMetodologia() {
                 <p>
                   Al revisar los datos encontramos que el cargue original inflaba el rendimiento de parte de los registros:
                   sumaba el de los dos semestres y, en algunos años, recortaba el área cosechada. El programa de cargue ya calcula
-                  el rendimiento como producción ÷ área cosechada, sin recortes. Los datos cargados antes de esa corrección, como
-                  los de los tableros de Power BI, pueden conservar cifras infladas hasta que se vuelvan a cargar.
+                  el rendimiento como producción ÷ área cosechada, sin recortes. Los datos cargados antes de esa corrección
+                  pueden conservar cifras infladas hasta que se vuelvan a cargar.
                 </p>
                 {alertas?.exactitud != null && (
                   <p>
@@ -338,6 +340,12 @@ export default function PageMetodologia() {
             </div>
           </div>
 
+          <details id="glosario" className="dev-details">
+            <summary><Icon.book size={16} /> Palabras que usamos <Icon.chevron className="chev" /></summary>
+            <dl className="dev-body glosario">
+              {Object.entries(GLOSARIO).map(([id, { termino, definicion }]) => <div key={id}><dt>{termino}</dt><dd>{definicion}</dd></div>)}
+            </dl>
+          </details>
           <details className="dev-details">
             <summary><Icon.code size={16} /> Detalles técnicos para desarrolladores <Icon.chevron className="chev" /></summary>
             <div className="dev-body">

@@ -49,12 +49,30 @@ export function AvisoEnlace({ children }) {
   return <p className="notice-bar info" role="alert"><Icon.info size={16} /> <span>{children}</span></p>;
 }
 
+/* Lista desplegable de un filtro. Un valor que no está entre las opciones se ve como «todos». */
+export function Filtro({ id, etiqueta, todos, valor, opciones, onCambio }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{etiqueta}</label>
+      <select id={id} value={opciones.some(([v]) => String(v) === valor) ? valor : ""} onChange={(e) => onCambio(e.target.value)}>
+        <option value="">{todos}</option>
+        {opciones.map(([v, nombre]) => <option key={v} value={v}>{nombre}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/* Enlace que descarga una tabla en CSV, con el mismo filtro que se ve. */
+export function Descarga({ href, children = "Descargar para Excel (CSV)" }) {
+  return <a href={href} download className="btn-outline descarga"><Icon.download /> {children}</a>;
+}
+
 /* Los datos de una gráfica en una tabla, para leerlos sin verla. La primera columna es el encabezado de cada fila. */
 export function TablaDatos({ titulo, columnas, filas }) {
   return (
     <details className="datos-tabla">
       <summary>Ver los datos en una tabla</summary>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="group" aria-label={`Tabla de datos: ${titulo}`}>
         <table className="data-table compact">
           <caption className="solo-lector">{titulo}</caption>
           <thead><tr>{columnas.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>

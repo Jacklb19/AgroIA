@@ -1,28 +1,28 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import SerieChart from "./charts/SerieChart";
 import HBars from "./charts/HBars";
+import EstadoDatos from "./EstadoDatos";
 import PreciosInsumos from "./PreciosInsumos";
+import Tablero from "./Tablero";
+import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
+import Termino from "./Termino";
 import { Estado, SectionHead, Source } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtNum } from "@/lib/format";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
 
-const BASE_PBI = "https://app.powerbi.com/view?r=eyJrIjoiYTU5ODY5MmMtNzVmNy00MTQ0LWFhODItZTg0ODIzNDI0MTk5IiwidCI6IjhkMzY4MzZlLTZiNzUtNGRlNi1iYWI5LTVmNGIxNzc1NDI3ZiIsImMiOjR9";
-
 const TABS = [
-  { id: "resumen",    label: "Resumen",            icon: Icon.barChart },
-  { id: "precios",    label: "Precios e insumos",  icon: Icon.trend },
-  { id: "panorama",   label: "Panorama general",   icon: Icon.target,    pageName: "56b0cd0922bc5dea7a03" },
-  { id: "produccion", label: "Producción",         icon: Icon.wheat,     pageName: "d1e8cfb98623cb22537b" },
-  { id: "clima",      label: "Clima",              icon: Icon.cloudRain, pageName: "763fb90f5adea074007a" },
+  { id: "resumen",       label: "Resumen",              icon: Icon.barChart, Vista: Resumen },
+  { id: "precios",       label: "Precios e insumos",    icon: Icon.trend,    Vista: PreciosInsumos },
+  { id: "tablero",       label: "Tablero interactivo",  icon: Icon.layers,   Vista: Tablero },
+  { id: "actualizacion", label: "De cuándo son",        icon: Icon.calendar, Vista: EstadoDatos },
 ];
-
-const pbiUrl = (t) => `${BASE_PBI}&pageName=${t.pageName}`;
 
 /* ── Calidad del modelo ──────────────────────────────────────────────── */
 function CalidadModelo({ metricas }) {
@@ -47,14 +47,14 @@ function CalidadModelo({ metricas }) {
         {m && (
           <div className="kpi-row">
             <div className="kpi"><div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
-            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l">Error medio frente al valor real</div></div>
+            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l"><Termino id="error_medio" /> frente al valor real</div></div>
             <div className="kpi"><div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²: explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento</div></div>
           </div>
         )}
         {todas && (
           <>
             <div className="compare-bars">
-              <div className="compare-head"><span>Frente a métodos simples</span><span>Error grande (RMSE, t/ha)</span></div>
+              <div className="compare-head"><span>Frente a métodos simples</span><span><Termino id="rmse">Error grande (RMSE, t/ha)</Termino></span></div>
               {todas.filas.map((f) => (
                 <div key={f.metodo} className={`cmp ${f.propio ? "main" : ""}`}>
                   <span className="cmp-lbl">{f.metodo}</span>
@@ -90,7 +90,7 @@ function Enso({ enso }) {
   return (
     <div className="card">
       <div className="card-head">
-        <div><h2>El Niño / La Niña</h2><p className="panel-sub">Índice oceánico ONI de la NOAA</p></div>
+        <div><h2>El Niño / La Niña</h2><p className="panel-sub">Índice oceánico <Termino id="oni" /> de la NOAA</p></div>
       </div>
       <div className="card-body">
         {!e && <p className="panel-empty">No hay un dato del índice ONI cargado, así que no sabemos en qué fase está.</p>}
@@ -191,7 +191,7 @@ function ExplorarCultivo({ anio, nota }) {
             </div>
           </div>
         )}
-        <Source>Evaluaciones Agropecuarias Municipales (EVA), UPRA · pronósticos de Alpa</Source>
+        <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · pronósticos de Alpa</Source>
       </div>
     </div>
   );
@@ -213,63 +213,20 @@ function Resumen() {
   );
 }
 
-/* ── Tableros anteriores de Power BI ─────────────────────────────────── */
-/* No salen de la base de Alpa y contradicen al resto de la página: solo se cargan después de leer el aviso. */
-function PowerBI({ tab }) {
-  const [abierto, setAbierto] = useState(false);
-  const [cargado, setCargado] = useState(false);
-  const enlace = useRef(null);
-  /* El botón que tenía el foco desaparece al abrir: pasa al enlace que ocupa su lugar. */
-  useEffect(() => { if (abierto) enlace.current.focus(); }, [abierto]);
-  return (
-    <div className="fade-in">
-      <div className="card pbi-aviso">
-        <h2><Icon.alert size={18} /> Este tablero es de una versión anterior</h2>
-        <p>Se conserva como referencia del trabajo previo. Sus cifras no coinciden con las del resto de la página:</p>
-        <ul>
-          <li>Sus datos llegan hasta 2024.</li>
-          <li>Los rendimientos de 2022 a 2024 están inflados, porque se cargaron antes de corregir cómo se calculan.</li>
-          <li>Las «alertas» y los niveles de riesgo vienen de un modelo experimental. No son avisos oficiales: esos los emite el IDEAM.</li>
-          <li>El indicador «ENSO (Índice SPI)» suma valores del índice ONI. No mide la sequía.</li>
-        </ul>
-        {abierto
-          ? <a ref={enlace} href={pbiUrl(tab)} target="_blank" rel="noopener noreferrer" className="btn-outline"><Icon.maximize /> Abrir en pantalla completa</a>
-          : <button type="button" className="btn-outline" onClick={() => setAbierto(true)}>Abrir el tablero anterior</button>}
-      </div>
-      {abierto && (
-        <div className="pbi-panel">
-          <div className="pbi-frame-wrap">
-            {!cargado && (
-              <div className="pbi-loading" role="status"><div className="lupa spin"><Icon.refresh size={24} /></div>Cargando tablero de Power BI…</div>
-            )}
-            <iframe title={`Tablero anterior de Power BI: ${tab.label}`} src={pbiUrl(tab)} allowFullScreen
-              className="pbi-iframe" onLoad={() => setCargado(true)} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Contenido({ tab }) {
-  if (tab.id === "resumen") return <Resumen />;
-  if (tab.id === "precios") return <PreciosInsumos />;
-  return <PowerBI tab={tab} />;
-}
-
+/* La pestaña vive en la dirección, para poder enlazarla. */
 export default function PageDatos() {
-  const [activa, setActiva] = useState("resumen");
+  const pedida = useSearchParams().get("vista");
+  const activa = TABS.some((t) => t.id === pedida) ? pedida : TABS[0].id;
   return (
     <section className="section page-top">
       <div className="container">
         <SectionHead principal eyebrow="Explorar datos" tone="blue" title="El agro colombiano en datos">
-          Empieza por el resumen: qué tan confiable es el modelo y qué se espera para cada cultivo. Luego revisa precios
-          e insumos. Los tableros de la versión anterior siguen disponibles, con sus límites explicados.
+          Empieza por el resumen: qué tan confiable es el modelo y qué se espera para cada cultivo. Luego revisa los precios de
+          cada mes y de los insumos, y de cuándo es cada dato.
         </SectionHead>
-        <Tabs grupo="datos" etiqueta="Vistas de datos" opciones={TABS} activa={activa} onCambio={setActiva} />
-        {TABS.map((t) => (
-          <Panel key={t.id} grupo="datos" id={t.id} activa={activa}>{t.id === activa && <Contenido tab={t} />}</Panel>
-        ))}
+        <Tabs grupo="datos" etiqueta="Vistas de datos" opciones={TABS} activa={activa}
+          onCambio={(id) => ponerDireccion({ vista: id === TABS[0].id ? "" : id })} />
+        {TABS.map(({ id, Vista }) => <Panel key={id} grupo="datos" id={id} activa={activa}>{id === activa && <Vista />}</Panel>)}
       </div>
     </section>
   );

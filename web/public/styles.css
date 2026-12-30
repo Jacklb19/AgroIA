@@ -75,11 +75,8 @@ html, body {
   line-height: 1.5;
 }
 html { scroll-padding-top: 80px; }
-/* Solo en Predicción, para llegar al resultado y a los pasos de la guía. En toda la web, al volver a una lista larga el
-   navegador la recorrería entera hasta el lugar donde estaba. */
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.predict-grid) { scroll-behavior: smooth; }
-}
+/* Sin desplazamiento suave en ninguna página: si se pulsa «atrás» mientras uno sigue en marcha, Chrome descarta el lugar
+   donde estaba la lista y la deja al comienzo. */
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; }
@@ -650,15 +647,27 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
 .hbar-track span { display: block; height: 100%; background: var(--green-600); border-radius: 4px; }
 .hbar-val { font-family: var(--font-mono); font-size: 13px; font-weight: 600; text-align: right; }
 
-.pbi-aviso { padding: 22px; border-left: 4px solid var(--amber-600); }
-.pbi-aviso h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--amber-700); margin-bottom: 8px; }
-.pbi-aviso p, .pbi-aviso li { font-size: 14px; color: var(--ink-700); line-height: 1.6; }
-.pbi-aviso ul { margin: 8px 0 18px; padding-left: 20px; list-style: disc; max-width: 760px; }
-.pbi-aviso + .pbi-panel { margin-top: 16px; }
-.pbi-panel { border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--ink-200); box-shadow: var(--shadow-md); background: white; }
-.pbi-frame-wrap { position: relative; width: 100%; padding-bottom: 60%; }
-.pbi-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
-.pbi-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink-500); font-size: 13.5px; background: var(--ink-50); }
+.tablero { padding: 24px; }
+.tablero h2, .tablero-titulo { font-size: 18px; font-weight: 700; letter-spacing: -0.016em; }
+.tablero .body-text { margin-top: 6px; max-width: 720px; }
+.tablero-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.tablero-acciones > * { min-height: 44px; }
+.tablero-telefono { display: none; }
+.tablero-marco { position: relative; aspect-ratio: 16 / 9; margin-top: 18px; overflow: hidden; border: 1px solid var(--ink-200); border-radius: var(--radius); background: var(--ink-50); }
+.tablero-marco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+.tablero-marco iframe.cargando { opacity: 0; }
+.tablero-espera { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px; text-align: center; font-size: 13.5px; color: var(--ink-600); }
+.tablero-titulo { margin: 28px 0 14px; }
+.tablero-paginas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.tablero-paginas li { padding: 14px 0; border-top: 1px solid var(--ink-200); font-size: 13.5px; line-height: 1.5; color: var(--ink-600); }
+.tablero-paginas h3 { font-size: 15px; font-weight: 700; color: var(--ink-900); }
+.tablero-pregunta { margin: 2px 0; font-size: 14px; color: var(--ink-800); }
+
+.prior-balance + .card { margin-top: 16px; }
+.fine-print a { text-decoration: underline; text-underline-offset: 2px; }
+
+.marca-estado { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--green-700); white-space: nowrap; }
+.marca-estado.atrasada { color: var(--amber-700); }
 
 /* ════════════ Asistente ════════════ */
 .chat-layout { display: grid; grid-template-columns: 270px 1fr; gap: 24px; align-items: start; }
@@ -816,6 +825,10 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
 .dev-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; margin-top: 16px; }
 .dev-body h3 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-500); margin-bottom: 10px; font-family: var(--font-body); }
 .dev-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-700); line-height: 1.55; }
+.glosario { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; font-size: 13.5px; line-height: 1.55; }
+.glosario div { padding: 14px 0; border-bottom: 1px solid var(--ink-100); }
+.glosario dt { font-weight: 700; color: var(--ink-800); }
+.glosario dd { margin: 2px 0 0; color: var(--ink-700); }
 .dev-links { list-style: none; padding: 0 !important; }
 .dev-links a { display: inline-flex; align-items: center; gap: 7px; color: var(--blue-700); font-weight: 500; }
 .dev-links a:hover { text-decoration: underline; }
@@ -990,6 +1003,20 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
   transition: top 0.2s;
 }
 .skip-link:focus { top: 12px; }
+
+/* Palabra del glosario y su nota (Termino.jsx). */
+.termino {
+  padding: 0; border: 0; background: none; cursor: help;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit;
+  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+.junto { white-space: nowrap; }
+.termino-nota {
+  position: fixed; inset: auto; z-index: 100; margin: 0; width: max-content; max-width: min(300px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid var(--ink-200); border-radius: var(--radius); background: white; box-shadow: var(--shadow-md);
+  font: 400 13.5px/1.55 var(--font-body); color: var(--ink-700); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
+}
+.termino-nota strong { display: block; margin-bottom: 2px; font: inherit; font-weight: 700; color: var(--ink-900); }
 a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visible, [tabindex]:focus-visible {
   outline: 3px solid var(--amber-700); outline-offset: 2px; box-shadow: 0 0 0 2px white;
 }
@@ -1033,7 +1060,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .result-empty { min-height: 280px; }
 
   .panel-grid-2 { grid-template-columns: 1fr; }
-  .pbi-frame-wrap { padding-bottom: 75%; }
 
   .chat-layout { grid-template-columns: 1fr; }
   .chat-sidebar { position: static; order: 2; }
@@ -1107,4 +1133,102 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .prior-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prior-datos > :last-child { grid-column: 1 / -1; }
   .prior-fila .link-arrow { grid-column: 1; grid-row: auto; min-height: 44px; }
+}
+
+/* ════════════ Precios ════════════ */
+.precios-filtros .quitar-filtros { align-self: end; justify-self: start; min-height: 44px; }
+.precios-resumen, .informe-head, .precio-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 14px; }
+.precios-resumen .prior-balance { margin: 0; flex: 1 1 320px; }
+.precio-pie { margin: 16px 0 0; }
+.precio-pie .panel-foot { margin: 0; }
+.descarga { min-height: 44px; }
+.precios-semana .card-head { align-items: center; }
+.precios-semana .card-head h2 { font-size: 20px; font-weight: 700; }
+.precios-mas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; font-size: 13.5px; color: var(--ink-600); }
+.enlace-serie { color: var(--green-700); text-decoration: underline; text-decoration-color: var(--green-300); text-underline-offset: 3px; }
+.enlace-serie:hover { text-decoration-color: currentColor; }
+.precio { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink-900); }
+.cambio { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table th small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-600); }
+.fichas :is(td, th) { font-size: 13.5px !important; line-height: 1.4; }
+.fichas thead th { font-size: 11px !important; }
+@media (min-width: 901px) {
+  .fichas :is(td, th) { padding-inline: 16px !important; }
+  .fichas :is(td:not(.ancha), th) small { white-space: nowrap; }
+}
+
+.informe-head { align-items: end; margin-bottom: 18px; }
+.informe-head h2 { font-size: 22px; }
+.informe-head .field { min-width: 240px; }
+.card-titulo { font-size: 16px; font-weight: 600; }
+.movimientos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.movimientos { list-style: none; margin: 0; padding: 0; }
+.movimientos li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--ink-200); font-size: 14px; }
+.movimientos li:last-child { border-bottom: none; }
+.movimientos small { display: block; font-size: 12.5px; color: var(--ink-600); }
+.movimiento { flex-shrink: 0; text-align: right; font-weight: 600; }
+.movimiento small { font-weight: 400; }
+
+.secciones { margin-bottom: 20px; }
+.secciones .chip { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 16px; }
+.insumo-depto { align-items: end; }
+.insumo-depto .field-hint { margin: 0 0 12px; }
+.insumo-depto .field-hint:empty { display: none; }
+.precio-cambios.uno { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
+.link-arrow.volver { display: flex; width: fit-content; margin: 0 0 22px; }
+.atras { transform: rotate(180deg); }
+.precio-hoy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: center; padding: 22px; }
+.precio-grande { font-family: var(--font-display); font-size: 42px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--green-700); }
+.precio-grande span { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--ink-600); }
+.precio-cambios { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.precio-cambios > div { padding: 12px 14px; border-radius: 10px; background: var(--ink-50); border: 1px solid var(--ink-200); }
+.precio-cambios dt { font-size: 12.5px; color: var(--ink-600); }
+.precio-cambios dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+.precio-cambios small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-600); }
+.precio-detalle { margin-top: 16px; align-items: start; }
+.precio-detalle .table-scroll { margin-top: 14px; }
+.tabla-justa { min-width: 0; }
+.ver-otros { margin-top: 12px; }
+.precio-notas { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--ink-600); }
+
+.precio-lienzo { position: relative; cursor: crosshair; touch-action: pan-y; }
+.precio-lienzo:focus-visible { outline-offset: -3px; box-shadow: none; }
+.precio-lectura {
+  position: absolute; top: 10px; margin-left: 12px; padding: 8px 12px; pointer-events: none;
+  display: grid; white-space: nowrap; font-size: 12px; color: var(--ink-600);
+  background: white; border: 1px solid var(--ink-300); border-radius: 8px; box-shadow: var(--shadow-md);
+}
+.precio-lectura.izquierda { transform: translateX(calc(-100% - 24px)); }
+.precio-lectura strong { font-size: 16px; color: var(--ink-900); }
+.chart-legend .lg-futuro { background: repeating-linear-gradient(90deg, var(--blue-600) 0 5px, transparent 5px 8px); }
+.chart-legend .lg-rango { height: 10px; background: rgba(43, 108, 176, 0.2); }
+
+/* En pantallas angostas cada fila de la tabla pasa a ser una ficha. */
+@media (max-width: 900px) {
+  .fichas { min-width: 0; }
+  .fichas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fichas tbody { display: block; }
+  .fichas tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; padding: 16px; border-bottom: 1px solid var(--ink-200); }
+  .fichas tbody tr:last-child { border-bottom: none; }
+  .fichas tbody :is(th, td) { display: block; padding: 0 !important; border: none; overflow-wrap: anywhere; }
+  .fichas tbody th, .fichas .ancha { grid-column: 1 / -1; }
+  .fichas .doble { grid-column: span 2; }
+  .fichas tbody th { font-size: 15px !important; }
+  .fichas td[data-th]::before { content: attr(data-th); display: block; font-size: 12px; color: var(--ink-600); }
+  .movimientos-grid, .precio-hoy { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .precio-grande { font-size: 36px; }
+  .card-head:has(> .link-arrow) { flex-direction: column; align-items: flex-start; }
+  .card-head > .link-arrow { margin: 0; }
+  .tablero { padding: 18px; }
+  .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
+  .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
+  .precio-cambios { gap: 8px; }
+  .precio-cambios > div { padding: 10px; }
+  .precio-cambios dd { font-size: 16px; }
+  .informe-head .field { width: 100%; }
+  .precio-pie .descarga, .precios-resumen .descarga { width: 100%; justify-content: center; }
+  .tabla-justa :is(td, th) { padding-inline: 6px !important; }
+  .tabla-justa :is(td, thead th) { white-space: normal !important; }
 }
