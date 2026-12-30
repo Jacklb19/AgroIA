@@ -202,7 +202,7 @@ const SPEC = {
     "/precios": { get: {
       tags: ["Precios"], summary: "Último precio mayorista de cada producto en cada mercado, con su cambio frente al dato anterior, la semana y el mes",
       parameters: [
-        q("buscar", "Palabras del nombre del producto, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("grupo", "Grupo de productos, como sale en /precios/filtros"),
+        q("buscar", "Palabras del nombre del producto, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("grupo", "Grupo de productos, como sale en /precios/filtros", { ...texto, maxLength: 100 }),
         q("departamento", "Departamento del mercado", DEPTO), q("mercado", "Id del mercado", entero), q("producto", "Id del producto", entero),
         q("orden", "producto: por nombre. sube y baja: lo que más cambió en la semana. precio: el más bajo primero", { ...texto, enum: ["producto", "sube", "baja", "precio"], default: "producto" }),
         q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
@@ -246,7 +246,7 @@ const SPEC = {
     "/insumos": { get: {
       tags: ["Precios"], summary: "Último precio en pesos de cada insumo, jornal, arriendo o servicio agrícola",
       parameters: [
-        q("buscar", "Palabras del nombre, la presentación o el tipo, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("tipo", "Tipo de insumo, como sale en /insumos/filtros"),
+        q("buscar", "Palabras del nombre, la presentación o el tipo, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("tipo", "Tipo de insumo, como sale en /insumos/filtros", { ...texto, maxLength: 100 }),
         q("departamento", "Departamento; si falta, el más bajo y el más alto entre todos", DEPTO),
         q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
       ],

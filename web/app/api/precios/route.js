@@ -1,7 +1,6 @@
-import { CACHE_5_MIN, codigoDepartamento, entero, opcion, parametros, quiereCsv, ruta } from "@/lib/api";
+import { CACHE_5_MIN, codigoDepartamento, entero, opcion, parametros, quiereCsv, ruta, textoDe } from "@/lib/api";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
-import { ErrorEntrada } from "@/lib/errores";
 import { DIAS_ACTIVA, HACE_UNA_SEMANA, HACE_UN_DIA, HACE_UN_MES, SIN_TILDES, ULTIMO_BOLETIN, actualizacion, precioDe, sinTildes } from "@/lib/precios";
 
 const POR_NOMBRE = `${SIN_TILDES("producto")}, ${SIN_TILDES("mercado")}, id_central`;
@@ -51,8 +50,7 @@ const filaCsv = ({ producto, mercado, fecha, precio, minimo, maximo, cambio_dia:
    ?orden= y ?limite= opcionales. Con ?formato=csv descarga todos los que cumplen el filtro. */
 export const GET = ruta("precios", async (request) => {
   const q = parametros(request);
-  const buscar = (q.get("buscar") || "").trim();
-  if (buscar.length > 100) throw new ErrorEntrada("buscar admite hasta 100 caracteres.");
+  const buscar = textoDe(q.get("buscar"), "La búsqueda"), grupo = textoDe(q.get("grupo"), "El grupo");
   const departamento = codigoDepartamento(q.get("departamento"));
   const orden = opcion(q.get("orden"), "orden", Object.keys(ORDENES));
   const enCsv = quiereCsv(q);
@@ -60,7 +58,7 @@ export const GET = ruta("precios", async (request) => {
   const limite = numero("limite", { max: 200 }) ?? 30;
 
   const [r] = await consultarSiExiste(sql(orden), [
-    sinTildes(buscar).split(/\s+/).filter(Boolean), q.get("grupo") || null, departamento, numero("mercado"), numero("producto"), enCsv ? null : limite,
+    sinTildes(buscar).split(/\s+/).filter(Boolean), grupo || null, departamento, numero("mercado"), numero("producto"), enCsv ? null : limite,
   ]);
   const filas = (r?.filas ?? []).map(precioDe);
   if (enCsv) return descargaCsv(`alpa-precios-mayoristas-${r?.boletin ?? "sin-datos"}`, COLUMNAS, filas.map(filaCsv));

@@ -125,6 +125,12 @@ test("la entrada inválida es 400 y explica el motivo", async () => {
     "/api/insumos?departamento=5", "/api/insumos?limite=201", `/api/insumos?buscar=${"a".repeat(101)}`, "/api/insumos/serie", "/api/insumos/serie?insumo=x", "/api/insumos/serie?insumo=1&departamento=733"]) {
     assert.equal((await pedir(ruta)).estado, 400, ruta);
   }
+  /* PostgreSQL no admite el carácter nulo: ninguna ruta que reciba texto puede llevárselo. */
+  for (const ruta of ["precios?buscar=", "precios?buscar=papa", "precios?grupo=", "precios?departamento=", "precios?orden=", "precios/informe?fecha=",
+    "insumos?buscar=", "insumos?tipo=", "insumos?departamento=", "insumos/serie?insumo=1&departamento=", "prioridades?departamento=", "cultivos?muni="]) {
+    assert.equal((await pedir(`/api/${ruta}%00`)).estado, 400, ruta);
+  }
+  assert.equal((await pedir(`/api/precios?buscar=${"a".repeat(101)}`)).cuerpo.error, "La búsqueda admite hasta 100 caracteres.");
 });
 
 test("prioridades: primero los que cumplen la regla y luego los que más bajarían", async () => {

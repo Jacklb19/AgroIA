@@ -1,7 +1,6 @@
-import { CACHE_5_MIN, codigoDepartamento, entero, parametros, quiereCsv, ruta } from "@/lib/api";
+import { CACHE_5_MIN, codigoDepartamento, entero, parametros, quiereCsv, ruta, textoDe } from "@/lib/api";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
-import { ErrorEntrada } from "@/lib/errores";
 import { DEPARTAMENTOS, MESES, cambioAnual, insumoDe } from "@/lib/insumos";
 import { titulo } from "@/lib/modelo";
 import { SIN_TILDES, pesos, sinTildes } from "@/lib/precios";
@@ -48,14 +47,13 @@ const COLUMNAS = ["Insumo", "Presentación", "Tipo", "Mes", "Departamento", "Dep
    departamento, el precio más bajo y el más alto entre los que lo reportan. */
 export const GET = ruta("insumos", async (request) => {
   const q = parametros(request);
-  const buscar = (q.get("buscar") || "").trim();
-  if (buscar.length > 100) throw new ErrorEntrada("buscar admite hasta 100 caracteres.");
+  const buscar = textoDe(q.get("buscar"), "La búsqueda"), tipo = textoDe(q.get("tipo"), "El tipo");
   const departamento = codigoDepartamento(q.get("departamento"));
   const limite = q.get("limite") ? entero(q.get("limite"), "limite", { max: 200 }) : 30;
   const enCsv = quiereCsv(q);
 
   const [r] = await consultarSiExiste(SQL, [
-    sinTildes(buscar).split(/\s+/).filter(Boolean), q.get("tipo")?.toLowerCase() || null, departamento, enCsv ? null : limite,
+    sinTildes(buscar).split(/\s+/).filter(Boolean), tipo.toLowerCase() || null, departamento, enCsv ? null : limite,
   ]);
   const filas = (r?.filas ?? []).map((f) => ({
     insumo: insumoDe(f), mes: f.mes, departamentos: f.departamentos, minimo: pesos(f.minimo), maximo: pesos(f.maximo),
