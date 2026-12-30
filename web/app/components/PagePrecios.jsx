@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { fechaCorta, fechaDe, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, SeccionesPrecios, rangoDelDia } from "./precios";
 import { Panel, Tabs } from "./Tabs";
+import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
@@ -114,7 +115,7 @@ function Buscador() {
           </p>
         </>
       )}
-      <Source>Sistema de Información de Precios (SIPSA), DANE</Source>
+      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE</Source>
     </>
   );
 }

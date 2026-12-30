@@ -3,6 +3,7 @@ import { useSearchParams } from "next/navigation";
 import { ponerDireccion } from "./direccion";
 import { fechaDe, numero, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie } from "./precios";
+import Termino from "./Termino";
 import { AvisoEnlace, Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
 import { cop, signed } from "@/lib/format";
@@ -146,7 +147,7 @@ export default function InformePrecios() {
           )}
         </>
       )}
-      <Source>Sistema de Información de Precios (SIPSA), DANE · cálculos de Alpa</Source>
+      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE · cálculos de Alpa</Source>
     </div>
   );
 }

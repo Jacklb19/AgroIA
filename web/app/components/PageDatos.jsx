@@ -11,6 +11,7 @@ import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
+import Termino from "./Termino";
 import { Estado, SectionHead, Source } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtNum } from "@/lib/format";
@@ -46,14 +47,14 @@ function CalidadModelo({ metricas }) {
         {m && (
           <div className="kpi-row">
             <div className="kpi"><div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
-            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l">Error medio frente al valor real</div></div>
+            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l"><Termino id="error_medio" /> frente al valor real</div></div>
             <div className="kpi"><div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²: explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento</div></div>
           </div>
         )}
         {todas && (
           <>
             <div className="compare-bars">
-              <div className="compare-head"><span>Frente a métodos simples</span><span>Error grande (RMSE, t/ha)</span></div>
+              <div className="compare-head"><span>Frente a métodos simples</span><span><Termino id="rmse">Error grande (RMSE, t/ha)</Termino></span></div>
               {todas.filas.map((f) => (
                 <div key={f.metodo} className={`cmp ${f.propio ? "main" : ""}`}>
                   <span className="cmp-lbl">{f.metodo}</span>
@@ -89,7 +90,7 @@ function Enso({ enso }) {
   return (
     <div className="card">
       <div className="card-head">
-        <div><h2>El Niño / La Niña</h2><p className="panel-sub">Índice oceánico ONI de la NOAA</p></div>
+        <div><h2>El Niño / La Niña</h2><p className="panel-sub">Índice oceánico <Termino id="oni" /> de la NOAA</p></div>
       </div>
       <div className="card-body">
         {!e && <p className="panel-empty">No hay un dato del índice ONI cargado, así que no sabemos en qué fase está.</p>}
@@ -190,7 +191,7 @@ function ExplorarCultivo({ anio, nota }) {
             </div>
           </div>
         )}
-        <Source>Evaluaciones Agropecuarias Municipales (EVA), UPRA · pronósticos de Alpa</Source>
+        <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · pronósticos de Alpa</Source>
       </div>
     </div>
   );

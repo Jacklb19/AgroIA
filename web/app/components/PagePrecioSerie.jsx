@@ -6,6 +6,7 @@ import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { diaCorto, fechaCorta, fechaDe, lecturaPronostico, lecturaPrueba, numero, plural } from "./lecturas";
 import { Boletin, Cambio, Comparacion, Recorte, rangoDelDia, rutaSerie } from "./precios";
+import Termino from "./Termino";
 import { Descarga, Estado, SectionHead, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import { cop } from "@/lib/format";
@@ -26,7 +27,7 @@ function Pronostico({ pronostico, precio }) {
           <>
             <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla del pronóstico">
               <table className="data-table compact tabla-justa">
-                <thead><tr><th scope="col">Día</th><th scope="col">Precio esperado</th><th scope="col">Rango</th><th scope="col">Confianza</th></tr></thead>
+                <thead><tr><th scope="col">Día</th><th scope="col">Precio esperado</th><th scope="col"><Termino id="rango">Rango</Termino></th><th scope="col"><Termino id="confianza">Confianza</Termino></th></tr></thead>
                 <tbody>
                   {dias.map((d) => (
                     <tr key={d.fecha}>
@@ -153,7 +154,7 @@ function Serie({ producto, mercado, dias }) {
         <Pronostico pronostico={pronostico} precio={ultimo.precio} />
         <OtrosMercados ultimo={ultimo} />
       </div>
-      <Source>Sistema de Información de Precios (SIPSA), DANE · pronósticos de Alpa</Source>
+      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE · pronósticos de Alpa</Source>
     </>
   );
 }

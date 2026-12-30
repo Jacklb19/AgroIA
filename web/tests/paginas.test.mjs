@@ -645,6 +645,55 @@ test("sin conexión, el catálogo dice que no se sabe cuántas filas hay", { ski
   await p.cerrar();
 });
 
+test("las palabras técnicas se explican con el cursor, el teclado y el dedo, sin salirse de la pantalla", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion", { ancho: 375, alto: 812 });
+  await pulsar(p, "form button[type=submit]");
+  const nota = () => p.evaluar(() => {
+    const visibles = [...document.querySelectorAll("[role=tooltip]")].filter((n) => n.checkVisibility());
+    if (visibles.length !== 1) return visibles.length;
+    const r = visibles[0].getBoundingClientRect(), arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { texto: visibles[0].innerText, cabe: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, tapada: !visibles[0].contains(arriba) };
+  });
+  const palabras = await p.evaluar(() => [...document.querySelectorAll(".termino")].map((b) => {
+    const descrita = document.getElementById(b.getAttribute("aria-describedby"));
+    return b.textContent && descrita?.textContent.length > 40;
+  }));
+  assert.ok(palabras.length >= 4 && palabras.every(Boolean), "cada palabra tiene su explicación, aunque esté cerrada");
+  assert.equal(await nota(), 0);
+
+  for (let i = 0; i < palabras.length; i++) {
+    await p.evaluar((n) => { const b = document.querySelectorAll(".termino")[n]; b.scrollIntoView({ block: "center" }); b.focus(); }, i);
+    await p.reposo();
+    const { texto: t, ...lugar } = await nota();
+    assert.deepEqual(lugar, { cabe: true, tapada: false }, t);
+  }
+  await p.tecla("Escape");
+  assert.equal(await nota(), 0, "Escape la cierra sin mover el foco");
+  assert.equal(await p.evaluar(() => document.activeElement.className), "termino");
+
+  const [x, y] = await p.evaluar(() => {
+    document.activeElement.blur();
+    const r = document.querySelector(".ci-title .termino").getBoundingClientRect();
+    scrollBy(0, r.top - 300);
+    const q = document.querySelector(".ci-title .termino").getBoundingClientRect();
+    return [q.left + q.width / 2, q.top + q.height / 2];
+  });
+  await p.reposo();
+  const cursor = (type, x, y, mas) => p.cdp("Input.dispatchMouseEvent", { type, x, y, ...mas });
+  await cursor("mouseMoved", x, y);
+  await p.reposo();
+  assert.match((await nota()).texto, /^Rango estimado\s+Valores entre los que esperamos/);
+  await cursor("mouseMoved", x, y + 40);
+  await new Promise((listo) => setTimeout(listo, 400));
+  assert.match((await nota()).texto, /^Rango/, "se puede llevar el cursor a la nota");
+  await cursor("mousePressed", 5, 5, { button: "left", clickCount: 1 });
+  await cursor("mouseReleased", 5, 5, { button: "left", clickCount: 1 });
+  await p.reposo();
+  assert.equal(await nota(), 0);
+  await revisar(p, "con el glosario");
+  await p.cerrar();
+});
+
 test("las pestañas se recorren con el teclado y muestran su panel", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos");
   await p.evaluar(() => document.querySelector("[role=tab][aria-selected=true]").focus());

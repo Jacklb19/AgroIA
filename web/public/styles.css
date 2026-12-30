@@ -824,6 +824,10 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
 .dev-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; margin-top: 16px; }
 .dev-body h3 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-500); margin-bottom: 10px; font-family: var(--font-body); }
 .dev-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-700); line-height: 1.55; }
+.glosario { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 32px; font-size: 13.5px; line-height: 1.55; }
+.glosario div { padding: 14px 0; border-bottom: 1px solid var(--ink-100); }
+.glosario dt { font-weight: 700; color: var(--ink-800); }
+.glosario dd { margin: 2px 0 0; color: var(--ink-700); }
 .dev-links { list-style: none; padding: 0 !important; }
 .dev-links a { display: inline-flex; align-items: center; gap: 7px; color: var(--blue-700); font-weight: 500; }
 .dev-links a:hover { text-decoration: underline; }
@@ -998,6 +1002,20 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
   transition: top 0.2s;
 }
 .skip-link:focus { top: 12px; }
+
+/* Palabra del glosario y su nota (Termino.jsx). */
+.termino {
+  padding: 0; border: 0; background: none; cursor: help;
+  font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit;
+  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+}
+.junto { white-space: nowrap; }
+.termino-nota {
+  position: fixed; inset: auto; z-index: 100; margin: 0; width: max-content; max-width: min(300px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid var(--ink-200); border-radius: var(--radius); background: white; box-shadow: var(--shadow-md);
+  font: 400 13.5px/1.55 var(--font-body); color: var(--ink-700); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
+}
+.termino-nota strong { display: block; margin-bottom: 2px; font: inherit; font-weight: 700; color: var(--ink-900); }
 a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visible, [tabindex]:focus-visible {
   outline: 3px solid var(--amber-700); outline-offset: 2px; box-shadow: 0 0 0 2px white;
 }

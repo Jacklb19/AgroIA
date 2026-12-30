@@ -4,6 +4,7 @@ import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -26,7 +27,7 @@ function Balance({ conteo: { revisar, monitorear, sin_evidencia, total }, filas 
       <p className="prior-balance">
         {revisar > 0 ? (
           <><strong>{plural(revisar, "pronóstico", "pronósticos")} de {fmtNum(total, 0)}</strong> {revisar === 1 ? "cumple" : "cumplen"} la
-            regla de «{STATES.revisar.label}»: ni el extremo alto de su rango alcanza el último rendimiento que aceptó el modelo.</>
+            regla de «{STATES.revisar.label}»: ni el extremo alto de su <Termino id="rango">rango</Termino> alcanza el último rendimiento que aceptó el modelo.</>
         ) : (
           <><strong>{total === 1 ? "El único pronóstico" : `Ninguno de los ${fmtNum(total, 0)} pronósticos`}</strong> con ese
             filtro {total === 1 && "no "}cumple la regla de «{STATES.revisar.label}». {filas[0].cambio_pct < 0
@@ -69,7 +70,7 @@ function Fila({ f }) {
         <Dato nombre="Área cosechada">
           {f.area ? <><strong>{numero(f.area.ha)} ha</strong><small>en {f.area.anio}</small></> : <small>Sin dato</small>}
         </Dato>
-        <Dato nombre="Lluvia reciente (SPI-3)">
+        <Dato nombre={<>Lluvia reciente <span className="junto">(<Termino id="spi">SPI-3</Termino>)</span></>}>
           {f.sequia
             ? <><strong>{f.sequia.clase}</strong><small>{signed(f.sequia.spi_3)} en {mesDe(f.sequia.anio, f.sequia.mes)}</small></>
             : <small>Sin dato</small>}
@@ -141,7 +142,7 @@ export default function PagePrioridades() {
               año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
             </p>
             <Descarga href={`/api/prioridades?${new URLSearchParams({ ...filtros, formato: "csv" })}`}>Descargar toda la lista (CSV)</Descarga>
-            <Source>Evaluaciones Agropecuarias Municipales (EVA), UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
+            <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
           </>
         )}
       </div>
