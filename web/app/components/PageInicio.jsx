@@ -4,6 +4,7 @@ import ColombiaMap from "./charts/ColombiaMap";
 import LluviaEnso from "./charts/LluviaEnso";
 import { ENTIDADES, PARA_QUIEN, PROBLEMA, VIDEO } from "./contenido";
 import { Icon } from "./icons";
+import PreciosSemana from "./PreciosSemana";
 import { confianza, lecturaLluvia, porQueAnio } from "./lecturas";
 import { Estado, SectionHead } from "./ui";
 import useConsulta from "./useConsulta";
@@ -153,6 +154,8 @@ export default function PageInicio() {
           </div>
         </section>
       )}
+
+      <PreciosSemana />
 
       {/* ── El problema ──────────────────────────────────────── */}
       <section className="section">

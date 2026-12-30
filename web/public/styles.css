@@ -1123,6 +1123,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
 .precio-pie { margin: 16px 0 0; }
 .precio-pie .panel-foot { margin: 0; }
 .descarga { min-height: 44px; }
+.precios-semana .card-head { align-items: center; }
+.precios-semana .card-head h2 { font-size: 20px; font-weight: 700; }
 .precios-mas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; font-size: 13.5px; color: var(--ink-600); }
 .enlace-serie { color: var(--green-700); text-decoration: underline; text-decoration-color: var(--green-300); text-underline-offset: 3px; }
 .enlace-serie:hover { text-decoration-color: currentColor; }
@@ -1196,6 +1198,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
   .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
   .precio-cambios { gap: 8px; }
+  .precios-semana .card-head { flex-direction: column; align-items: flex-start; }
+  .precios-semana .link-arrow { margin: 0; }
   .precio-cambios > div { padding: 10px; }
   .precio-cambios dd { font-size: 16px; }
   .informe-head .field { width: 100%; }

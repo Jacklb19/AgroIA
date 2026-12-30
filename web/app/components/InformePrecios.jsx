@@ -8,16 +8,15 @@ import useConsulta from "./useConsulta";
 import { cop, signed } from "@/lib/format";
 
 const PERIODOS = [["dia", "Frente al dato anterior"], ["semana", "En una semana"]];
-const VISIBLES = 8;
 
 /* Los que más subieron o bajaron, con el precio de antes y el de ahora. */
-function Movimientos({ titulo, vacio, cambios }) {
+export function Movimientos({ titulo, vacio, cambios, visibles = 8 }) {
   return (
     <div>
       <h3 className="mini-title">{titulo}</h3>
       {!cambios.length && <p className="body-text">{vacio}</p>}
       <ol className="movimientos">
-        {cambios.slice(0, VISIBLES).map((c) => (
+        {cambios.slice(0, visibles).map((c) => (
           <li key={`${c.producto.nombre}-${c.mercado.nombre}`}>
             <span><EnlaceSerie {...c} /><small>{c.mercado.nombre}</small></span>
             <span className="movimiento"><Cambio cambio={c} /><small>de {cop(c.anterior)} a {cop(c.precio)}</small></span>

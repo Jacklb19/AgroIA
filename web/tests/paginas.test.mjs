@@ -498,6 +498,17 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
 
 test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos");
+test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hueco", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/");
+  assert.match(await texto(p, ".precios-semana"), /hasta el \d+ de \w+ de \d{4}[\s\S]*No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  await p.cerrar();
+  for (const caso of ["vacia", "caida"]) {
+    const q = await abrir(caso, "/");
+    assert.equal(await texto(q, ".precios-semana"), null, caso);
+    await q.cerrar();
+  }
+});
+
   await escribir(p, "#d-cultivo", "maiz");
   assert.equal(await texto(p, "[aria-label=Cultivo]"), "Maíz");
   await escribir(p, "#d-cultivo", "xyz");
