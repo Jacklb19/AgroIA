@@ -203,7 +203,7 @@ def exportar(destino: Path) -> dict[str, int]:
     m = tablas["municipio"]
     m["Municipio"] = m["Municipio"].map(titulo)
     m["Departamento"] = m["Departamento"].map(titulo).replace(DEPARTAMENTOS_CORTOS)
-    m["Lugar"] = m["Municipio"] + ", " + m["Departamento"]
+    m["Lugar"] = m["Municipio"].where(m["Municipio"] == m["Departamento"], m["Municipio"] + ", " + m["Departamento"])  # Bogotá no se repite
     if m["Lugar"].duplicated().any():
         raise SystemExit(f"Municipios con el mismo nombre en un departamento: {m.loc[m['Lugar'].duplicated(), 'Lugar'].tolist()}")
     i = tablas["indice_insumos"]

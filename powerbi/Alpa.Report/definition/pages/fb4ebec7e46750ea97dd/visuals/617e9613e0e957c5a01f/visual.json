@@ -154,7 +154,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Rendimiento esperado (t/ha). Con siete años de cosechas, el modelo aún no mide bien este efecto.'"
+                  "Value": "'Rendimiento esperado (t/ha). Con 7 años de cosechas, el modelo aún no mide bien este efecto.'"
                 }
               }
             }

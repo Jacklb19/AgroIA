@@ -31,6 +31,8 @@ COMBINACIONES = [
     ("Clima y sequía", {"Calendario[Año]": 2010, "Municipio[Lugar]": "Espinal, Tolima"}, "oni", {"Calendario[Inicio de mes]": "DATE ( 2020, 1, 1 )"}, set()),
     ("Precios diarios", {"Producto[Producto]": "Papa criolla", "Periodo[Periodo]": "Último año"}, None, {}, set()),
     ("Mercado", {"Calendario[Año]": 2023}, None, {}, set()),
+    ("Mercado", {"Mercado[Mercado]": "Bogotá, D.C., Corabastos"}, None, {}, {"k1", "k3", "k4", "precio"}),  # no publica maíz amarillo: el texto lo dice
+    ("Pronóstico", {}, "historia", {"Calendario[Año]": 2021}, set()),
     ("Mercado", {"Calendario[Año]": 2025}, None, {}, set()),
     ("Insumos", {"Precio de insumo[Departamento]": "Tolima"}, None, {}, set()),
     ("Suelo y censo", {"Municipio[Departamento]": "Tolima"}, "uso", {"Censo[Uso del suelo]": "Bosques"}, set()),

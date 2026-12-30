@@ -279,8 +279,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Pesos por kilo, promedio de los mercados.'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Detalle del precio mensual"
                 }
               }
             }

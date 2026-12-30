@@ -269,7 +269,7 @@ MEDIDAS = {
         "RETURN\n\tIF ( NOT ISEMPTY ( iguales ), ROUND ( DIVIDE ( a - b, b ), 3 ) )",
         "Compara solo los mercados con precio en los dos meses: así no cambia porque entró o salió uno más caro."),
     "Precio frente a hace un año con aviso": ("Mercado", None,
-        "VAR c = [Precio frente a hace un año]\nRETURN\n\tIF ( ISBLANK ( c ), \"Sin dato previo\", FORMAT ( c, \"+0.0%;-0.0%;0.0%\", \"es-CO\" ) )", ""),
+        "VAR c = [Precio frente a hace un año]\nRETURN\n\tIF ( ISBLANK ( c ), IF ( [Mercados con precio] = 0, \"Sin dato\", \"Sin dato previo\" ), FORMAT ( c, \"+0.0%;-0.0%;0.0%\", \"es-CO\" ) )", ""),
     "Mercados en el último mes": ("Mercado", "#,0",
         "VAR m = MAX ( 'Precio mensual'[Fecha] )\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )", "Mercados con precio en el último mes con dato."),
     "Precio mínimo ($/kg)": ("Mercado", "$ #,0", "IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio mínimo] ) )", "Promedio de los mínimos de cada mercado."),
@@ -285,6 +285,9 @@ MEDIDAS = {
     "Toneladas del último mes": ("Mercado", "#,0",
         "VAR m = CALCULATE ( MAX ( Abastecimiento[Fecha] ), REMOVEFILTERS ( Producto ) )\nRETURN\n\tCALCULATE ( [Abastecimiento del cultivo (t)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )",
         "Del último mes con datos de abastecimiento, dentro del año elegido."),
+    "Toneladas con su mes": ("Mercado", None,
+        "VAR t = [Toneladas del último mes]\nVAR m = CALCULATE ( MAX ( Abastecimiento[Fecha] ), REMOVEFILTERS ( Producto ) )\n"
+        "RETURN\n\tIF ( ISBLANK ( t ), \"Sin dato\", FORMAT ( t, \"#,0\", \"es-CO\" ) & \" (\" & FORMAT ( m, \"mmm yyyy\", \"es-CO\" ) & \")\" )", "El abastecimiento se publica con más atraso que los precios: el mes puede ser otro."),
 
     # Insumos
     "Último mes del insumo": ("Insumos", MES, "CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), REMOVEFILTERS ( Calendario ) )", ""),
@@ -396,7 +399,8 @@ MEDIDAS = {
     "Detalle de los casos por revisar": ("Textos", None,
         "IF ( [Casos por revisar] = 0, \"Ningún pronóstico cumple la regla con este lugar y cultivo.\", \"Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral.\" )", ""),
     "Detalle del rendimiento": ("Textos", None,
-        "IF ( ISBLANK ( [Esperado en el primer año (t/ha)] ), \"Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.\", \"Toneladas por hectárea.\" )", ""),
+        "SWITCH ( TRUE (), CALCULATE ( [Pronósticos], REMOVEFILTERS ( Cultivo ) ) = 0, \"Este municipio no tiene pronósticos. Elige otro municipio.\",\n"
+        "\tISBLANK ( [Esperado en el primer año (t/ha)] ), \"Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.\", \"Toneladas por hectárea.\" )", ""),
     "Cultivo de los puntos": ("Textos", None, "SELECTEDVALUE ( Cultivo[Cultivo], \"Maíz\" )", "Mezclar cultivos en una misma nube de puntos no es comparable: sin elección, muestra maíz."),
     "Título de los puntos": ("Textos", None, "[Cultivo de los puntos] & \": real y pronosticado en cada municipio\"", ""),
     "Título del mapa de producción": ("Textos", None,
@@ -404,14 +408,23 @@ MEDIDAS = {
     "Título del mapa de suelo": ("Textos", None, "\"Suelo apto para \" & [Cultivo en minúscula]", ""),
     "Título del rendimiento": ("Textos", None, "\"Rendimiento de \" & [Cultivo en minúscula] & \" en \" & [Lugar elegido]", ""),
     "Título del precio": ("Textos", None, "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nRETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 )", ""),
+    # Sin filas, Power BI calcula el subtítulo sin ningún mes: por eso no puede contar los otros mercados.
+    "Detalle del precio mensual": ("Textos", None,
+        "VAR anio = ISFILTERED ( Calendario[Año] )\n"
+        "RETURN\n\tSWITCH ( TRUE (),\n"
+        "\t\t[Mercados con precio] = 0 && ISFILTERED ( Mercado[Mercado] ), \"Este mercado no publica ese producto\" & IF ( anio, \" en el año elegido. Prueba otro año o mira en las barras cuáles sí.\", \". Las barras muestran cuáles sí.\" ),\n"
+        "\t\t[Mercados con precio] = 0, \"Ese producto no tiene precio en el año elegido.\",\n"
+        "\t\tHASONEVALUE ( Mercado[Mercado] ), \"Pesos por kilo.\", \"Pesos por kilo, promedio de los mercados.\" )", ""),
     "Título del precio diario": ("Textos", None,
         "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nVAR m = SELECTEDVALUE ( Mercado[Mercado] )\n"
         "RETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 ) & IF ( NOT ISBLANK ( m ), \" en \" & m )", ""),
     "Detalle del precio diario": ("Textos", None,
-        "VAR a = [Error del modelo de precios]\nVAR r = [Error de repetir el último precio]\n"
-        "RETURN\n\tIF ( ISBLANK ( [Último día con precio] ), \"Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.\", \"Pesos por kilo. Último precio: \" & FORMAT ( [Último día con precio], \"d \\d\\e mmmm\", \"es-CO\" ) & \".\"\n"
-        "\t\t& SWITCH ( TRUE (), ISBLANK ( a ), \"\",\n"
-        "\t\t\t[Días con modelo] = 0, \" Se espera el último precio: el modelo no lo mejoró lo suficiente (error de \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" frente a \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \").\",\n"
+        "VAR a = [Error del modelo de precios]\nVAR r = [Error de repetir el último precio]\nVAR u = [Último día con precio]\nVAR d = [Días sin precio]\n"
+        "RETURN\n\tIF ( ISBLANK ( u ), \"Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.\", \"Pesos por kilo. Último precio: \" & FORMAT ( u, \"d \\d\\e mmmm \\d\\e yyyy\", \"es-CO\" ) & \".\"\n"
+        "\t\t& SWITCH ( TRUE (),\n"
+        "\t\t\t[Método a diez días] = \"Sin pronóstico\", IF ( d >= 8, \" Van \" & FORMAT ( d, \"#,0\", \"es-CO\" ) & \" días sin precio de este producto en este mercado: por eso no hay pronóstico.\", \" No hay pronóstico de este producto en este mercado.\" ),\n"
+        "\t\t\tISBLANK ( a ), \"\",\n"
+        "\t\t\t[Días con modelo] = 0, \" Se espera el último precio: el modelo no lo mejoró\" & IF ( a < r, \" lo suficiente\" ) & \" (error de \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" frente a \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \").\",\n"
         "\t\t\t\" Error medio en la prueba: \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" con el modelo y \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \" repitiendo el último precio.\" ) )", ""),
     "Detalle del rango de precios": ("Textos", None,
         "\"Pesos por kilo. El rango busca contener el precio 8 de cada 10 veces; en la prueba lo logró \" & FORMAT ( [Cobertura del rango de precios] * 10, \"0\" ) & \".\"", ""),
@@ -419,11 +432,11 @@ MEDIDAS = {
     "Último rendimiento con año": ("Textos", None,
         "IF ( NOT ISBLANK ( [Último rendimiento (t/ha)] ), FORMAT ( [Último rendimiento (t/ha)], \"#,0.00\", \"es-CO\" ) & \" (\" & [Año del último rendimiento] & \")\", \"Sin dato\" )", ""),
     "Rendimiento con aviso": ("Textos", None,
-        "SWITCH ( TRUE (), NOT HASONEVALUE ( Cultivo[Cultivo] ), \"Elige un cultivo\", ISBLANK ( [Rendimiento (t/ha)] ), \"Sin cosecha\", FORMAT ( [Rendimiento (t/ha)], \"#,0.00\", \"es-CO\" ) )", ""),
+        "SWITCH ( TRUE (), NOT HASONEVALUE ( Cultivo[Cultivo] ), \"Elige un cultivo\", ISEMPTY ( 'Producción' ), \"Sin dato\", ISBLANK ( [Rendimiento (t/ha)] ), \"Sin cosecha\", FORMAT ( [Rendimiento (t/ha)], \"#,0.00\", \"es-CO\" ) )", ""),
     "Color de la lluvia": ("Textos", None,
         "VAR s = [SPI-3]\nRETURN\n\tSWITCH ( TRUE (), ISBLANK ( s ), \"#eceef1\", s <= -2, \"#8c3b0a\", s <= -1, \"#d97706\", s < 1, \"#e3e5e9\", s < 2, \"#7aa9d4\", \"#1d4f8a\" )", ""),
     "Color de la producción": ("Textos", None,
-        "VAR p = [Producción (t)]\nRETURN\n\tSWITCH ( TRUE (), p <= 0, \"#e5e7eb\", p < 1000, \"#b7dcc5\", p < 10000, \"#7fbd98\", p < 100000, \"#4a9a6c\", p < 1000000, \"#1a7a4a\", \"#0b3d23\" )", ""),
+        "VAR p = [Producción (t)]\nRETURN\n\tSWITCH ( TRUE (), p <= 0, \"#eceef1\", p < 1000, \"#a3d4b5\", p < 10000, \"#69b188\", p < 100000, \"#3a8a5d\", p < 1000000, \"#17643b\", \"#08301b\" )", ""),
     "Color del suelo apto": ("Textos", None,
         "VAR a = [Suelo apto (%)]\nRETURN\n\tSWITCH ( TRUE (), ISBLANK ( a ), \"#a9b0bb\", a < 5, \"#e3e5e9\", a < 25, \"#c5e0cf\", a < 50, \"#7db894\", a < 75, \"#3b8f60\", \"#12502f\" )", ""),
 }
