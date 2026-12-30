@@ -156,6 +156,7 @@ Con cifras inventadas, **no son evidencia del concurso**. Cada archivo trae la p
 - [`prediccion-disponible.json`](ejemplos/prediccion-disponible.json)
 - [`prediccion-sin-datos.json`](ejemplos/prediccion-sin-datos.json)
 - [`prediccion-falla-bd.json`](ejemplos/prediccion-falla-bd.json)
+- [`insumo-serie.json`](ejemplos/insumo-serie.json)
 
 Las pruebas los comparan con la API real, así que no pueden quedar desactualizados. Para reproducirlos en la interfaz:
 
@@ -170,7 +171,7 @@ La semilla trae los cuatro casos para maíz: Espinal (`monitorear`), Saldaña (`
 
 En la semilla son sintéticos todos los rendimientos, el clima, los precios y las métricas. Son reales los códigos, nombres y coordenadas aproximadas de los municipios.
 
-Los precios de cada día dependen de la fecha de hoy, así que las pruebas de la web los reemplazan por los de `web/tests/precios.sql`, también sintéticos. Solo lo hacen en una base que tenga la semilla.
+Los precios de cada día dependen de la fecha de hoy, así que no tienen ejemplo. Las pruebas de la web reemplazan los precios diarios y los de insumos por los de `web/tests/precios.sql`, también sintéticos. Solo lo hacen en una base que tenga la semilla.
 
 ## Pruebas
 

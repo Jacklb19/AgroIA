@@ -65,9 +65,12 @@ test("la prueba de humo pasa con la base disponible", async () => {
 
 test("los ejemplos del contrato son respuestas reales de la API", async () => {
   const archivos = readdirSync(EJEMPLOS).filter((f) => f.endsWith(".json"));
-  assert.deepEqual(archivos.sort(), ["prediccion-disponible.json", "prediccion-falla-bd.json", "prediccion-sin-datos.json"]);
+  assert.deepEqual(archivos.sort(), ["insumo-serie.json", "prediccion-disponible.json", "prediccion-falla-bd.json", "prediccion-sin-datos.json"]);
   await cumpleEjemplo("prediccion-disponible.json");
   await cumpleEjemplo("prediccion-sin-datos.json");
+  const { ruta, estado, respuesta } = ejemplo("insumo-serie.json");
+  const r = await pedir(ruta);
+  assert.deepEqual([r.estado, r.cuerpo], [estado, respuesta]);
 });
 
 test("los cuatro municipios del piloto cubren cada estado", async () => {

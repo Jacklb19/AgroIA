@@ -130,7 +130,7 @@ BEGIN
 
     -- Insumos. Urea: en Tolima sube mil pesos cada mes, en Valle se reporta cada tres y en Antioquia dejó de reportarse. Jornal: un
     -- solo precio. Fumigadora: meses sueltos. Fungicida: ya no se vende.
-    DELETE FROM fact_precio_insumo_departamento; DELETE FROM dim_insumo;
+    TRUNCATE fact_precio_insumo_departamento, dim_insumo RESTART IDENTITY;
     INSERT INTO dim_insumo (tipo_insumo, nombre_insumo, presentacion) VALUES
         ('fertilizante', 'Urea sintética', 'bulto por 50 kilogramos'), ('jornal', 'Jornal agrícola, sin alimentación', 'No aplica'),
         ('elemento agropecuario', 'Fumigadora plástica manual de veinte litros con lanza telescópica, boquilla doble y correas acolchadas', 'unidad'),
