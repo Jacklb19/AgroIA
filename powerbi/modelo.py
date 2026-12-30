@@ -411,7 +411,7 @@ MEDIDAS = {
     # Sin filas, Power BI calcula el subtítulo sin ningún mes: para contar los otros mercados hay que quitar ese filtro.
     "Mercados en las barras": ("Mercado", "#,0",
         "VAR m = CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )\n"
-        "RETURN\n\tCALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] >= EDATE ( m, -3 ) )",
+        "RETURN\n\tCALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] > EDATE ( m, -3 ) )",
         "Mercados con precio del producto en los últimos tres meses, dentro del año elegido."),
     "Detalle del precio mensual": ("Textos", None,
         "VAR anio = ISFILTERED ( Calendario[Año] )\n"

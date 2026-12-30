@@ -1055,7 +1055,7 @@ table Medidas
 	measure 'Mercados en las barras' =
 			VAR m = CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )
 			RETURN
-				CALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] >= EDATE ( m, -3 ) )
+				CALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] > EDATE ( m, -3 ) )
 		formatString: #,0
 		displayFolder: Mercado
 		lineageTag: 4ae339b1-602b-58ed-a9b2-253cfd854523
