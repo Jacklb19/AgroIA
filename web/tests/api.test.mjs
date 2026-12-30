@@ -326,6 +326,11 @@ test("el CSV abre bien en Excel en español y trae toda la tabla, no solo lo que
     assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], "sin la marca BOM, Excel daña las tildes");
     return bytes.toString("utf8").slice(1).trimEnd().split("\r\n");
   };
+  const prioridades = await descargar("/api/prioridades?limite=1&anio=2027&formato=csv");
+  assert.equal(prioridades.length, 1 + 9, "trae todas las que tienen prioridad");
+  assert.match(prioridades[0], /^Orden;Prioridad;Código DIVIPOLA \(cinco dígitos\);Municipio;/);
+  assert.match(prioridades[1], /^1;Priorizar revisión;73671;Saldaña;Tolima;Maíz;2027;[\d,]+;[\d,]+;[\d,]+;[\d,]+;\d{4};-31,1;/);
+
   const lista = await descargar("/api/precios?limite=1&formato=csv");
   assert.equal(lista.length, 1 + 8);
   assert.match(lista[0], /^Producto;Grupo;Mercado;Departamento;Fecha del precio;Precio mayorista \(COP\/kg\);/);

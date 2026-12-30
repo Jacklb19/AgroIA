@@ -4,7 +4,7 @@ import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
-import { AvisoEnlace, Estado, Filtro, SectionHead, Source } from "./ui";
+import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
 import { fmtNum, signed } from "@/lib/format";
@@ -140,6 +140,7 @@ export default function PagePrioridades() {
               reciente son contexto: no cambian el orden ni entran en la regla. La lluvia es la del último mes con datos, no la del
               año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
             </p>
+            <Descarga href={`/api/prioridades?${new URLSearchParams({ ...filtros, formato: "csv" })}`}>Descargar toda la lista (CSV)</Descarga>
             <Source>Evaluaciones Agropecuarias Municipales (EVA), UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
           </>
         )}

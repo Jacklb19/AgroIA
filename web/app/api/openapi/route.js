@@ -94,10 +94,10 @@ const SPEC = {
       tags: ["Pronóstico"], summary: "Qué pronósticos revisar primero: los que cumplen la regla de prioridad y luego los de mayor caída esperada",
       parameters: [
         q("departamento", "Departamento; si falta, todo el país", DEPTO), q("cultivo", "id_cultivo; si falta, todos", entero),
-        q("anio", "Año del pronóstico; si falta, todos", ANIO), q("limite", "Cuántas filas", { ...entero, minimum: 1, maximum: 100, default: 20 }),
+        q("anio", "Año del pronóstico; si falta, todos", ANIO), q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 100, default: 20 }), FORMATO,
       ],
       responses: {
-        "200": con("Un pronóstico neutral por fila. Es un orden, no un puntaje: el área y la lluvia reciente son contexto y no lo cambian", objeto({
+        "200": conCsv("Un pronóstico neutral por fila. Es un orden, no un puntaje: el área y la lluvia reciente son contexto y no lo cambian", objeto({
           fromDB: DE_BD,
           conteo: {
             ...objeto({ revisar: entero, monitorear: entero, sin_evidencia: entero, total: entero }),

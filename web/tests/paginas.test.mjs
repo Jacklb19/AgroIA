@@ -301,6 +301,8 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   assert.doesNotMatch(await texto(p, "main"), /sequía observada/i);
   assert.match(await texto(p, ".prior-fila"), /Maíz en Saldaña[\s\S]*Priorizar revisión[\s\S]*4,50 t\/ha[\s\S]*en 2025[\s\S]*−31,1 %/);
   await revisar(p, "prioridades filtradas");
+  const descarga = await p.evaluar(() => document.querySelector(".descarga").getAttribute("href"));
+  assert.equal(descarga, `/api/prioridades${await p.evaluar(() => location.search)}&formato=csv`, "se descarga lo que se está viendo");
 
   await pulsar(p, ".prior-fila a");
   assert.equal(await p.evaluar(() => location.pathname + location.search), "/prediccion?municipio=73671&cultivo=1&anio=2027");
@@ -496,8 +498,6 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
   await q.cerrar();
 });
 
-test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/datos");
 test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hueco", { skip: omitir }, async () => {
   const p = await abrir("datos", "/");
   assert.match(await texto(p, ".precios-semana"), /hasta el \d+ de \w+ de \d{4}[\s\S]*No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
@@ -509,6 +509,8 @@ test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hu
   }
 });
 
+test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
   await escribir(p, "#d-cultivo", "maiz");
   assert.equal(await texto(p, "[aria-label=Cultivo]"), "Maíz");
   await escribir(p, "#d-cultivo", "xyz");

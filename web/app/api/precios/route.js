@@ -1,4 +1,4 @@
-import { CACHE_5_MIN, entero, opcion, parametros, quiereCsv, ruta } from "@/lib/api";
+import { CACHE_5_MIN, codigoDepartamento, entero, opcion, parametros, quiereCsv, ruta } from "@/lib/api";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
 import { ErrorEntrada } from "@/lib/errores";
@@ -53,10 +53,7 @@ export const GET = ruta("precios", async (request) => {
   const q = parametros(request);
   const buscar = (q.get("buscar") || "").trim();
   if (buscar.length > 100) throw new ErrorEntrada("buscar admite hasta 100 caracteres.");
-  const departamento = q.get("departamento") || null;
-  if (departamento && !/^\d{2}$/.test(departamento)) {
-    throw new ErrorEntrada("departamento debe ser el código DIVIPOLA de dos dígitos, enviado como texto.");
-  }
+  const departamento = codigoDepartamento(q.get("departamento"));
   const orden = opcion(q.get("orden"), "orden", Object.keys(ORDENES));
   const enCsv = quiereCsv(q);
   const numero = (nombre, limites) => (q.get(nombre) ? entero(q.get(nombre), nombre, limites) : null);

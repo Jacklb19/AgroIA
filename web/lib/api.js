@@ -81,6 +81,12 @@ export function divipola(valor, nombre = "id_municipio") {
   return texto;
 }
 
+/* Código de departamento de un filtro; null si no se pide. */
+export function codigoDepartamento(valor) {
+  if (valor && !/^\d{2}$/.test(valor)) throw new ErrorEntrada("departamento debe ser el código DIVIPOLA de dos dígitos, enviado como texto.");
+  return valor || null;
+}
+
 export function entero(valor, nombre, { min = 1, max = 2_147_483_647 } = {}) {
   const texto = ["string", "number"].includes(typeof valor) ? String(valor).trim() : "";
   const n = /^\d{1,10}$/.test(texto) ? Number(texto) : NaN;
