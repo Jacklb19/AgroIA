@@ -4,7 +4,8 @@ Precios mayoristas de cada día (SIPSA, DANE): carga, pronóstico a diez días h
   python run_prices.py                      lo que haya nuevo; es lo que corre cada día hábil
   python run_prices.py --mode historial     todo el historial, desde febrero de 2020 (descarga unos 300 MB)
   python run_prices.py --mode pronostico    repite la validación del modelo y el pronóstico
-  python run_prices.py --mode informe       rehace el informe del último día
+  python run_prices.py --mode informe       rehace los informes guardados y el del último día
+  python run_prices.py --mode catalogo      pone al día el catálogo de fuentes con lo que ya está cargado
 
 El boletín en Excel sale primero y trae menos mercados. El servicio web los trae todos, con mínimo y máximo, pero solo entrega
 el historial completo: se descarga cuando va por detrás del boletín y una vez por semana, para recoger las correcciones del DANE.
@@ -23,9 +24,8 @@ from config.precios import SIN_MERCADO
 from extract.extract_sipsa import extract_precios_diarios
 from extract.extract_sipsa_diario import buscar_boletin, extract_boletin
 from load.db import get_engine, init_schema
-from load.fuentes import registrar
 from load.ingest_log import BOLETIN, INFORME, PRONOSTICO, SERVICIO_WEB, pendiente, registrar_etapa, ultima_correcta
-from load.load_precios import cargar_precios, ultima_fecha
+from load.load_precios import actualizar_catalogo, cargar_precios, ultima_fecha
 from utils.alertas import enviar_alerta
 
 logger = logging.getLogger("precios")
@@ -58,10 +58,8 @@ def cargar_servicio_web(engine, desde: date | None = None):
     """Descarga todo el historial y carga lo publicado a partir de `desde` (sin fecha, todo)."""
     with registrar_etapa(engine, SERVICIO_WEB, f"desde {desde}" if desde else HISTORIAL) as etapa:
         precios = limpiar_diarios(extract_precios_diarios())
-        ultimo = precios["fecha"].max()
-        etapa.fecha_dato = ultimo.date()
+        etapa.fecha_dato = precios["fecha"].max().date()
         etapa.filas = cargar_precios(engine, precios[precios["fecha"] >= str(desde)] if desde else precios, "soap")
-        registrar(engine, "SIPSA-DIARIO", precios, f"{precios['fecha'].min():%Y-%m-%d} a {ultimo:%Y-%m-%d}", ["producto", "mercado", "fecha"])
 
 
 def actualizar_servicio_web(engine, esperado: date, ahora: datetime):
@@ -81,11 +79,15 @@ def pronosticar(engine, revalidar: bool = False):
         etapa.filas = len(calcular(engine, revalidar))
 
 
-def informar(engine):
-    from models.informe_precios import generar_informe
+def informar(engine, rehacer: bool = False):
+    """El informe del último día y, con `rehacer`, también los que ya estaban: hace falta si cambia cómo se calculan."""
+    from models.informe_precios import generar_informe, informes_guardados
 
     with registrar_etapa(engine, INFORME) as etapa:
         etapa.fecha_dato = ultima_fecha(engine)
+        for fecha in informes_guardados(engine) if rehacer else []:
+            if fecha != etapa.fecha_dato:
+                generar_informe(engine, fecha)
         etapa.filas = generar_informe(engine, etapa.fecha_dato)["cobertura"]["series_con_dato"]
 
 
@@ -104,6 +106,7 @@ def actualizar(engine, ahora: datetime) -> list[str]:
     # Sin boletín se espera el último día de mercado. Si fue festivo y no hubo precios, a lo sumo se descarga una vez de más.
     esperado = boletin or np.busday_offset(hoy, 0, roll="backward", holidays=SIN_MERCADO).item()
     intentar("servicio web", actualizar_servicio_web, engine, esperado, ahora)
+    intentar("catálogo", actualizar_catalogo, engine)
     if intentar("pronóstico", pendiente, engine, PRONOSTICO):
         intentar("pronóstico", pronosticar, engine)
     if intentar("informe", pendiente, engine, INFORME):
@@ -117,7 +120,7 @@ def actualizar(engine, ahora: datetime) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Precios mayoristas de cada día")
-    parser.add_argument("--mode", choices=["diario", "historial", "pronostico", "informe"], default="diario")
+    parser.add_argument("--mode", choices=["diario", "historial", "pronostico", "informe", "catalogo"], default="diario")
     modo = parser.parse_args(argv).mode
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     try:
@@ -127,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
             problemas = actualizar(engine, datetime.now(timezone.utc))
         else:
             problemas = []
-            {"historial": cargar_servicio_web, "pronostico": lambda e: pronosticar(e, revalidar=True), "informe": informar}[modo](engine)
+            {"historial": lambda e: (cargar_servicio_web(e), actualizar_catalogo(e)),
+             "pronostico": lambda e: pronosticar(e, revalidar=True), "informe": lambda e: informar(e, rehacer=True),
+             "catalogo": actualizar_catalogo}[modo](engine)
     except Exception as exc:
         logger.exception("No se pudo terminar")
         problemas = [f"{type(exc).__name__}: {exc}"]

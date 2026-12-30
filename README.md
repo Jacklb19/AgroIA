@@ -11,7 +11,7 @@ Proyecto del equipo **SUMAK**, Universidad Cooperativa de Colombia, para la Huaw
 ## El problema
 
 - **El clima cambia rápido y la información llega dispersa.** Producción, lluvia, suelo, precios e insumos están en portales distintos, con formatos y códigos distintos. Cruzarlos a mano para un municipio toma horas.
-- **El Niño está activo.** El índice oceánico de la NOAA llegó a +2,73 °C en el trimestre de septiembre a noviembre de 2026, y el [IDEAM lo clasifica entre fuerte y muy fuerte](https://www.portafolio.co/economia/gobierno/ideam-confirma-oficialmente-presencia-del-fenomeno-de-el-nino-en-colombia-con-intensidad-entre-fuerte-y-muy-fuerte-504147). En noviembre, **675 de los 1.122 municipios** acumulaban tres meses de lluvia por debajo de lo normal (SPI-3 ≤ −1).
+- **El Niño está activo.** El índice oceánico de la NOAA llegó a +2,73 °C en el trimestre de septiembre a noviembre de 2026, y el [IDEAM lo clasifica entre fuerte y muy fuerte](https://www.portafolio.co/economia/gobierno/ideam-confirma-oficialmente-presencia-del-fenomeno-de-el-nino-en-colombia-con-intensidad-entre-fuerte-y-muy-fuerte-504147). En noviembre, **675 de los 1.122 municipios** estaban en sequía por la lluvia de los últimos tres meses (SPI-3 ≤ −1).
 - **Un solo número no basta para decidir.** Un pronóstico sin rango, sin fecha y sin fuente no le sirve a quien tiene que justificar una visita técnica.
 
 ## Qué hace

@@ -15,6 +15,7 @@ from clean.clean_precios import CIUDAD, cultivo_de
 from utils.texto import clave
 
 from .db import _filas, upsert
+from .fuentes import anotar
 from .load_dimensions import load_dim_central_abastos
 from .load_facts import _unir
 
@@ -32,6 +33,22 @@ WHERE (EXCLUDED.fuente = 'soap' OR f.fuente = 'excel')
   AND (f.precio_min_kg, f.precio_max_kg, f.precio_prom_kg, f.fuente)
       IS DISTINCT FROM (EXCLUDED.precio_min_kg, EXCLUDED.precio_max_kg, EXCLUDED.precio_prom_kg, EXCLUDED.fuente)
 RETURNING 1
+"""
+
+
+# Lo que hay en la tabla, para el catálogo. La huella se calcula por días: así no hace falta traer ni juntar todas las filas.
+RESUMEN = """
+WITH dias AS (
+    SELECT f.fecha, COUNT(*) AS filas, COUNT(p.grupo) AS grupo, COUNT(c.id_municipio) AS municipio, COUNT(f.precio_min_kg) AS minimo,
+           COUNT(f.precio_max_kg) AS maximo, MAX(f.ingested_at) AS llegada,
+           sha256(convert_to(string_agg(ROW(p.nombre_normalizado, c.nombre_central, f.precio_min_kg, f.precio_max_kg, f.precio_prom_kg)::text,
+                                        E'\\n' ORDER BY p.nombre_normalizado COLLATE "C", c.nombre_central COLLATE "C"), 'UTF8')) AS huella
+    FROM fact_precio_diario f JOIN dim_producto_precio p USING (id_producto) JOIN dim_central_abastos c USING (id_central)
+    GROUP BY f.fecha)
+SELECT SUM(filas)::int AS filas, MIN(fecha) AS desde, MAX(fecha) AS hasta, (MAX(llegada) AT TIME ZONE 'America/Bogota')::date AS llegada,
+       SUM(grupo)::int AS grupo, SUM(municipio)::int AS id_municipio, SUM(minimo)::int AS precio_min, SUM(maximo)::int AS precio_max,
+       encode(sha256(string_agg(huella, ''::bytea ORDER BY fecha)), 'hex') AS sha256
+FROM dias
 """
 
 
@@ -76,6 +93,22 @@ def cargar_precios(engine, precios: pd.DataFrame, fuente: str) -> int:
         cambiadas = len(execute_values(cur, INSERTAR, filas, page_size=LOTE, fetch=True))
     logger.info("fact_precio_diario (%s): %s filas leídas, %s nuevas o distintas", fuente, len(filas), cambiadas)
     return cambiadas
+
+
+def actualizar_catalogo(engine):
+    """
+    Anota en fuente_dato lo que hay en fact_precio_diario. Los precios llegan por el boletín y por el servicio web: contar solo
+    lo de una descarga dejaría el catálogo por detrás de los datos.
+    """
+    with engine.connect() as conn:
+        r = conn.execute(text(RESUMEN)).mappings().one()
+    if not r["filas"]:
+        return
+    completas = dict.fromkeys(("producto", "mercado", "fecha", "precio_promedio"), 100.0)
+    parciales = {c: round(100 * r[c] / r["filas"], 2) for c in ("grupo", "id_municipio", "precio_min", "precio_max")}
+    anotar(engine, "SIPSA-DIARIO", f"{r['desde']} a {r['hasta']}", r["filas"], r["sha256"],
+           {"completitud_pct": completas | parciales, "duplicados": 0}, descarga=r["llegada"])
+    logger.info("Catálogo: %s precios, del %s al %s", r["filas"], r["desde"], r["hasta"])
 
 
 def ultima_fecha(engine, fuente: str | None = None) -> date | None:

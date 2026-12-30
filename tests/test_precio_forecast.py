@@ -1,5 +1,7 @@
 """Pronóstico e informe de los precios diarios, sobre series inventadas. Sin red ni base de datos."""
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -7,7 +9,7 @@ import pytest
 
 import models.train_precio_forecast as tf
 from load.db import ErrorCarga
-from models.informe_precios import LISTAS, calcular_informe
+from models.informe_precios import ANTERIOR, LISTAS, SEMANA, calcular_informe
 
 
 def _historia(dias=320, series=((1, 10), (2, 10), (1, 20)), huecos=0.0):
@@ -173,7 +175,7 @@ def test_informe_del_dia(informe):
     (brecha,) = informe["brecha_entre_mercados"]                             # los demás se venden en menos de tres mercados
     assert (brecha["mas_barato"]["precio"], brecha["mas_caro"]["precio"], brecha["brecha_pct"]) == (2200, 4000, 81.8)
     (atipico,) = informe["atipicos"]
-    assert atipico["producto"] == "Lulo" and atipico["z"] > 3 and atipico["promedio_30d"] == 1010
+    assert atipico["producto"] == "Lulo" and atipico["z"] > 3 and atipico["promedio_45d"] == 1010
     narino = next(d for d in informe["por_departamento"] if d["departamento"] == "NARIÑO")
     assert (narino["series"], narino["suben_dia"], narino["bajan_dia"]) == (2, 1, 1)
 
@@ -186,3 +188,22 @@ def test_sin_precios_ese_dia_el_informe_queda_vacio():
 def test_un_precio_viejo_no_sirve_para_medir_el_cambio_del_dia():
     informe = calcular_informe(_precios((1, "Papa criolla", {0: 2000, 20: 1000})), HOY)
     assert informe["mayores_subidas_dia"] == informe["mayores_subidas_7d"] == []
+
+
+def test_atipicos_salen_todos_y_se_comparan_con_los_45_dias_anteriores():
+    previos = {50: 90_000} | {d: 1000 + 100 * (d % 2) for d in range(1, 46)}
+    informe = calcular_informe(_precios(*[(1 + i % 3, f"Producto {i}", {0: 3000 + 100 * i} | previos) for i in range(12)]), HOY)
+    assert [f["producto"] for f in informe["atipicos"]] == [f"Producto {i}" for i in range(11, -1, -1)]    # del más alejado al menos
+    assert {f["promedio_45d"] for f in informe["atipicos"]} == {1051}                                      # ni el de hoy ni el de hace 50 días
+
+
+def test_un_mercado_que_reporta_cada_semana_si_tiene_dato_anterior():
+    informe = calcular_informe(_precios((1, "Papa criolla", {0: 2200, 7: 2000}), (2, "Papa criolla", {0: 2200, 8: 2000})), HOY)
+    assert [(f["mercado"], f["var_pct"]) for f in informe["mayores_subidas_dia"]] == [("Pasto, El Potrerillo", 10.0)]
+    assert sum(d["suben_dia"] for d in informe["por_departamento"]) == 1
+
+
+def test_el_informe_y_la_lista_de_la_web_comparan_con_los_mismos_dias():
+    lista = (Path(__file__).parents[1] / "web" / "lib" / "precios.js").read_text(encoding="utf-8")
+    plazos = {nombre: (int(hasta), int(desde)) for nombre, desde, hasta in re.findall(r"(HACE_\w+) = antes\((\d+), (\d+)\)", lista)}
+    assert (plazos["HACE_UN_DIA"], plazos["HACE_UNA_SEMANA"]) == (ANTERIOR, SEMANA)

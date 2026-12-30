@@ -363,11 +363,18 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
   assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/precios?orden=sube&departamento=73&formato=csv");
   await revisar(p, "precios filtrados");
 
+  const pestana = () => p.evaluar(() => document.title);
+  const deLaLista = await pestana();
   await pulsar(p, ".enlace-serie", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  assert.equal(await pestana(), "Papa parda en Central sintética · Alpa");
   await p.evaluar(() => history.back());
   await conDireccion(p, "/precios?orden=sube&departamento=73");
   assert.equal((await filas())[0], primera);
+  assert.equal(await pestana(), deLaLista);
+  await p.evaluar(() => history.forward());
+  await p.reposo();
+  assert.equal(await pestana(), "Papa parda en Central sintética · Alpa");
   await p.cerrar();
 });
 
@@ -375,6 +382,17 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
   const p = await abrir("datos", "/precios?grupo=Nada&mercado=999&buscar=papa");
   assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un grupo y un mercado con precios recientes\. Quitamos esos filtros\.$/);
   await conDireccion(p, "/precios?buscar=papa");
+
+  /* El mercado existe, pero queda en otro departamento: el selector no lo mostraría y el filtro seguiría activo. */
+  const { mercados } = await fetch(`${web.datos.url}/api/precios/filtros`).then((r) => r.json());
+  await p.ir(`${web.datos.url}/precios?departamento=73&mercado=${mercados.find((m) => m.departamento === "63").id}`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un mercado de ese departamento con precios recientes\. Quitamos ese filtro\.$/);
+  await conDireccion(p, "/precios?departamento=73");
+  assert.match(await texto(p, ".precios-resumen"), /^3 precios de 3 productos en 1 mercado\./);
+  await p.ir(`${web.datos.url}/precios?departamento=99&mercado=${mercados[0].id}`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un departamento con precios recientes\. Quitamos ese filtro\.$/);
+  await conDireccion(p, `/precios?mercado=${mercados[0].id}`);
+
   for (const ruta of ["/precios/serie?producto=1&mercado=99999", "/precios/serie?producto=1", "/precios/serie?producto=x&mercado=1"]) {
     await p.ir(web.datos.url + ruta);
     assert.equal(await texto(p, "h1"), "Precio de un producto", ruta);
@@ -383,6 +401,9 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
   }
   await p.cerrar();
 });
+
+/* En cuántos pedazos quedó dibujada la línea de lo reportado. */
+const trazos = (p) => p.evaluar(() => document.querySelector(".precio-chart path:not([stroke-dasharray])").getAttribute("d").match(/M/g).length);
 
 test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
   const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
@@ -405,6 +426,8 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
 
   await pulsar(p, ".chip", "1 año");
   await conDireccion(p, `${ruta("Papa parda")}&dias=365`);
+  assert.equal(await trazos(p), 1);
+  assert.doesNotMatch(await texto(p, ".precio-chart"), /La línea se corta/);
   await revisar(p, "serie de un año");
 
   await p.ir(web.datos.url + ruta("Tomate chonto"));
@@ -413,6 +436,16 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
   await p.ir(web.datos.url + ruta("Ñame espino"));
   assert.match(await texto(p, "main"), /Solo hay un precio en este periodo[\s\S]*No hay pronóstico de este producto en este mercado/);
   await revisar(p, "serie de un solo precio");
+
+  /* La uchuva dejó de reportarse hace dos meses: se dice de ese mercado, no del boletín. */
+  const [{ id_producto: uchuva }] = await consultar("SELECT id_producto FROM dim_producto_precio WHERE nombre = 'Uchuva'");
+  await p.ir(`${web.datos.url}/precios/serie?producto=${uchuva}&mercado=${filas[0].mercado.id}`);
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".notice-bar").length), 1);
+  assert.match(await texto(p, ".notice-bar"),
+    /^Este mercado no reporta este producto desde el \d+ de \w+ de \d{4}\. El último boletín es del \d+ de \w+ de \d{4}\.$/);
+  assert.equal(await trazos(p), 2, "une los precios de cada semana, pero no 26 días sin precio");
+  assert.match(await texto(p, ".precio-chart"), /La línea se corta donde pasaron más de tres semanas sin precio\./);
+  await revisar(p, "serie que se dejó de reportar");
   await p.cerrar();
 });
 
@@ -444,8 +477,18 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await pulsar(p, ".movimientos a", "Quindío");
   assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
   await revisar(p, "un insumo con un solo precio");
+  assert.equal(await p.evaluar(() => document.title), "Urea sintética en Quindío · Alpa");
   await escribir(p, "#is-depto", "05");
+  assert.equal(await p.evaluar(() => document.title), "Urea sintética en Antioquia · Alpa");
   assert.match(await texto(p, ".precio-hoy"), /Antioquia, junio de 2024[\s\S]*No hay precio del mismo mes del año anterior/);
+  await p.cerrar();
+});
+
+test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
+    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos", "1"],
+  ]);
   await p.cerrar();
 });
 
@@ -457,7 +500,8 @@ test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { ski
   assert.equal(await p.evaluar(() => document.querySelector(".precio-chart")), null, "sin departamento no se elige uno por la persona");
   await escribir(p, "#is-depto", "76");
   await conDireccion(p, `/precios/insumos/serie?insumo=${id}&departamento=76`);
-  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart path").getAttribute("d").match(/M/g).length), 3, "no une meses separados por más de medio año");
+  assert.equal(await trazos(p), 3, "no une meses separados por más de medio año");
+  assert.match(await texto(p, ".precio-chart"), /La línea se corta donde pasaron más de seis meses sin precio\./);
   assert.match(await texto(p, "main"), /Ningún otro departamento reportó este insumo en el último año/);
   await revisar(p, "insumo con nombre largo");
   await p.ir(`${web.datos.url}/precios/insumos/serie?insumo=${id}&departamento=05`);
@@ -466,6 +510,7 @@ test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { ski
   for (const ruta of ["/precios/insumos/serie?insumo=999999", "/precios/insumos/serie", "/precios/insumos/serie?insumo=x"]) {
     await p.ir(web.datos.url + ruta);
     assert.equal(await texto(p, "h1"), "Precio de un insumo", ruta);
+    assert.equal(await p.evaluar(() => document.title), "Precio de un insumo · Alpa", ruta);
     assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios/insumos");
   }
   await p.ir(`${web.datos.url}/precios/insumos?tipo=Nada`);
@@ -490,11 +535,30 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /7 precios reportados ese día en 3 de 3 mercados[\s\S]*Papa parda[\s\S]*▲[\s\S]*10 %[\s\S]*de \$2\.000 a \$2\.200/);
   await pulsar(p, ".chip", "En una semana");
   assert.match(await texto(p, ".movimientos-grid"), /25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  const porConfirmar = () => p.evaluar(() => {
+    const tarjeta = [...document.querySelectorAll("[role=tabpanel]:not([hidden]) .card")].find((c) => c.innerText.startsWith("Precios por confirmar"));
+    return [tarjeta.innerText.replace(/\s+/g, " "), tarjeta.querySelectorAll("li").length];
+  });
+  const [aviso, primeros] = await porConfirmar();
+  assert.match(aviso, /promedio de los 45 días anteriores[^.]*\. [^.]*\. Son 15: aquí están los 10 más inusuales\. .*\$2\.200 promedio: \$1\.850/);
+  assert.equal(primeros, 10);
+  await pulsar(p, ".ver-otros", "Ver los 15 precios");
+  assert.equal((await porConfirmar())[1], 15);
   await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
   await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
   assert.ok(hoy > antes);
+  assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más inusuales");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+
+  /* Mirar el informe no borra lo que se estaba buscando. */
+  await p.ir(`${web.datos.url}/precios?buscar=papa&departamento=73`);
+  await pulsar(p, "[role=tab]", "Informe del día");
+  await pulsar(p, ".chip", "En una semana");
+  await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
+  await conDireccion(p, `/precios?buscar=papa&departamento=73&vista=informe&fecha=${antes}&periodo=semana`);
+  await pulsar(p, "[role=tab]", "Buscar precios");
+  await conDireccion(p, "/precios?buscar=papa&departamento=73");
   await p.cerrar();
 });
 
@@ -570,7 +634,7 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
 
 test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hueco", { skip: omitir }, async () => {
   const p = await abrir("datos", "/");
-  assert.match(await texto(p, ".precios-semana"), /hasta el \d+ de \w+ de \d{4}[\s\S]*No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  assert.match(await texto(p, ".precios-semana"), /entre los mercados que reportaron el \d+ de \w+ de \d{4}\. No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
   await p.cerrar();
   for (const caso of ["vacia", "caida"]) {
     const q = await abrir(caso, "/");

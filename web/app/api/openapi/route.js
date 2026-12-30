@@ -36,6 +36,7 @@ const conCsv = (description, schema) => ({ description, content: { ...json(schem
 const FORMATO = q("formato", "csv: descarga la tabla en un archivo que Excel abre en español", { ...texto, enum: ["json", "csv"], default: "json" });
 const ERROR = {
   "400": con("Entrada inválida: el mensaje dice qué corregir", ref("Error")),
+  "404": con("Con formato=csv, no hay precios con los que hacer el archivo", ref("Error")),
   "413": con("El cuerpo de la petición es demasiado grande", ref("Error")),
   "500": con("Fallo interno", ref("Error")),
   "503": con("PostgreSQL no disponible", ref("Error")),
@@ -202,7 +203,7 @@ const SPEC = {
     "/precios": { get: {
       tags: ["Precios"], summary: "Último precio mayorista de cada producto en cada mercado, con su cambio frente al dato anterior, la semana y el mes",
       parameters: [
-        q("buscar", "Palabras del nombre del producto, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("grupo", "Grupo de productos, como sale en /precios/filtros"),
+        q("buscar", "Palabras del nombre del producto, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("grupo", "Grupo de productos, como sale en /precios/filtros", { ...texto, maxLength: 100 }),
         q("departamento", "Departamento del mercado", DEPTO), q("mercado", "Id del mercado", entero), q("producto", "Id del producto", entero),
         q("orden", "producto: por nombre. sube y baja: lo que más cambió en la semana. precio: el más bajo primero", { ...texto, enum: ["producto", "sube", "baja", "precio"], default: "producto" }),
         q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
@@ -233,19 +234,20 @@ const SPEC = {
         "200": conCsv("La serie, o sin_datos: true si ese mercado no reporta ese producto", uno(
           objeto({
             fromDB: DE_BD, ultimo: ref("Precio"), actualizacion: ref("Actualizacion"),
+            dias_sin_reportar: { ...entero, minimum: 0, description: "Días entre el último precio de esta serie y el último boletín; 0 si salió en él" },
             desde: { ...DIA_PRECIO, description: "Primer precio que hay de esa serie" }, recorte_meses: RECORTE,
             serie: lista(objeto({ fecha: DIA_PRECIO, precio: numero, minimo: nulo(numero), maximo: nulo(numero) })),
-            pronostico: { ...oNulo(ref("PronosticoPrecio")), description: "null si a la serie le faltan días con precio para pronosticarla" },
+            pronostico: { ...oNulo(ref("PronosticoPrecio")), description: "null si a la serie le faltan días con precio, o precios recientes, para pronosticarla" },
           }),
           objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
         )),
-        ...errores("400"),
+        ...errores("400", "404"),
       },
     } },
     "/insumos": { get: {
       tags: ["Precios"], summary: "Último precio en pesos de cada insumo, jornal, arriendo o servicio agrícola",
       parameters: [
-        q("buscar", "Palabras del nombre, la presentación o el tipo, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("tipo", "Tipo de insumo, como sale en /insumos/filtros"),
+        q("buscar", "Palabras del nombre, la presentación o el tipo, sin importar tildes ni mayúsculas", { ...texto, maxLength: 100 }), q("tipo", "Tipo de insumo, como sale en /insumos/filtros", { ...texto, maxLength: 100 }),
         q("departamento", "Departamento; si falta, el más bajo y el más alto entre todos", DEPTO),
         q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 200, default: 30 }), FORMATO,
       ],
@@ -278,7 +280,7 @@ const SPEC = {
           }),
           objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
         )),
-        ...errores("400"),
+        ...errores("400", "404"),
       },
     } },
     "/precios/informe": { get: {
@@ -297,8 +299,8 @@ const SPEC = {
               cambio_dia_pct: { ...nulo(numero), description: "Mediana, en %" }, cambio_semana_pct: { ...nulo(numero), description: "Mediana, en %" },
             })),
             por_confirmar: {
-              ...lista(objeto({ producto: ref("Nombrado"), mercado: ref("Mercado"), precio: numero, promedio_30d: nulo(numero) })),
-              description: "Precios muy alejados de los de su mercado en 30 días: puede ser un cambio real o un error de reporte",
+              ...lista(objeto({ producto: ref("Nombrado"), mercado: ref("Mercado"), precio: numero, promedio_45d: nulo(numero) })),
+              description: "Todos los precios que se alejan del promedio de los 45 días anteriores en su mercado más de lo que suelen variar, del más inusual al menos: puede ser un cambio real o un error de reporte. promedio_45d es null en los informes que no lo guardaron",
             },
           })),
         })),
@@ -403,7 +405,7 @@ const SPEC = {
     CambioAnual: { ...oNulo(objeto({ pct: numero, mes: MES })), description: "Frente al mismo mes del año anterior; null sin ese dato o sin departamento" },
     Actualizacion: {
       ...oNulo(objeto({
-        fecha: { ...DIA_PRECIO, description: "Día del último precio" }, dias_habiles: { ...entero, description: "Días de lunes a viernes desde entonces, sin descontar festivos" },
+        fecha: { ...DIA_PRECIO, description: "Día del último boletín cargado, de cualquier producto y mercado" }, dias_habiles: { ...entero, description: "Días de lunes a viernes desde entonces, sin descontar festivos" },
         atrasado: { ...booleano, description: "true si pasaron más de tres" },
       })),
       description: "De cuándo son los precios; null si no hay",

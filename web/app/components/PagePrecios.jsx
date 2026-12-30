@@ -38,11 +38,12 @@ function Fila({ f }) {
 function Buscador() {
   const listas = useConsulta("/api/precios/filtros", undefined, RECORDAR);
   const { productos = [], grupos = [], departamentos = [], mercados = [] } = listas.datos ?? {};
-  const enlistado = useSearchParams().get("departamento");
+  const pedido = useSearchParams().get("departamento"), enlistado = departamentos.some((d) => d.id === pedido);
+  const elegibles = mercados.filter((m) => !enlistado || m.departamento === pedido).map((m) => [m.id, m.nombre]);
   const { direccion, filtros, aviso, listo, filtrar } = useFiltros({
     grupo: { consulta: listas, cosa: "un grupo", opciones: grupos.map((g) => [g, g]) },
     departamento: { consulta: listas, cosa: "un departamento", opciones: departamentos.map((d) => [d.id, d.nombre]) },
-    mercado: { consulta: listas, cosa: "un mercado", opciones: mercados.map((m) => [m.id, m.nombre]) },
+    mercado: { consulta: listas, cosa: enlistado ? "un mercado de ese departamento" : "un mercado", opciones: elegibles },
   }, "precios recientes", ["buscar", "orden"]);
   if (!ORDENES.some(([v]) => v === filtros.orden)) delete filtros.orden;
   const [texto, escribir] = useBusqueda(filtros.buscar, filtrar);
@@ -67,8 +68,7 @@ function Buscador() {
           onCambio={(grupo) => filtrar({ grupo })} />
         <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
           onCambio={(departamento) => filtrar({ departamento, mercado: "" })} />
-        <Filtro id="pr-mercado" etiqueta="Mercado" todos="Todos los mercados" valor={filtros.mercado}
-          opciones={mercados.filter((m) => !enlistado || m.departamento === enlistado).map((m) => [m.id, m.nombre])}
+        <Filtro id="pr-mercado" etiqueta="Mercado" todos="Todos los mercados" valor={filtros.mercado} opciones={elegibles}
           onCambio={(mercado) => filtrar({ mercado })} />
         <Filtro id="pr-orden" etiqueta="Orden" todos="Por producto (A–Z)" valor={filtros.orden} opciones={ORDENES}
           onCambio={(orden) => filtrar({ orden })} />
@@ -124,9 +124,8 @@ function Buscador() {
 export default function PagePrecios() {
   const direccion = useSearchParams();
   const vista = direccion.get("vista") === "informe" ? "informe" : "buscar";
-  const cambiar = (nueva) => ponerDireccion({
-    ...leerDireccion(direccion, ["buscar", "grupo", "departamento", "mercado", "orden"]), vista: nueva === "informe" ? nueva : "",
-  });
+  const filtros = leerDireccion(direccion, ["buscar", "grupo", "departamento", "mercado", "orden"]);
+  const cambiar = (nueva) => ponerDireccion({ ...filtros, vista: nueva === "informe" ? nueva : "" });
   return (
     <section className="section page-top">
       <div className="container">
@@ -137,7 +136,7 @@ export default function PagePrecios() {
         <SeccionesPrecios />
         <Tabs grupo="precios" etiqueta="Vistas de precios" opciones={VISTAS} activa={vista} onCambio={cambiar} />
         <Panel grupo="precios" id="buscar" activa={vista}>{vista === "buscar" && <Buscador />}</Panel>
-        <Panel grupo="precios" id="informe" activa={vista}>{vista === "informe" && <InformePrecios />}</Panel>
+        <Panel grupo="precios" id="informe" activa={vista}>{vista === "informe" && <InformePrecios filtros={filtros} />}</Panel>
       </div>
     </section>
   );

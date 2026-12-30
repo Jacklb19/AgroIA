@@ -6,10 +6,16 @@ import {
   aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
   lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
 } from "../app/components/lecturas.js";
+import { signed } from "../lib/format.js";
 import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
 import { antiguedad, revisionDe } from "../app/components/revision.js";
 
 const HOY = new Date(2026, 11, 30);
+
+test("un cambio lleva signo, salvo que sea cero al redondearlo", () => {
+  assert.deepEqual([4.03, -20, 0, 0.04, -0.04, 0.06, null].map((v) => signed(v)), ["+4,0", "−20,0", "0,0", "0,0", "0,0", "+0,1", "—"]);
+  assert.deepEqual([signed(0.4, 0), signed(-10, 0)], ["0", "−10"]);
+});
 
 test("plurales, listas y fechas se leen en español", () => {
   assert.equal(plural(1, "cultivo", "cultivos"), "1 cultivo");

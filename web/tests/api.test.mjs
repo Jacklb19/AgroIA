@@ -125,6 +125,12 @@ test("la entrada inválida es 400 y explica el motivo", async () => {
     "/api/insumos?departamento=5", "/api/insumos?limite=201", `/api/insumos?buscar=${"a".repeat(101)}`, "/api/insumos/serie", "/api/insumos/serie?insumo=x", "/api/insumos/serie?insumo=1&departamento=733"]) {
     assert.equal((await pedir(ruta)).estado, 400, ruta);
   }
+  /* PostgreSQL no admite el carácter nulo: ninguna ruta que reciba texto puede llevárselo. */
+  for (const ruta of ["precios?buscar=", "precios?buscar=papa", "precios?grupo=", "precios?departamento=", "precios?orden=", "precios/informe?fecha=",
+    "insumos?buscar=", "insumos?tipo=", "insumos?departamento=", "insumos/serie?insumo=1&departamento=", "prioridades?departamento=", "cultivos?muni="]) {
+    assert.equal((await pedir(`/api/${ruta}%00`)).estado, 400, ruta);
+  }
+  assert.equal((await pedir(`/api/precios?buscar=${"a".repeat(101)}`)).cuerpo.error, "La búsqueda admite hasta 100 caracteres.");
 });
 
 test("prioridades: primero los que cumplen la regla y luego los que más bajarían", async () => {
@@ -306,6 +312,12 @@ test("precios: la serie trae la historia pedida y el pronóstico, y dice cuándo
   const sinModelo = (await serie(tomate)).pronostico;
   assert.ok(sinModelo.modelo_desde === null && sinModelo.dias.every((d) => d.sin_cambio && d.confianza === "baja"));
   assert.equal((await serie(name)).pronostico, null);
+
+  /* Una serie que se dejó de reportar no vuelve viejo el boletín. */
+  const [{ id_producto: uchuva }] = await consultar("SELECT id_producto FROM dim_producto_precio WHERE nombre = 'Uchuva'");
+  const parada = await serie({ producto: { id: uchuva }, mercado: papa.mercado });
+  assert.deepEqual([parada.dias_sin_reportar, parada.actualizacion], [60, s.actualizacion]);
+  assert.deepEqual([s.dias_sin_reportar, s.actualizacion.fecha, s.actualizacion.atrasado], [0, papa.fecha, false]);
   assert.equal((await pedir("/api/precios/serie?producto=1&mercado=999999")).cuerpo.sin_datos, true);
 });
 
@@ -316,8 +328,21 @@ test("precios: el informe del día enlaza cada serie y el de otra fecha se puede
   assert.deepEqual([sube.producto.nombre, sube.mercado.departamento, sube.precio, sube.anterior, sube.pct], ["Papa parda", "Tolima", 2200, 1760, 25]);
   assert.equal((await precios(`?producto=${sube.producto.id}&mercado=${sube.mercado.id}`)).filas[0].precio, 2200);
   assert.equal(informe.diferencias[0].caro.precio, 2340);
+  assert.deepEqual([informe.por_confirmar.length, informe.por_confirmar[0].promedio_45d], [15, 1850]);
   assert.equal((await pedir(`/api/precios/informe?fecha=${fechas[1]}`)).cuerpo.informe.fecha, fechas[1]);
   assert.equal((await pedir("/api/precios/informe?fecha=2020-01-01")).cuerpo.informe, null);
+});
+
+test("el archivo de una serie que no existe es 404 con el motivo, no un JSON con cara de éxito", async () => {
+  for (const [ruta, motivo] of [
+    ["/api/precios/serie?producto=1&mercado=999999", "No hay precios de ese producto en ese mercado."],
+    ["/api/insumos/serie?insumo=999999", "No hay precios de ese insumo."],
+    ["/api/insumos/serie?insumo=1&departamento=99", "No hay precios de ese insumo en ese departamento."],
+  ]) {
+    const r = await pedir(`${ruta}&formato=csv`);
+    assert.deepEqual([r.estado, r.cuerpo.error], [404, motivo], ruta);
+    assert.equal((await pedir(ruta)).estado, 200, "sin pedir el archivo, sigue siendo una respuesta sin datos");
+  }
 });
 
 const insumos = async (consulta = "") => (await pedir(`/api/insumos${consulta}`)).cuerpo;

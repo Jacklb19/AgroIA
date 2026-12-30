@@ -2,7 +2,8 @@ import { CACHE_5_MIN, entero, parametros, quiereCsv, redondear, ruta } from "@/l
 import { recorte } from "@/lib/copia";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
-import { HACE_UNA_SEMANA, HACE_UN_DIA, HACE_UN_MES, actualizacion, hoyEnColombia, pesos, precioDe } from "@/lib/precios";
+import { ErrorEntrada } from "@/lib/errores";
+import { HACE_UNA_SEMANA, HACE_UN_DIA, HACE_UN_MES, ULTIMO_BOLETIN, actualizacion, hoyEnColombia, pesos, precioDe } from "@/lib/precios";
 
 /* $1 = producto, $2 = mercado, $3 = días de historia, contados desde el último precio. Las métricas son las del modelo de
    precios: errores en escala logarítmica, que en estos tamaños equivalen al error relativo. */
@@ -14,6 +15,7 @@ const SQL = `
       'id_central', c.id_central, 'mercado', c.nombre_central, 'departamento', c.nombre_departamento, 'fecha', u.fecha,
       'precio', u.precio_prom_kg, 'minimo', u.precio_min_kg, 'maximo', u.precio_max_kg,
       'dia', ${HACE_UN_DIA}, 'semana', ${HACE_UNA_SEMANA}, 'mes', ${HACE_UN_MES}) AS ultimo,
+    ${ULTIMO_BOLETIN}::text AS boletin, ${ULTIMO_BOLETIN} - u.fecha AS dias_sin_reportar,
     (SELECT MIN(fecha) FROM propios)::text AS desde,
     (SELECT json_agg(json_build_object('fecha', s.fecha, 'precio', s.precio_prom_kg, 'minimo', s.precio_min_kg, 'maximo', s.precio_max_kg) ORDER BY s.fecha)
      FROM propios s WHERE s.fecha > u.fecha - $3::int) AS serie,
@@ -56,7 +58,11 @@ export const GET = ruta("precios_serie", async (request) => {
   const enCsv = quiereCsv(q);
 
   const [r] = await consultarSiExiste(SQL, [producto, mercado, dias]);
-  if (!r) return { fromDB: true, sin_datos: true, motivo: "No hay precios de ese producto en ese mercado." };
+  if (!r) {
+    const motivo = "No hay precios de ese producto en ese mercado.";
+    if (enCsv) throw new ErrorEntrada(motivo, 404);     // no hay archivo que entregar
+    return { fromDB: true, sin_datos: true, motivo };
+  }
   const ultimo = precioDe(r.ultimo);
   const serie = r.serie.map((s) => ({ fecha: s.fecha, precio: pesos(s.precio), minimo: pesos(s.minimo), maximo: pesos(s.maximo) }));
   const pronostico = pronosticoDe(r.pronostico, r.metricas);
@@ -67,5 +73,8 @@ export const GET = ruta("precios_serie", async (request) => {
       ...(pronostico?.dias ?? []).map((d) => [...quien, d.fecha, d.sin_cambio ? "Repite el último precio" : "Pronóstico", d.precio, d.low, d.high, "Alpa"]),
     ]);
   }
-  return { fromDB: true, ultimo, actualizacion: actualizacion(ultimo.fecha), desde: r.desde, recorte_meses: recorte("precios"), serie, pronostico };
+  return {
+    fromDB: true, ultimo, actualizacion: actualizacion(r.boletin), dias_sin_reportar: r.dias_sin_reportar, desde: r.desde,
+    recorte_meses: recorte("precios"), serie, pronostico,
+  };
 }, { cache: CACHE_5_MIN });

@@ -44,7 +44,7 @@ export const GET = ruta("precios_informe", async (request) => {
         cambio_dia_pct: redondear(d.var_dia_mediana, 1), cambio_semana_pct: redondear(d.var_7d_mediana, 1),
       })),
       por_confirmar: (contenido.atipicos ?? []).map((a) => ({
-        producto: producto(a.producto), mercado: mercado(a), precio: pesos(a.precio), promedio_30d: pesos(a.promedio_30d),
+        producto: producto(a.producto), mercado: mercado(a), precio: pesos(a.precio), promedio_45d: pesos(a.promedio_45d),
       })),
     },
   };

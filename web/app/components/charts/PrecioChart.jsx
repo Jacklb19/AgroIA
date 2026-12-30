@@ -7,7 +7,9 @@ import useAncho from "./useAncho";
 import { cop } from "@/lib/format";
 
 const UN_DIA = 86_400_000;
-const HUECO_MENSUAL = 200 * UN_DIA;     // medio año sin precio: unir esos meses inventaría lo que pasó entre ellos
+/* Con más días que estos sin precio la línea se corta: unir los dos extremos inventaría lo que pasó entre ellos. Entre un precio
+   diario y el siguiente, en 99,9 % de los casos pasan 21 días o menos. Los insumos se reportan mes de por medio: ahí, medio año. */
+const HUECO_DIARIO = 21 * UN_DIA, HUECO_MENSUAL = 200 * UN_DIA;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const MES = (t) => fechaCorta(iso(t)).slice(2);     // «1 oct 2026» → «oct 2026»
 
@@ -51,12 +53,13 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
   const [minY, maxY] = [alturas[0], alturas.at(-1)], [desde, hasta] = [puntos[0].t, puntos.at(-1).t];
   const x = (t) => pad.l + ((t - desde) * (w - pad.l - pad.r)) / (hasta - desde);
   const y = (v) => pad.t + (1 - (v - minY) / (maxY - minY)) * (h - pad.t - pad.b);
-  const cortada = (lista, i) => !i || (mensual && lista[i].t - lista[i - 1].t > HUECO_MENSUAL);
+  const cortada = (lista, i) => !i || lista[i].t - lista[i - 1].t > (mensual ? HUECO_MENSUAL : HUECO_DIARIO);
   const linea = (lista) => lista.map((p, i) => `${cortada(lista, i) ? "M" : "L"}${x(p.t).toFixed(1)} ${y(p.precio).toFixed(1)}`).join(" ");
 
   const observados = puntos.filter((p) => !p.pronostico), futuros = puntos.filter((p) => p.pronostico);
   const ultimo = observados.at(-1);
   const sueltos = observados.filter((_, i) => cortada(observados, i) && (i === observados.length - 1 || cortada(observados, i + 1)));
+  const conHuecos = observados.some((_, i) => i && cortada(observados, i));
   const conRango = futuros.filter((p) => p.rango);
   const banda = [ultimo && [ultimo.t, ultimo.precio], ...conRango.map((p) => [p.t, p.rango[1]]), ...conRango.toReversed().map((p) => [p.t, p.rango[0]])]
     .filter(Boolean).map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
@@ -116,6 +119,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
           <span><i className="lg-rango" /> Rango esperado</span>
         </div>
       )}
+      {conHuecos && <p className="panel-foot">La línea se corta donde pasaron más de {mensual ? "seis meses" : "tres semanas"} sin precio.</p>}
       {mensual
         ? <TablaDatos titulo={`Precio de ${titulo} por mes`} columnas={["Mes", "Precio", "Precios promediados"]}
             filas={puntos.toReversed().map((q) => [mesDeIso(q.fecha), cop(q.precio), q.marcas])} />

@@ -113,6 +113,14 @@ export function opcion(valor, nombre, permitidos) {
   return valor || permitidos[0];
 }
 
+/* Texto libre de un filtro; vacío si no se pide. El carácter nulo se rechaza aquí porque PostgreSQL no lo admite. */
+export function textoDe(valor, nombre) {
+  const texto = (valor ?? "").trim();
+  if (texto.length > 100) throw new ErrorEntrada(`${nombre} admite hasta 100 caracteres.`);
+  if (texto.includes("\0")) throw new ErrorEntrada(`${nombre} tiene un carácter que no se puede leer.`);
+  return texto;
+}
+
 /* Con ?formato=csv la ruta entrega la misma lista como archivo. */
 export const quiereCsv = (q) => opcion(q.get("formato"), "formato", ["json", "csv"]) === "csv";
 

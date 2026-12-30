@@ -81,10 +81,12 @@ BEGIN
     -- El boletín en Excel no trae mínimo ni máximo.
     UPDATE fact_precio_diario f SET fuente = 'excel', precio_min_kg = NULL, precio_max_kg = NULL
     FROM dim_producto_precio p WHERE p.id_producto = f.id_producto AND p.nombre_normalizado = 'TOMATE CHONTO' AND f.fecha = ultimo;
-    -- Ñame: un solo dato, sin con qué compararlo. Uchuva: dejó de reportarse hace dos meses.
+    -- Ñame: un solo dato, sin con qué compararlo. Uchuva: se reportaba cada semana, estuvo 26 días sin precio y dejó de reportarse hace dos meses.
     INSERT INTO fact_precio_diario (id_central, id_producto, fecha, precio_prom_kg, precio_min_kg, precio_max_kg)
-    SELECT c.id_central, p.id_producto, CASE p.nombre_normalizado WHEN 'UCHUVA' THEN ultimo - 60 ELSE antes END, 3000, 2800, 3100
-    FROM dim_central_abastos c, dim_producto_precio p WHERE c.id_departamento = '73' AND p.nombre_normalizado IN ('NAME ESPINO', 'UCHUVA');
+    SELECT c.id_central, p.id_producto, v.fecha, 3000, 2800, 3100
+    FROM (VALUES ('NAME ESPINO', antes), ('UCHUVA', ultimo - 60), ('UCHUVA', ultimo - 67), ('UCHUVA', ultimo - 74), ('UCHUVA', ultimo - 100),
+                 ('UCHUVA', ultimo - 107)) AS v(clave, fecha)
+    JOIN dim_producto_precio p ON p.nombre_normalizado = v.clave CROSS JOIN dim_central_abastos c WHERE c.id_departamento = '73';
 
     INSERT INTO model_version (nombre_modelo, fecha_entrenamiento, activo, ejecucion, metricas_json)
     SELECT 'xgboost_precio_diario', NOW(), TRUE, 'precios_prueba',
@@ -124,8 +126,12 @@ BEGIN
                                           'departamento', 'VALLE DEL CAUCA', 'precio', 2340))),
         'por_departamento', json_build_array(
             json_build_object('departamento', 'TOLIMA', 'series', 3, 'var_dia_mediana', 0.4, 'var_7d_mediana', 3.1, 'suben_dia', 2, 'bajan_dia', 1)),
-        'atipicos', json_build_array(
-            json_build_object('producto', 'Papa parda', 'mercado', 'Central sintética', 'departamento', 'TOLIMA', 'precio', 2200, 'z', 3.4, 'promedio_30d', 1850)))
+        'atipicos', (       -- cinco productos en tres mercados: más de los que la página muestra de entrada
+            SELECT json_agg(json_build_object('producto', p.nombre, 'mercado', c.nombre_central, 'departamento', c.nombre_departamento, 'precio', 2200,
+                                              'z', 3.4, 'promedio_45d', 1850) ORDER BY p.id_producto, c.id_central)
+            FROM dim_producto_precio p CROSS JOIN dim_central_abastos c
+            WHERE c.id_departamento IN ('73', '63', '76')
+              AND p.nombre_normalizado IN ('PAPA PARDA', 'TOMATE CHONTO', 'FRIJOL CARGAMANTO ROJO IMPORTADO', 'NAME ESPINO', 'UCHUVA')))
     FROM (VALUES (ultimo), (antes)) AS d(fecha);
 
     -- Insumos. Urea: en Tolima sube mil pesos cada mes, en Valle se reporta cada tres y en Antioquia dejó de reportarse. Jornal: un

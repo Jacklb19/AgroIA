@@ -118,12 +118,13 @@ def test_un_paso_que_falla_no_detiene_a_los_demas_y_un_atraso_se_avisa(monkeypat
 
     monkeypatch.setattr(run_prices, "cargar_boletin", caido)
     monkeypatch.setattr(run_prices, "actualizar_servicio_web", lambda engine, esperado, ahora: hechos.append(esperado))
+    monkeypatch.setattr(run_prices, "actualizar_catalogo", lambda engine: hechos.append("catálogo"))
     monkeypatch.setattr(run_prices, "pendiente", lambda *_: True)
     monkeypatch.setattr(run_prices, "pronosticar", lambda engine: hechos.append("pronóstico"))
     monkeypatch.setattr(run_prices, "informar", lambda engine: hechos.append("informe"))
     monkeypatch.setattr(run_prices, "ultima_fecha", lambda engine: date(2026, 9, 10))
     problemas = run_prices.actualizar(None, AHORA)
-    assert hechos == [date(2026, 9, 18), "pronóstico", "informe"]
+    assert hechos == [date(2026, 9, 18), "catálogo", "pronóstico", "informe"]
     assert len(problemas) == 2 and "no responde" in problemas[0] and "hace 6 días hábiles" in problemas[1]
 
 
@@ -136,6 +137,16 @@ def test_termina_con_error_y_avisa_si_algo_fallo(monkeypatch):
     assert run_prices.main([]) == 0 and avisos == []
     monkeypatch.setattr(run_prices, "actualizar", lambda engine, ahora: ["boletín: caído"])
     assert run_prices.main([]) == 1 and avisos == ["boletín: caído"]
+
+
+def test_cargar_el_historial_tambien_pone_al_dia_el_catalogo(monkeypatch):
+    hechos = []
+    monkeypatch.setattr(run_prices, "get_engine", lambda: None)
+    monkeypatch.setattr(run_prices, "init_schema", lambda engine: None)
+    monkeypatch.setattr(run_prices, "cargar_servicio_web", lambda engine: hechos.append("precios"))
+    monkeypatch.setattr(run_prices, "actualizar_catalogo", lambda engine: hechos.append("catálogo"))
+    assert run_prices.main(["--mode", "historial"]) == run_prices.main(["--mode", "catalogo"]) == 0
+    assert hechos == ["precios", "catálogo", "catálogo"]
 
 
 def test_el_aviso_es_opcional_y_no_publica_la_direccion_del_webhook(monkeypatch, caplog):

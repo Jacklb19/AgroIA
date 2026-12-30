@@ -8,6 +8,7 @@ import { mesDeIso, plural } from "./lecturas";
 import { Cambio, Comparacion, Recorte, rutaInsumo } from "./precios";
 import { Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
+import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
 
 const RECORDAR = { recordar: true };
@@ -65,6 +66,7 @@ function Serie({ insumo, departamento }) {
   const ruta = `/api/insumos/serie?${new URLSearchParams({ insumo, ...(departamento && { departamento }) })}`;
   const consulta = useConsulta(ruta, undefined, RECORDAR);
   const datos = useAnterior(consulta);
+  useTitulo(datos?.insumo ? `${datos.insumo.nombre}${datos.ultimo ? ` en ${datos.ultimo.departamento.nombre}` : ""}` : "Precio de un insumo");
   if (!datos) {
     return (
       <>

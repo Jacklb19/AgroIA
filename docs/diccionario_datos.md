@@ -414,7 +414,7 @@ Pronóstico vigente del precio diario, de uno a diez días de mercado. Cada corr
 | Columna | Tipo | Nulo | Descripción |
 |---------|------|:----:|-------------|
 | `fecha` | DATE (PK) | No | Día que resume |
-| `payload` | JSONB | No | Cobertura, mayores subidas y bajadas, brechas entre mercados, resumen por departamento y valores atípicos |
+| `payload` | JSONB | No | Cobertura, mayores subidas y bajadas, brechas entre mercados, resumen por departamento y todos los precios atípicos |
 | `generado_at` | TIMESTAMPTZ | No | Cuándo se generó |
 
 ---
@@ -532,8 +532,8 @@ Una fila por fuente, con lo que se sabe de su última carga. De aquí salen `/ap
 | `fecha_version` | DATE | Sí | Última actualización que declara la fuente. Si no declara ninguna, la fecha de descarga |
 | `fecha_disponible` | DATE | Sí | Desde cuándo estaba disponible esa versión; respalda la fecha de corte del modelo |
 | `fecha_descarga` | DATE | No | Cuándo se descargó |
-| `filas_origen` | BIGINT | Sí | Filas descargadas |
-| `sha256` | CHAR(64) | Sí | Huella del archivo, para repetir la carga con los mismos datos |
+| `filas_origen` | BIGINT | Sí | Filas descargadas. En `SIPSA-DIARIO`, que llega por dos vías, las que hay en la tabla |
+| `sha256` | CHAR(64) | Sí | Huella del archivo, para repetir la carga con los mismos datos. En `SIPSA-DIARIO`, de los precios cargados |
 | `es_sintetico` | BOOLEAN | No | `TRUE` si no son datos reales; la API no los publica ni los cuenta |
 | `calidad` | JSONB | Sí | `{completitud_pct: {columna: %}, duplicados: n}` |
 
