@@ -126,10 +126,12 @@ BEGIN
                                           'departamento', 'VALLE DEL CAUCA', 'precio', 2340))),
         'por_departamento', json_build_array(
             json_build_object('departamento', 'TOLIMA', 'series', 3, 'var_dia_mediana', 0.4, 'var_7d_mediana', 3.1, 'suben_dia', 2, 'bajan_dia', 1)),
-        'atipicos', (       -- quince: más de los que la página muestra de entrada
+        'atipicos', (       -- cinco productos en tres mercados: más de los que la página muestra de entrada
             SELECT json_agg(json_build_object('producto', p.nombre, 'mercado', c.nombre_central, 'departamento', c.nombre_departamento, 'precio', 2200,
                                               'z', 3.4, 'promedio_45d', 1850) ORDER BY p.id_producto, c.id_central)
-            FROM dim_producto_precio p CROSS JOIN dim_central_abastos c WHERE c.id_departamento IN ('73', '63', '76')))
+            FROM dim_producto_precio p CROSS JOIN dim_central_abastos c
+            WHERE c.id_departamento IN ('73', '63', '76')
+              AND p.nombre_normalizado IN ('PAPA PARDA', 'TOMATE CHONTO', 'FRIJOL CARGAMANTO ROJO IMPORTADO', 'NAME ESPINO', 'UCHUVA')))
     FROM (VALUES (ultimo), (antes)) AS d(fecha);
 
     -- Insumos. Urea: en Tolima sube mil pesos cada mes, en Valle se reporta cada tres y en Antioquia dejó de reportarse. Jornal: un
