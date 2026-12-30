@@ -9,6 +9,7 @@ import { Aviso, Boletin, Cambio, Comparacion, Recorte, rangoDelDia, rutaSerie } 
 import Termino from "./Termino";
 import { Descarga, Estado, SectionHead, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
+import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
 
 const PERIODOS = [[30, "1 mes"], [90, "3 meses"], [365, "1 año"], [4000, "Toda la historia"]];
@@ -99,11 +100,13 @@ function Serie({ producto, mercado, dias }) {
   const ruta = `/api/precios/serie?producto=${producto}&mercado=${mercado}&dias=${dias}`;
   const consulta = useConsulta(ruta, undefined, RECORDAR);
   const datos = useAnterior(consulta);
+  const titulo = datos?.ultimo ? `${datos.ultimo.producto.nombre} en ${datos.ultimo.mercado.nombre}` : "Precio de un producto";
+  useTitulo(titulo);
   if (!datos) {
     return (
       <>
         <Volver />
-        <SectionHead principal eyebrow="Precios" title="Precio de un producto">{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</SectionHead>
+        <SectionHead principal eyebrow="Precios" title={titulo}>{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</SectionHead>
         <Estado consulta={consulta} cargando="Cargando el precio…" fallo="No pudimos cargar este precio." />
       </>
     );
@@ -111,7 +114,6 @@ function Serie({ producto, mercado, dias }) {
   if (datos.sin_datos) return <SinSerie>Ese mercado no ha reportado precios de ese producto.</SinSerie>;
 
   const { ultimo, actualizacion, dias_sin_reportar: parada, desde, serie, pronostico } = datos;
-  const titulo = `${ultimo.producto.nombre} en ${ultimo.mercado.nombre}`;
   const historia = (Date.parse(ultimo.fecha) - Date.parse(desde)) / 86_400_000;
   const periodos = PERIODOS.filter(([n], i) => i < 2 || historia > PERIODOS[i - 1][0]);
   return (

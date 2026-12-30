@@ -363,11 +363,18 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
   assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/precios?orden=sube&departamento=73&formato=csv");
   await revisar(p, "precios filtrados");
 
+  const pestana = () => p.evaluar(() => document.title);
+  const deLaLista = await pestana();
   await pulsar(p, ".enlace-serie", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+  assert.equal(await pestana(), "Papa parda en Central sintética · Alpa");
   await p.evaluar(() => history.back());
   await conDireccion(p, "/precios?orden=sube&departamento=73");
   assert.equal((await filas())[0], primera);
+  assert.equal(await pestana(), deLaLista);
+  await p.evaluar(() => history.forward());
+  await p.reposo();
+  assert.equal(await pestana(), "Papa parda en Central sintética · Alpa");
   await p.cerrar();
 });
 
@@ -470,7 +477,9 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await pulsar(p, ".movimientos a", "Quindío");
   assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
   await revisar(p, "un insumo con un solo precio");
+  assert.equal(await p.evaluar(() => document.title), "Urea sintética en Quindío · Alpa");
   await escribir(p, "#is-depto", "05");
+  assert.equal(await p.evaluar(() => document.title), "Urea sintética en Antioquia · Alpa");
   assert.match(await texto(p, ".precio-hoy"), /Antioquia, junio de 2024[\s\S]*No hay precio del mismo mes del año anterior/);
   await p.cerrar();
 });
@@ -501,6 +510,7 @@ test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { ski
   for (const ruta of ["/precios/insumos/serie?insumo=999999", "/precios/insumos/serie", "/precios/insumos/serie?insumo=x"]) {
     await p.ir(web.datos.url + ruta);
     assert.equal(await texto(p, "h1"), "Precio de un insumo", ruta);
+    assert.equal(await p.evaluar(() => document.title), "Precio de un insumo · Alpa", ruta);
     assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios/insumos");
   }
   await p.ir(`${web.datos.url}/precios/insumos?tipo=Nada`);
