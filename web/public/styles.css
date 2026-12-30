@@ -75,11 +75,8 @@ html, body {
   line-height: 1.5;
 }
 html { scroll-padding-top: 80px; }
-/* Solo en Predicción, para llegar al resultado y a los pasos de la guía. En toda la web, al volver a una lista larga el
-   navegador la recorrería entera hasta el lugar donde estaba. */
-@media (prefers-reduced-motion: no-preference) {
-  html:has(.predict-grid) { scroll-behavior: smooth; }
-}
+/* Sin desplazamiento suave en ninguna página: si se pulsa «atrás» mientras uno sigue en marcha, Chrome descarta el lugar
+   donde estaba la lista y la deja al comienzo. */
 button { font-family: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 img { max-width: 100%; }

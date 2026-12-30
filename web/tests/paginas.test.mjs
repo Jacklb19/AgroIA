@@ -264,6 +264,27 @@ test("al volver a «Qué revisar primero» se conserva el lugar, también con la
   }
 });
 
+test("al volver en cuanto aparece el pronóstico también se conserva el lugar", { skip: omitir }, async () => {
+  for (const medidas of [{ ancho: 375, alto: 812 }, { ancho: 768, alto: 1024 }]) {
+    const p = await abrir("datos", "/prioridades", medidas);
+    const r = await p.evaluar(async () => {
+      const cuadros = (n) => new Promise((listo) => { const paso = () => (n-- > 0 ? requestAnimationFrame(paso) : listo()); paso(); });
+      const fila = document.querySelectorAll(".prior-fila")[15];
+      fila.scrollIntoView({ block: "center", behavior: "instant" });
+      const antes = Math.round(scrollY);
+      fila.querySelector("a").click();
+      while (!document.querySelector(".result-filled")) await cuadros(1);
+      await cuadros(4);     // la página ya se está moviendo hacia el resultado
+      history.back();
+      while (!document.querySelector(".prior-fila")) await cuadros(1);
+      await cuadros(60);
+      return { antes, despues: Math.round(scrollY) };
+    });
+    assert.ok(r.antes > medidas.alto && Math.abs(r.despues - r.antes) <= 2, `a ${medidas.ancho} px estaba en ${r.antes} y volvió a ${r.despues}`);
+    await p.cerrar();
+  }
+});
+
 test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuándo no hay ninguno", { skip: omitir }, async () => {
   const p = await abrir("datos", "/prioridades");
   assert.match(await texto(p, ".prior-balance"), /^6 pronósticos de 30 cumplen la regla/);

@@ -11,10 +11,9 @@ export const metadata = {
     "Consulta el rendimiento esperado de un cultivo en los municipios de Colombia, su rango y la evidencia detrás, con datos abiertos de la UPRA, el IDEAM, el DANE y la NOAA.",
 };
 
-/* data-scroll-behavior: el cambio de página no se anima, aunque Predicción tenga desplazamiento suave. */
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" data-scroll-behavior="smooth">
+    <html lang="es">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
