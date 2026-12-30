@@ -596,7 +596,7 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
 
 test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hueco", { skip: omitir }, async () => {
   const p = await abrir("datos", "/");
-  assert.match(await texto(p, ".precios-semana"), /hasta el \d+ de \w+ de \d{4}[\s\S]*No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  assert.match(await texto(p, ".precios-semana"), /entre los mercados que reportaron el \d+ de \w+ de \d{4}\. No es el que recibe quien produce[\s\S]*Papa parda[\s\S]*25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
   await p.cerrar();
   for (const caso of ["vacia", "caida"]) {
     const q = await abrir(caso, "/");
