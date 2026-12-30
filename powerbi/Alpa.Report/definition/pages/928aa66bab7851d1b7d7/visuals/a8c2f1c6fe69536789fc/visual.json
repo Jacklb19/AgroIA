@@ -26,7 +26,7 @@
                     }
                   },
                   {
-                    "value": "ninguna    ",
+                    "value": "0 o sin dato    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"
@@ -40,7 +40,7 @@
                     }
                   },
                   {
-                    "value": "< 1 mil    ",
+                    "value": "<1 mil    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"
@@ -54,7 +54,7 @@
                     }
                   },
                   {
-                    "value": "< 10 mil    ",
+                    "value": "<10 mil    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"
@@ -68,7 +68,7 @@
                     }
                   },
                   {
-                    "value": "< 100 mil    ",
+                    "value": "<100 mil    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"
@@ -82,7 +82,7 @@
                     }
                   },
                   {
-                    "value": "< 1 millón    ",
+                    "value": "<1 millón    ",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"

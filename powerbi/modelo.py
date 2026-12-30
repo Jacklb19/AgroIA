@@ -408,12 +408,18 @@ MEDIDAS = {
     "Título del mapa de suelo": ("Textos", None, "\"Suelo apto para \" & [Cultivo en minúscula]", ""),
     "Título del rendimiento": ("Textos", None, "\"Rendimiento de \" & [Cultivo en minúscula] & \" en \" & [Lugar elegido]", ""),
     "Título del precio": ("Textos", None, "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nRETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 )", ""),
-    # Sin filas, Power BI calcula el subtítulo sin ningún mes: por eso no puede contar los otros mercados.
+    # Sin filas, Power BI calcula el subtítulo sin ningún mes: para contar los otros mercados hay que quitar ese filtro.
+    "Mercados en las barras": ("Mercado", "#,0",
+        "VAR m = CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )\n"
+        "RETURN\n\tCALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] >= EDATE ( m, -3 ) )",
+        "Mercados con precio del producto en los últimos tres meses, dentro del año elegido."),
     "Detalle del precio mensual": ("Textos", None,
         "VAR anio = ISFILTERED ( Calendario[Año] )\n"
+        "VAR algun_mercado = CALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )\n"
         "RETURN\n\tSWITCH ( TRUE (),\n"
-        "\t\t[Mercados con precio] = 0 && ISFILTERED ( Mercado[Mercado] ), \"Este mercado no publica ese producto\" & IF ( anio, \" en el año elegido. Prueba otro año o mira en las barras cuáles sí.\", \". Las barras muestran cuáles sí.\" ),\n"
-        "\t\t[Mercados con precio] = 0, \"Ese producto no tiene precio en el año elegido.\",\n"
+        "\t\talgun_mercado = 0, \"Ese producto no tiene precio en el año elegido. Prueba otro año.\",\n"
+        "\t\t[Mercados con precio] = 0, IF ( COUNTROWS ( VALUES ( Mercado[Mercado] ) ) = 1, \"Este mercado no publica\", \"Estos mercados no publican\" ) & \" ese producto\" & IF ( anio, \" en el año elegido\" )\n"
+        "\t\t\t& IF ( [Mercados en las barras] > 0, \". Las barras muestran cuáles sí.\", \". Quita el mercado para ver el precio en los demás.\" ),\n"
         "\t\tHASONEVALUE ( Mercado[Mercado] ), \"Pesos por kilo.\", \"Pesos por kilo, promedio de los mercados.\" )", ""),
     "Título del precio diario": ("Textos", None,
         "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nVAR m = SELECTEDVALUE ( Mercado[Mercado] )\n"

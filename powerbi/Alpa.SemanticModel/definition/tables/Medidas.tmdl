@@ -1051,12 +1051,23 @@ table Medidas
 		displayFolder: Textos
 		lineageTag: 51349d76-9c60-5d27-8501-84146d49404f
 
+	/// Mercados con precio del producto en los últimos tres meses, dentro del año elegido.
+	measure 'Mercados en las barras' =
+			VAR m = CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )
+			RETURN
+				CALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ), 'Precio mensual'[Fecha] >= EDATE ( m, -3 ) )
+		formatString: #,0
+		displayFolder: Mercado
+		lineageTag: 4ae339b1-602b-58ed-a9b2-253cfd854523
+
 	measure 'Detalle del precio mensual' =
 			VAR anio = ISFILTERED ( Calendario[Año] )
+			VAR algun_mercado = CALCULATE ( [Mercados con precio], REMOVEFILTERS ( Mercado ), REMOVEFILTERS ( Calendario[Inicio de mes] ) )
 			RETURN
 				SWITCH ( TRUE (),
-					[Mercados con precio] = 0 && ISFILTERED ( Mercado[Mercado] ), "Este mercado no publica ese producto" & IF ( anio, " en el año elegido. Prueba otro año o mira en las barras cuáles sí.", ". Las barras muestran cuáles sí." ),
-					[Mercados con precio] = 0, "Ese producto no tiene precio en el año elegido.",
+					algun_mercado = 0, "Ese producto no tiene precio en el año elegido. Prueba otro año.",
+					[Mercados con precio] = 0, IF ( COUNTROWS ( VALUES ( Mercado[Mercado] ) ) = 1, "Este mercado no publica", "Estos mercados no publican" ) & " ese producto" & IF ( anio, " en el año elegido" )
+						& IF ( [Mercados en las barras] > 0, ". Las barras muestran cuáles sí.", ". Quita el mercado para ver el precio en los demás." ),
 					HASONEVALUE ( Mercado[Mercado] ), "Pesos por kilo.", "Pesos por kilo, promedio de los mercados." )
 		displayFolder: Textos
 		lineageTag: 172df1d9-68bf-50e3-8def-83c7d1cde541
