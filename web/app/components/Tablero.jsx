@@ -31,7 +31,7 @@ function Informe({ url }) {
               {estado === "tarda" ? "Está tardando más de lo normal. Prueba a abrirlo en otra pestaña." : "Cargando el informe de Power BI…"}
             </div>
           )}
-          <iframe title="Informe de Alpa en Power BI" src={url} allowFullScreen onLoad={() => setEstado("listo")} />
+          <iframe title="Informe de Alpa en Power BI" className={estado === "listo" ? "" : "cargando"} src={url} allowFullScreen onLoad={() => setEstado("listo")} />
         </div>
       )}
     </>

@@ -22,6 +22,7 @@ export async function abrirNavegador() {
   const proceso = spawn(EJECUTABLE, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${perfil}`, "--no-first-run",
     "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
+    "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",     // nada sale a internet, tampoco desde un marco incrustado
     ...(process.env.CI ? ["--no-sandbox"] : []),      // el contenedor de CI ya está aislado y solo abre esta web
     "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
