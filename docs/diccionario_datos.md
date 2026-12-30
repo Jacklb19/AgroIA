@@ -414,7 +414,7 @@ Pronóstico vigente del precio diario, de uno a diez días de mercado. Cada corr
 | Columna | Tipo | Nulo | Descripción |
 |---------|------|:----:|-------------|
 | `fecha` | DATE (PK) | No | Día que resume |
-| `payload` | JSONB | No | Cobertura, mayores subidas y bajadas, brechas entre mercados, resumen por departamento y valores atípicos |
+| `payload` | JSONB | No | Cobertura, mayores subidas y bajadas, brechas entre mercados, resumen por departamento y todos los precios atípicos |
 | `generado_at` | TIMESTAMPTZ | No | Cuándo se generó |
 
 ---

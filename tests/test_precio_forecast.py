@@ -175,7 +175,7 @@ def test_informe_del_dia(informe):
     (brecha,) = informe["brecha_entre_mercados"]                             # los demás se venden en menos de tres mercados
     assert (brecha["mas_barato"]["precio"], brecha["mas_caro"]["precio"], brecha["brecha_pct"]) == (2200, 4000, 81.8)
     (atipico,) = informe["atipicos"]
-    assert atipico["producto"] == "Lulo" and atipico["z"] > 3 and atipico["promedio_30d"] == 1010
+    assert atipico["producto"] == "Lulo" and atipico["z"] > 3 and atipico["promedio_45d"] == 1010
     narino = next(d for d in informe["por_departamento"] if d["departamento"] == "NARIÑO")
     assert (narino["series"], narino["suben_dia"], narino["bajan_dia"]) == (2, 1, 1)
 
@@ -188,6 +188,13 @@ def test_sin_precios_ese_dia_el_informe_queda_vacio():
 def test_un_precio_viejo_no_sirve_para_medir_el_cambio_del_dia():
     informe = calcular_informe(_precios((1, "Papa criolla", {0: 2000, 20: 1000})), HOY)
     assert informe["mayores_subidas_dia"] == informe["mayores_subidas_7d"] == []
+
+
+def test_atipicos_salen_todos_y_se_comparan_con_los_45_dias_anteriores():
+    previos = {50: 90_000} | {d: 1000 + 100 * (d % 2) for d in range(1, 46)}
+    informe = calcular_informe(_precios(*[(1 + i % 3, f"Producto {i}", {0: 3000 + 100 * i} | previos) for i in range(12)]), HOY)
+    assert [f["producto"] for f in informe["atipicos"]] == [f"Producto {i}" for i in range(11, -1, -1)]    # del más alejado al menos
+    assert {f["promedio_45d"] for f in informe["atipicos"]} == {1051}                                      # ni el de hoy ni el de hace 50 días
 
 
 def test_un_mercado_que_reporta_cada_semana_si_tiene_dato_anterior():

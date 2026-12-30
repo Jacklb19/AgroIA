@@ -2,7 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { ponerDireccion } from "./direccion";
 import { fechaDe, numero, plural } from "./lecturas";
-import { Boletin, Cambio, EnlaceSerie } from "./precios";
+import { Boletin, Cambio, EnlaceSerie, useRecortada } from "./precios";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
@@ -60,23 +60,28 @@ function Diferencias({ filas }) {
 }
 
 function PorConfirmar({ filas }) {
+  const [aLaVista, boton] = useRecortada(filas, 10, "precios");
   return (
     <div className="card">
       <div className="card-head">
         <div>
           <h2>Precios por confirmar</h2>
-          <p className="panel-sub">Se alejan mucho de lo habitual en ese mercado. Puede ser un cambio real o un error de reporte.</p>
+          <p className="panel-sub">
+            Se alejan mucho del promedio de los 45 días anteriores en ese mercado. Puede ser un cambio real o un error de reporte.{" "}
+            {aLaVista.length < filas.length && `Son ${filas.length}: aquí están los ${aLaVista.length} más alejados.`}
+          </p>
         </div>
       </div>
       <div className="card-body">
         <ul className="movimientos">
-          {filas.map((a) => (
+          {aLaVista.map((a) => (
             <li key={`${a.producto.nombre}-${a.mercado.nombre}`}>
               <span><EnlaceSerie {...a} /><small>{a.mercado.nombre}</small></span>
-              <span className="movimiento"><strong className="precio">{cop(a.precio)}</strong><small>promedio de 30 días: {cop(a.promedio_30d)}</small></span>
+              <span className="movimiento"><strong className="precio">{cop(a.precio)}</strong>{a.promedio_45d != null && <small>promedio: {cop(a.promedio_45d)}</small>}</span>
             </li>
           ))}
         </ul>
+        {boton}
       </div>
     </div>
   );
@@ -136,7 +141,7 @@ export default function InformePrecios() {
             </div>
           </div>
           {informe.diferencias.length > 0 && <Diferencias filas={informe.diferencias} />}
-          {informe.por_confirmar.length > 0 && <PorConfirmar filas={informe.por_confirmar} />}
+          {informe.por_confirmar.length > 0 && <PorConfirmar key={informe.fecha} filas={informe.por_confirmar} />}
           {informe.departamentos.length > 0 && (
             <div className="card card-body">
               <h2 className="card-titulo">Por departamento</h2>

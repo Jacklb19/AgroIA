@@ -11,14 +11,14 @@ from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
 
-HISTORIA = 45               # días que se consultan
+HISTORIA = 45               # días que se consultan, y con los que se calcula el promedio de cada serie
 # Con qué precio se compara el del día, en días hacia atrás. Son los mismos de HACE_UN_DIA y HACE_UNA_SEMANA en web/lib/precios.js:
 # hay mercados que reportan una vez por semana.
 ANTERIOR, SEMANA = (1, 7), (7, 14)
 SERIE_ACTIVA = 30           # días sin reportar para dejar de contar una serie
 MAYORES = 8
 MERCADOS_BRECHA = 3
-OBSERVACIONES_Z, MINIMO_Z, UMBRAL_Z = 30, 10, 3.0
+MINIMO_Z, UMBRAL_Z = 10, 3.0      # precios que hacen falta para calcularlo, y desviaciones para alejarse de él
 SERIE = ["id_central", "id_producto"]
 LISTAS = ("mayores_subidas_dia", "mayores_bajadas_dia", "mayores_subidas_7d", "mayores_bajadas_7d", "brecha_entre_mercados",
           "por_departamento", "atipicos")
@@ -60,13 +60,13 @@ def _brechas(hoy: pd.DataFrame) -> list[dict]:
 
 
 def _atipicos(df: pd.DataFrame, hoy: pd.DataFrame, dia: pd.Timestamp) -> list[dict]:
-    """Precios a más de tres desviaciones del promedio de las treinta observaciones anteriores."""
-    previas = df[df["fecha"] < dia].sort_values("fecha").groupby(SERIE).tail(OBSERVACIONES_Z)
+    """Todos los precios a más de tres desviaciones del promedio de los HISTORIA días anteriores, del más alejado al menos."""
+    previas = df[df["fecha"].between(dia - pd.Timedelta(days=HISTORIA), dia, inclusive="left")]
     z = hoy.merge(previas.groupby(SERIE)["precio_prom_kg"].agg(promedio="mean", desviacion="std", n="count").reset_index(), on=SERIE)
     z = z[(z["n"] >= MINIMO_Z) & (z["desviacion"] > 0)]
     z = z.assign(z=(z["precio_prom_kg"] - z["promedio"]) / z["desviacion"])
-    z = z[z["z"].abs() >= UMBRAL_Z].sort_values("z", key=abs, ascending=False).head(10)
-    return [_fila(r, z=_redondear(r.z), promedio_30d=_redondear(r.promedio, 0)) for r in z.itertuples(index=False)]
+    z = z[z["z"].abs() >= UMBRAL_Z].sort_values("z", key=abs, ascending=False)
+    return [_fila(r, z=_redondear(r.z), promedio_45d=_redondear(r.promedio, 0)) for r in z.itertuples(index=False)]
 
 
 def calcular_informe(df: pd.DataFrame, fecha: date) -> dict:

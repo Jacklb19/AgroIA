@@ -57,4 +57,8 @@ Las cifras de la versión vigente están en `model_version.metricas_json` (`publ
 
 ## El informe
 
-`informe_precio_diario` guarda un resumen de cada día: cuántas series tuvieron dato, mayores subidas y bajadas frente al día anterior y a la semana, brechas entre mercados y valores atípicos. Compara solo precios que existen; no completa los que faltan.
+`informe_precio_diario` guarda un resumen de cada día: cuántas series tuvieron dato, mayores subidas y bajadas, brechas entre mercados y precios atípicos. Compara solo precios que existen; no completa los que faltan.
+
+- **Dato anterior:** el último de los 7 días previos, igual que en la lista de la web. Hay mercados que reportan una vez por semana.
+- **Una semana:** el último de hace 7 a 14 días.
+- **Atípicos:** todos los precios a más de tres desviaciones del promedio de su serie en los 45 días anteriores, si en ese tiempo hubo al menos diez.

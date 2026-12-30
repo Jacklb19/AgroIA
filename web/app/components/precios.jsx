@@ -50,30 +50,34 @@ export function Cambio({ cambio, conFecha = false }) {
 
 export const rangoDelDia = ({ minimo, maximo }) => (minimo == null || maximo == null || minimo === maximo ? null : `entre ${cop(minimo)} y ${cop(maximo)}`);
 
-const A_LA_VISTA = 8;
+/* Una lista larga empieza por los primeros y un botón muestra los demás. Devuelve [los que se ven, el botón]. */
+export function useRecortada(lista, visibles, cosas) {
+  const [todos, setTodos] = useState(false);
+  return [todos ? lista : lista.slice(0, visibles), lista.length > visibles && (
+    <button type="button" className="btn-link ver-otros" aria-expanded={todos} onClick={() => setTodos(!todos)}>
+      {todos ? "Ver menos" : `Ver los ${lista.length} ${cosas}`}
+    </button>
+  )];
+}
 
 /* El mismo precio en otros lugares: [{ id, nombre, href, detalle, precio }], ya en orden. `aqui` es { id, precio } del lugar
    que se está viendo, si hay uno: sale de la lista y los demás dicen cuánto se diferencian. */
 export function Comparacion({ lugares, aqui, cosas, vacio }) {
-  const [todos, setTodos] = useState(false);
   const otros = lugares.filter((l) => l.id !== aqui?.id);
+  const [aLaVista, boton] = useRecortada(otros, 8, cosas);
   if (!otros.length) return <p className="panel-empty">{vacio}</p>;
   const diferencia = ({ precio }) => (precio === aqui.precio ? "igual que aquí" : `${cop(Math.abs(precio - aqui.precio))} ${precio > aqui.precio ? "más" : "menos"} que aquí`);
   return (
     <div className="card-body">
       <ol className="movimientos">
-        {(todos ? otros : otros.slice(0, A_LA_VISTA)).map((l) => (
+        {aLaVista.map((l) => (
           <li key={l.id}>
             <span><Link href={l.href} className="enlace-serie">{l.nombre}</Link><small>{l.detalle}</small></span>
             <span className="movimiento"><strong className="precio">{cop(l.precio)}</strong>{aqui && <small>{diferencia(l)}</small>}</span>
           </li>
         ))}
       </ol>
-      {otros.length > A_LA_VISTA && (
-        <button type="button" className="btn-link ver-otros" aria-expanded={todos} onClick={() => setTodos(!todos)}>
-          {todos ? "Ver menos" : `Ver los ${otros.length} ${cosas}`}
-        </button>
-      )}
+      {boton}
     </div>
   );
 }

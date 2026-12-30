@@ -490,9 +490,19 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /7 precios reportados ese día en 3 de 3 mercados[\s\S]*Papa parda[\s\S]*▲[\s\S]*10 %[\s\S]*de \$2\.000 a \$2\.200/);
   await pulsar(p, ".chip", "En una semana");
   assert.match(await texto(p, ".movimientos-grid"), /25 %[\s\S]*Tomate chonto[\s\S]*4 %/);
+  const porConfirmar = () => p.evaluar(() => {
+    const tarjeta = [...document.querySelectorAll("[role=tabpanel]:not([hidden]) .card")].find((c) => c.innerText.startsWith("Precios por confirmar"));
+    return [tarjeta.innerText.replace(/\s+/g, " "), tarjeta.querySelectorAll("li").length];
+  });
+  const [aviso, primeros] = await porConfirmar();
+  assert.match(aviso, /promedio de los 45 días anteriores[^.]*\. [^.]*\. Son 15: aquí están los 10 más alejados\. .*\$2\.200 promedio: \$1\.850/);
+  assert.equal(primeros, 10);
+  await pulsar(p, ".ver-otros", "Ver los 15 precios");
+  assert.equal((await porConfirmar())[1], 15);
   await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
   await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
   assert.ok(hoy > antes);
+  assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más alejados");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
   await p.cerrar();

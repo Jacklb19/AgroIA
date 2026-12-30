@@ -316,6 +316,7 @@ test("precios: el informe del día enlaza cada serie y el de otra fecha se puede
   assert.deepEqual([sube.producto.nombre, sube.mercado.departamento, sube.precio, sube.anterior, sube.pct], ["Papa parda", "Tolima", 2200, 1760, 25]);
   assert.equal((await precios(`?producto=${sube.producto.id}&mercado=${sube.mercado.id}`)).filas[0].precio, 2200);
   assert.equal(informe.diferencias[0].caro.precio, 2340);
+  assert.deepEqual([informe.por_confirmar.length, informe.por_confirmar[0].promedio_45d], [15, 1850]);
   assert.equal((await pedir(`/api/precios/informe?fecha=${fechas[1]}`)).cuerpo.informe.fecha, fechas[1]);
   assert.equal((await pedir("/api/precios/informe?fecha=2020-01-01")).cuerpo.informe, null);
 });
