@@ -25,7 +25,8 @@ Principios que no se negocian:
 
 - **Datos**: EVA 2019-2025, clima mensual 2007-2026 (CHIRPS y NASA POWER ajustados con el IDEAM), El Niño, precios mensuales y diarios, abastecimiento, insumos en pesos y en índice, aptitud del suelo y censo. `validate.auditar_nulos` no encuentra huecos inesperados.
 - **Modelo de rendimiento**: 32.538 pronósticos de 2026 y 2027 con tres escenarios. Cifras y límites en `docs/modelo_pronostico.md`.
-- **Precios diarios**: 723.717 filas desde febrero de 2020 y pronóstico a diez días hábiles. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio.
+- **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio.
+- **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
 - **Web**: Next.js 16 en Vercel, con una copia incrustada de los datos o con una base en la nube.
 - **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL.
@@ -64,7 +65,7 @@ run_prices.py      precios diarios
 
 1. Validar la regla de prioridad con personal técnico del piloto. Hoy marca 8 de 32.538.
 2. Clave del asistente (`ANTHROPIC_API_KEY` o `GROQ_API_KEY`) en Vercel y prueba con respuestas reales.
-3. Secretos de GitHub para las cargas programadas.
+3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
 5. El rango del precio diario contiene el precio 7 de cada 10 veces y busca 8: falta calibrarlo.
 6. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
