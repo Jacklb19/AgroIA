@@ -111,7 +111,7 @@ export default function PageInsumos() {
             </p>
           </>
         )}
-        <Source>Precios de insumos y factores de producción (SIPSA-I), DANE</Source>
+        <Source>Precios de insumos y factores de producción <span className="junto">(SIPSA-I),</span> DANE</Source>
       </div>
     </section>
   );

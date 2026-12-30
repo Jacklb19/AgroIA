@@ -109,7 +109,7 @@ function Serie({ insumo, departamento }) {
           lugares={comparacion.map(({ departamento: d, mes, precio }) => ({ id: d.id, nombre: d.nombre, href: rutaInsumo(insumo, d.id), detalle: mesDeIso(mes), precio }))} />
         <div className="card-body"><Descarga href={`/api/insumos/serie?insumo=${insumo}&formato=csv`}>Descargar todos los departamentos (CSV)</Descarga></div>
       </div>
-      <Source>Precios de insumos y factores de producción (SIPSA-I), DANE</Source>
+      <Source>Precios de insumos y factores de producción <span className="junto">(SIPSA-I),</span> DANE</Source>
     </>
   );
 }

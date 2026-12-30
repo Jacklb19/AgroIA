@@ -1218,8 +1218,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
 }
 @media (max-width: 640px) {
   .precio-grande { font-size: 36px; }
-  .precios-semana .card-head { flex-direction: column; align-items: flex-start; }
-  .precios-semana .link-arrow { margin: 0; }
+  .card-head:has(> .link-arrow) { flex-direction: column; align-items: flex-start; }
+  .card-head > .link-arrow { margin: 0; }
   .tablero { padding: 18px; }
   .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
   .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
