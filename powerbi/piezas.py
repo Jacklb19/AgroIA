@@ -171,7 +171,7 @@ class Pagina:
             "outline": [props(show=False)]}, marco=sin)
         self.texto("marca", 16, 16, 136, 52, [[("Alpa", {"fontSize": "20pt", "fontWeight": "bold", "color": BLANCO, "fontFamily": "Segoe UI Semibold"})],
                                               [("AgroIA Colombia", {"fontSize": "9pt", "color": "#cfe3d7"})]])
-        self.poner("menu", "pageNavigator", 8, 80, 144, 500, objetos={
+        self.poner("menu", "pageNavigator", 8, 80, 144, 572, objetos={
             "shape": [props(tileShape="rectangleRounded", roundEdge=8)],
             "layout": [props(orientation=1, cellPadding=4)],
             "fill": [props(show=True), props("default", fillColor=OSCURO, transparency=0.0), props("hover", fillColor="#1f5f3f", transparency=0.0),
