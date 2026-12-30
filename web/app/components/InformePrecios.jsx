@@ -89,8 +89,9 @@ function PorConfirmar({ filas }) {
 
 const conSigno = (v) => (v == null ? "—" : `${signed(v)} %`);
 
-/* Lo que más cambió en un día de precios. La fecha y el periodo van en la dirección. */
-export default function InformePrecios() {
+/* Lo que más cambió en un día de precios. La fecha y el periodo van en la dirección, junto a `filtros`, que son los de la otra
+   pestaña y se conservan para cuando la persona vuelva. */
+export default function InformePrecios({ filtros }) {
   const direccion = useSearchParams();
   const pedida = fechaDe(direccion.get("fecha") ?? "") ? direccion.get("fecha") : "";
   const periodo = direccion.get("periodo") === "semana" ? "semana" : "dia";
@@ -98,7 +99,7 @@ export default function InformePrecios() {
   if (!consulta.datos) return <Estado consulta={consulta} cargando="Cargando el informe…" fallo="El informe no está disponible." />;
 
   const { informe, fechas, actualizacion } = consulta.datos;
-  const poner = (cambio) => ponerDireccion({ vista: "informe", fecha: pedida, periodo: periodo === "semana" ? periodo : "", ...cambio });
+  const poner = (cambio) => ponerDireccion({ ...filtros, vista: "informe", fecha: pedida, periodo: periodo === "semana" ? periodo : "", ...cambio });
   if (!fechas.length) return <p className="panel-empty">Todavía no hay informes de precios. El primero aparece cuando se cargan los precios de un día.</p>;
 
   return (

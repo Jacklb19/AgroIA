@@ -375,6 +375,17 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
   const p = await abrir("datos", "/precios?grupo=Nada&mercado=999&buscar=papa");
   assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un grupo y un mercado con precios recientes\. Quitamos esos filtros\.$/);
   await conDireccion(p, "/precios?buscar=papa");
+
+  /* El mercado existe, pero queda en otro departamento: el selector no lo mostraría y el filtro seguiría activo. */
+  const { mercados } = await fetch(`${web.datos.url}/api/precios/filtros`).then((r) => r.json());
+  await p.ir(`${web.datos.url}/precios?departamento=73&mercado=${mercados.find((m) => m.departamento === "63").id}`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un mercado de ese departamento con precios recientes\. Quitamos ese filtro\.$/);
+  await conDireccion(p, "/precios?departamento=73");
+  assert.match(await texto(p, ".precios-resumen"), /^3 precios de 3 productos en 1 mercado\./);
+  await p.ir(`${web.datos.url}/precios?departamento=99&mercado=${mercados[0].id}`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un departamento con precios recientes\. Quitamos ese filtro\.$/);
+  await conDireccion(p, `/precios?mercado=${mercados[0].id}`);
+
   for (const ruta of ["/precios/serie?producto=1&mercado=99999", "/precios/serie?producto=1", "/precios/serie?producto=x&mercado=1"]) {
     await p.ir(web.datos.url + ruta);
     assert.equal(await texto(p, "h1"), "Precio de un producto", ruta);
@@ -521,6 +532,15 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más alejados");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
+
+  /* Mirar el informe no borra lo que se estaba buscando. */
+  await p.ir(`${web.datos.url}/precios?buscar=papa&departamento=73`);
+  await pulsar(p, "[role=tab]", "Informe del día");
+  await pulsar(p, ".chip", "En una semana");
+  await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
+  await conDireccion(p, `/precios?buscar=papa&departamento=73&vista=informe&fecha=${antes}&periodo=semana`);
+  await pulsar(p, "[role=tab]", "Buscar precios");
+  await conDireccion(p, "/precios?buscar=papa&departamento=73");
   await p.cerrar();
 });
 
