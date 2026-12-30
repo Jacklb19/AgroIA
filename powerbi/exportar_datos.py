@@ -19,6 +19,8 @@ from load.db import get_engine
 
 from .modelo import TABLAS
 
+MESES_DIARIOS = 24  # la historia completa está en la base; el informe solo necesita comparar con el año anterior
+PERIODOS = {"Últimos 30 días": 30, "Últimos 3 meses": 91, "Último año": 365, "Últimos 2 años": 731}
 DESTINO = Path(__file__).parents[1] / "web" / "public" / "datos"
 MINUSCULAS = {"de", "del", "la", "las", "los", "el", "y", "e", "en"}
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -94,15 +96,30 @@ CONSULTAS = {
                precio_min_cop_kg AS "Precio mínimo",
                precio_max_cop_kg AS "Precio máximo", precio_promedio_cop_kg AS "Precio promedio"
         FROM v_precios_mayoristas ORDER BY 2, 1, 3""",
+    "precio_diario": f"""
+        SELECT nombre_central AS "Mercado", nombre_producto AS "Producto", fecha AS "Fecha", precio_min_cop_kg AS "Precio mínimo",
+               precio_max_cop_kg AS "Precio máximo", precio_promedio_cop_kg AS "Precio promedio"
+        FROM v_precios_diarios WHERE fecha > (SELECT max(fecha) FROM v_precios_diarios) - interval '{MESES_DIARIOS} months' ORDER BY 2, 1, 3""",
+    "pronostico_precio": """
+        SELECT nombre_central AS "Mercado", nombre_producto AS "Producto", fecha AS "Fecha", dias_habiles_adelante AS "Días hábiles",
+               precio_pronosticado_cop_kg AS "Esperado", limite_inferior_cop_kg AS "Mínimo", limite_superior_cop_kg AS "Máximo",
+               metodo AS "Método", initcap(confianza) AS "Confianza"
+        FROM v_pronostico_precios ORDER BY 2, 1, 3""",
+    "error_precio": """
+        SELECT nombre_producto AS "Producto", numero_casos AS "Casos", error_modelo_pct / 100 AS "Error del modelo",
+               error_ultimo_precio_pct / 100 AS "Error del último precio"
+        FROM v_metricas_precios ORDER BY 1""",
     "abastecimiento": """
         SELECT nombre_central AS "Mercado", nombre_producto AS "Producto", fecha AS "Fecha", toneladas AS "Toneladas"
         FROM v_abastecimiento ORDER BY 2, 1, 3""",
     "producto": """
         SELECT nombre_producto AS "Producto", nombre_cultivo AS "Cultivo" FROM v_precios_mayoristas
-        UNION SELECT nombre_producto, nombre_cultivo FROM v_abastecimiento ORDER BY 1""",
+        UNION SELECT nombre_producto, nombre_cultivo FROM v_abastecimiento
+        UNION SELECT nombre_producto, NULLIF(nombre_cultivo, 'Sin cultivo en la EVA') FROM v_precios_diarios ORDER BY 1""",
     "mercado": """
         SELECT nombre_central AS "Mercado", codigo_divipola AS "Código" FROM v_precios_mayoristas
-        UNION SELECT nombre_central, codigo_divipola FROM v_abastecimiento ORDER BY 1""",
+        UNION SELECT nombre_central, codigo_divipola FROM v_abastecimiento
+        UNION SELECT nombre_central, codigo_divipola FROM v_precios_diarios ORDER BY 1""",
     "indice_insumos": """
         SELECT fecha AS "Fecha", tipo_insumo AS "Tipo", nombre_insumo AS "Insumo", indice AS "Índice"
         FROM v_precios_insumos ORDER BY 2, 3, 1""",
@@ -177,6 +194,7 @@ def exportar(destino: Path) -> dict[str, int]:
             raise SystemExit(f"{llave} repetido: {tablas[n].loc[tablas[n][llave].duplicated(), llave].tolist()}")
     anios = pd.concat([pd.to_datetime(t["Fecha"]).dt.year for t in tablas.values() if "Fecha" in t])
     tablas["calendario"] = calendario(int(anios.min()), int(anios.max()))
+    tablas["periodo"] = pd.DataFrame({"Periodo": list(PERIODOS), "Días": list(PERIODOS.values())})
     # El informe busca cada columna por su nombre: si falta una, Power BI falla al actualizar.
     for archivo, _, columnas in TABLAS.values():
         faltan = {c for c, *_ in columnas} ^ set(tablas[archivo].columns)

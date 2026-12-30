@@ -13,11 +13,14 @@ from sqlalchemy import text
 
 from load.db import get_engine
 
+from .exportar_datos import MESES_DIARIOS
 from .informe import PRIMERO, ULTIMO
 
 ESPINAL = "Municipio[Lugar] = \"Espinal, Tolima\""
 MAIZ = "Cultivo[Cultivo] = \"Maíz\""
 P_ESPINAL = "codigo_divipola = '73268' AND nombre_cultivo = 'Maíz'"
+P_DIARIO = "nombre_producto = 'Chócolo mazorca' AND nombre_central = 'Bogotá, D.C., Corabastos'"
+RECIENTES = f"fecha > (SELECT max(fecha) FROM v_precios_diarios) - interval '{MESES_DIARIOS} months'"
 ULT_CLIMA = "(SELECT max(fecha) FROM v_clima_municipal)"
 
 # (nombre, medida, filtros en DAX, consulta en SQL)
@@ -69,6 +72,15 @@ CASOS = [
      "SELECT sum(toneladas) FROM v_abastecimiento WHERE nombre_cultivo = 'Maíz' AND fecha BETWEEN '2024-01-01' AND '2024-12-31'"),
     ("Último año de la EVA, como dicen los rótulos", "Último año con producción", [], f"SELECT CASE WHEN max(anio) = {ULTIMO} THEN max(anio) END FROM v_dashboard_agro"),
     ("Primer año pronosticado, como dicen los rótulos", "Primer año pronosticado", [], f"SELECT CASE WHEN min(anio) = {PRIMERO} THEN min(anio) END FROM v_pronosticos"),
+    ("Precio diario más reciente", "Precio más reciente ($/kg)", ["Producto[Producto] = \"Chócolo mazorca\"", "Mercado[Mercado] = \"Bogotá, D.C., Corabastos\""], f"SELECT precio_promedio_cop_kg FROM v_precios_diarios WHERE {P_DIARIO} ORDER BY fecha DESC LIMIT 1"),
+    ("Precio diario, cambio en 7 días", "Cambio en 7 días", ["Producto[Producto] = \"Chócolo mazorca\"", "Mercado[Mercado] = \"Bogotá, D.C., Corabastos\""],
+     f"SELECT round((a.p / (SELECT precio_promedio_cop_kg FROM v_precios_diarios WHERE {P_DIARIO} AND fecha <= a.fecha - 7 ORDER BY fecha DESC LIMIT 1) - 1)::numeric, 3) "
+     f"FROM (SELECT fecha, precio_promedio_cop_kg p FROM v_precios_diarios WHERE {P_DIARIO} ORDER BY fecha DESC LIMIT 1) a"),
+    ("Precio diario sin elegir mercado", "Precio más reciente ($/kg)", ["Producto[Producto] = \"Chócolo mazorca\""], "SELECT NULL::float"),
+    ("Precio esperado en diez días hábiles", "Precio esperado en diez días ($/kg)", ["Producto[Producto] = \"Chócolo mazorca\"", "Mercado[Mercado] = \"Bogotá, D.C., Corabastos\""],
+     f"SELECT precio_pronosticado_cop_kg FROM v_pronostico_precios WHERE {P_DIARIO} AND dias_habiles_adelante = 10"),
+    ("Error del modelo de precios", "Error del modelo de precios", ["Producto[Producto] = \"Chócolo mazorca\""], "SELECT error_modelo_pct / 100 FROM v_metricas_precios WHERE nombre_producto = 'Chócolo mazorca'"),
+    ("Mercados con precio diario", "Mercados con precio diario", [], f"SELECT count(DISTINCT nombre_central) FROM v_precios_diarios WHERE {RECIENTES}"),
     ("Suelo apto para maíz en el Espinal", "Suelo apto (%)", [ESPINAL, MAIZ], f"SELECT pct_alta + pct_media FROM v_aptitud_suelo WHERE {P_ESPINAL}"),
     ("Municipios con suelo apto para maíz", "Municipios donde predomina suelo apto", [MAIZ], "SELECT count(*) FROM v_aptitud_suelo WHERE nombre_cultivo = 'Maíz' AND clase_aptitud IN ('alta', 'moderada')"),
     ("Hectáreas censadas", "Área rural censada (ha)", [], "SELECT sum(area_total_ha) FROM v_censo_agropecuario"),
@@ -82,7 +94,7 @@ CASOS = [
 # Filas de cada tabla del modelo frente a su origen
 FILAS = {"Municipio": "v_municipio", "Cultivo": "dim_cultivo", "Producción": "v_dashboard_agro", "Pronóstico": "v_pronosticos", "Clima": "v_clima_municipal",
          "Lluvia medida": "v_monitor_climatico", "Precio mensual": "v_precios_mayoristas", "Abastecimiento": "v_abastecimiento", "Índice de insumos": "v_precios_insumos",
-         "Aptitud del suelo": "v_aptitud_suelo"}
+         "Aptitud del suelo": "v_aptitud_suelo", "Precio diario": f"v_precios_diarios WHERE {RECIENTES}", "Pronóstico de precio": "v_pronostico_precios"}
 
 
 def dax() -> dict:
@@ -92,8 +104,9 @@ def dax() -> dict:
     # Llaves sin pareja: una fila de datos que no encuentra su municipio, cultivo, fecha, mercado o producto
     huerfanas = "\"h\", " + " + ".join(f"COUNTROWS ( FILTER ( '{a}', ISBLANK ( RELATED ( '{b}'[{c}] ) ) ) )" for a, b, c in (
         ("Producción", "Municipio", "Código"), ("Producción", "Cultivo", "Cultivo"), ("Pronóstico", "Municipio", "Código"), ("Pronóstico", "Cultivo", "Cultivo"),
-        ("Clima", "Municipio", "Código"), ("Precio mensual", "Producto", "Producto"), ("Abastecimiento", "Mercado", "Mercado"), ("Mercado", "Municipio", "Código"),
-        ("Producto", "Cultivo", "Cultivo"), ("Aptitud del suelo", "Cultivo", "Cultivo"), ("Clima", "Calendario", "Fecha"))) + " + 0"
+        ("Clima", "Municipio", "Código"), ("Precio mensual", "Producto", "Producto"), ("Abastecimiento", "Mercado", "Mercado"),
+        ("Precio diario", "Producto", "Producto"), ("Precio diario", "Mercado", "Mercado"), ("Pronóstico de precio", "Producto", "Producto"), ("Mercado", "Municipio", "Código"),
+        ("Aptitud del suelo", "Cultivo", "Cultivo"), ("Clima", "Calendario", "Fecha"))) + " + 0"
     r = subprocess.run([*ps, "-Json"], input=f"EVALUATE ROW ( {medidas}, {filas}, {huerfanas} )".encode(), capture_output=True, timeout=110)
     if r.returncode:
         raise SystemExit((r.stdout + r.stderr).decode("utf-8", "replace"))

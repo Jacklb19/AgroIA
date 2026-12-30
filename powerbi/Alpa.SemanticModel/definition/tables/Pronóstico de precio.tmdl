@@ -1,0 +1,96 @@
+/// Precio esperado para los próximos diez días hábiles, con su rango del 80 %.
+table 'Pronóstico de precio'
+	lineageTag: a6f8ae71-71c9-5883-9e9e-bfb3a74c38a6
+
+	column Mercado
+		dataType: string
+		isHidden
+		lineageTag: 2fff4f0a-e50b-5f2c-a802-0336647bf8fa
+		summarizeBy: none
+		sourceColumn: Mercado
+
+		annotation SummarizationSetBy = User
+
+	column Producto
+		dataType: string
+		isHidden
+		lineageTag: 52334d55-4372-55c3-b738-cbd054ccb40e
+		summarizeBy: none
+		sourceColumn: Producto
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 6a22b7c1-080d-56a2-9505-332ab707854c
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column 'Días hábiles'
+		dataType: int64
+		formatString: 0
+		lineageTag: 709523c1-6e6f-5d27-a814-1fe17c418c64
+		summarizeBy: none
+		sourceColumn: Días hábiles
+
+		annotation SummarizationSetBy = User
+
+	column Esperado
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: 6c0ccb64-e816-5988-998c-05aa4977f383
+		summarizeBy: none
+		sourceColumn: Esperado
+
+		annotation SummarizationSetBy = User
+
+	column 'Mínimo'
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: f86c4c4d-1c52-534d-b17f-242aeb71c330
+		summarizeBy: none
+		sourceColumn: Mínimo
+
+		annotation SummarizationSetBy = User
+
+	column 'Máximo'
+		dataType: double
+		isHidden
+		formatString: $ #,0
+		lineageTag: 3f1384f5-ea6b-5c97-9bf6-948f216b6e46
+		summarizeBy: none
+		sourceColumn: Máximo
+
+		annotation SummarizationSetBy = User
+
+	column 'Método'
+		dataType: string
+		lineageTag: 2ea3f1ff-6081-59b1-a8ab-170fb86ab242
+		summarizeBy: none
+		sourceColumn: Método
+
+		annotation SummarizationSetBy = User
+
+	column Confianza
+		dataType: string
+		lineageTag: 39a8b168-98ef-5707-915e-5c98abfabe40
+		summarizeBy: none
+		sourceColumn: Confianza
+
+		annotation SummarizationSetBy = User
+
+	partition 'Pronóstico de precio' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/pronostico_precio.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

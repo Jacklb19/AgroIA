@@ -428,6 +428,154 @@ table Medidas
 		displayFolder: Mercado
 		lineageTag: 637b1ba0-08ab-57ec-ac25-56a342284896
 
+	/// Un producto y un mercado a la vez.
+	measure 'Precio diario ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Precio diario'[Precio promedio] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 4d975e6a-5e26-5f76-9012-da56a1b0a7b1
+
+	measure 'Último día con precio' =
+			CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ) )
+		formatString: dd/mm/yyyy
+		displayFolder: Precios diarios
+		lineageTag: e9d9af92-601e-59fd-8977-97f79d44671b
+
+	measure 'Precio más reciente ($/kg)' =
+			VAR d = [Último día con precio]
+			RETURN
+				CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = d )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 4a11eb61-25d6-5c34-8f35-0bf67833d310
+
+	/// Frente al día anterior con precio en ese mercado.
+	measure 'Cambio desde el precio anterior' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] < d ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: ec3d2719-afc6-58a5-ae78-054b73ae0490
+
+	/// Frente al precio de hace siete días o al más cercano antes de esa fecha.
+	measure 'Cambio en 7 días' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] <= d - 7 && Calendario[Fecha] > d - 21 ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: eddaf0d2-decf-5572-9710-66272791dee5
+
+	measure 'Cambio en 30 días' =
+			VAR d = [Último día con precio]
+			VAR antes =
+				CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), Calendario[Fecha] <= d - 30 && Calendario[Fecha] > d - 60 ) )
+			VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )
+			RETURN
+				IF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Precios diarios
+		lineageTag: 36578f02-4585-58e1-9373-f90c653db0a6
+
+	/// Los últimos días que se eligen en el filtro de periodo.
+	measure 'Precio en el periodo ($/kg)' =
+			VAR n = SELECTEDVALUE ( Periodo[Días], 91 )
+			VAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL ( Calendario ) )
+			RETURN
+				IF ( MAX ( Calendario[Fecha] ) > d - n, [Precio diario ($/kg)] )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 92825ee1-800a-5362-9f7e-7e276de554bd
+
+	/// Próximos diez días hábiles.
+	measure 'Precio esperado ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Esperado] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: bc803cfc-e03d-5afd-ad8a-25d2d6bedc99
+
+	/// De cada diez veces, ocho queda entre el mínimo y el máximo.
+	measure 'Precio esperado, mínimo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Mínimo] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 915eda7c-2d02-5d78-9ca9-ccb48fa16ac0
+
+	measure 'Precio esperado, máximo ($/kg)' =
+			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Máximo] ) )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: 15c279ab-a299-5803-8cc5-00e92e777ab5
+
+	/// Diez días hábiles después del último precio.
+	measure 'Precio esperado en diez días ($/kg)' =
+			CALCULATE ( [Precio esperado ($/kg)], 'Pronóstico de precio'[Días hábiles] = 10 )
+		formatString: $ #,0
+		displayFolder: Precios diarios
+		lineageTag: f76f2ad7-f299-513c-ad58-6a1c8eaf709a
+
+	/// Donde el modelo no supera a repetir el último precio, se publica ese precio.
+	measure 'Método del pronóstico' =
+			VAR m = SELECTEDVALUE ( 'Pronóstico de precio'[Método] )
+			RETURN
+				IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), SWITCH ( m, "Modelo Alpa", "Modelo Alpa", "Repetir el último precio", "Último precio" ) )
+		displayFolder: Precios diarios
+		lineageTag: d77ba974-b385-5cf6-a196-d47895c8796c
+
+	measure 'Método a diez días' =
+			COALESCE ( CALCULATE ( [Método del pronóstico], 'Pronóstico de precio'[Días hábiles] = 10 ), "Sin pronóstico" )
+		displayFolder: Precios diarios
+		lineageTag: 747e6b3d-5aa4-582e-8f8e-a984e077399a
+
+	/// De cada diez veces, ocho el precio queda en este rango.
+	measure 'Rango esperado del precio' =
+			VAR a = [Precio esperado, mínimo ($/kg)]
+			RETURN
+				IF ( NOT ISBLANK ( a ), FORMAT ( a, "$ #,0", "es-CO" ) & " a " & FORMAT ( [Precio esperado, máximo ($/kg)], "#,0", "es-CO" ) )
+		displayFolder: Precios diarios
+		lineageTag: 9df806b6-5d9b-552e-89a6-4e162d8d5054
+
+	/// Error medio en la validación.
+	measure 'Error del modelo de precios' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del modelo] ) )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: e1e5a209-1d72-5f85-83ea-0b90e3eb775c
+
+	measure 'Error de repetir el último precio' =
+			IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del último precio] ) )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: a89531b9-6c41-570b-8cf8-8a27c86d58d9
+
+	measure 'Mercados con precio diario' =
+			DISTINCTCOUNT ( 'Precio diario'[Mercado] ) + 0
+		formatString: #,0
+		displayFolder: Precios diarios
+		lineageTag: 796539fb-6a44-57b4-bf82-b5221a8a4cd1
+
+	measure 'Productos con precio diario' =
+			DISTINCTCOUNT ( 'Precio diario'[Producto] ) + 0
+		formatString: #,0
+		displayFolder: Precios diarios
+		lineageTag: a9f61e9d-5914-518f-9c57-32427c24f677
+
+	/// Días entre el último precio de ese mercado y el más reciente de todos.
+	measure 'Días sin precio' =
+			VAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL () )
+			RETURN
+				IF ( NOT ISBLANK ( [Último día con precio] ), INT ( d - [Último día con precio] ) )
+		formatString: 0
+		displayFolder: Precios diarios
+		lineageTag: c6e48df4-e550-5669-834e-9d884366f8d8
+
 	/// Parte del municipio con aptitud alta o media.
 	measure 'Suelo apto (%)' =
 			IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud alta] ) + SUM ( 'Aptitud del suelo'[Aptitud media] ) )
@@ -619,6 +767,23 @@ table Medidas
 				"Precio de " & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 )
 		displayFolder: Textos
 		lineageTag: 51349d76-9c60-5d27-8501-84146d49404f
+
+	measure 'Título del precio diario' =
+			VAR p = SELECTEDVALUE ( Producto[Producto], "un producto a la vez" )
+			VAR m = SELECTEDVALUE ( Mercado[Mercado] )
+			RETURN
+				"Precio de " & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 ) & IF ( NOT ISBLANK ( m ), " en " & m )
+		displayFolder: Textos
+		lineageTag: b4549f9b-be1f-5434-9f1d-f3e98d2783d7
+
+	measure 'Detalle del precio diario' =
+			VAR a = [Error del modelo de precios]
+			VAR r = [Error de repetir el último precio]
+			RETURN
+				"Pesos por kilo. Último precio: " & FORMAT ( [Último día con precio], "d \d\e mmmm", "es-CO" ) & "."
+					& IF ( NOT ISBLANK ( a ), " Error medio en la validación: " & FORMAT ( a, "0.0%", "es-CO" ) & " con el modelo y " & FORMAT ( r, "0.0%", "es-CO" ) & " repitiendo el último precio." )
+		displayFolder: Textos
+		lineageTag: 8a966d5d-84da-563c-ba36-174ef7f66dde
 
 	measure 'Último rendimiento con año' =
 			IF ( NOT ISBLANK ( [Último rendimiento (t/ha)] ), FORMAT ( [Último rendimiento (t/ha)], "#,0.00", "es-CO" ) & " (" & [Año del último rendimiento] & ")", "Sin dato" )

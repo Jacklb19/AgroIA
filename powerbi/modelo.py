@@ -75,6 +75,19 @@ TABLAS = {
         ("Mercado", T, dict(oculta=True)), ("Producto", T, dict(oculta=True)), ("Fecha", F, dict(oculta=True, f=FECHA)),
         ("Precio mínimo", N, dict(oculta=True, f="$ #,0")), ("Precio máximo", N, dict(oculta=True, f="$ #,0")),
         ("Precio promedio", N, dict(oculta=True, f="$ #,0"))]),
+    "Precio diario": ("precio_diario", "Precio mayorista de cada día en los últimos dos años (SIPSA, DANE).", [
+        ("Mercado", T, dict(oculta=True)), ("Producto", T, dict(oculta=True)), ("Fecha", F, dict(oculta=True, f=FECHA)),
+        ("Precio mínimo", N, dict(oculta=True, f="$ #,0")), ("Precio máximo", N, dict(oculta=True, f="$ #,0")),
+        ("Precio promedio", N, dict(oculta=True, f="$ #,0"))]),
+    "Pronóstico de precio": ("pronostico_precio", "Precio esperado para los próximos diez días hábiles, con su rango del 80 %.", [
+        ("Mercado", T, dict(oculta=True)), ("Producto", T, dict(oculta=True)), ("Fecha", F, dict(oculta=True, f=FECHA)),
+        ("Días hábiles", E, dict(f="0")), ("Esperado", N, dict(oculta=True, f="$ #,0")), ("Mínimo", N, dict(oculta=True, f="$ #,0")),
+        ("Máximo", N, dict(oculta=True, f="$ #,0")), ("Método", T, {}), ("Confianza", T, {})]),
+    "Error del precio": ("error_precio", "Error del pronóstico de cada producto, medido con precios que el modelo no conocía.", [
+        ("Producto", T, dict(oculta=True)), ("Casos", E, dict(oculta=True, f="#,0")), ("Error del modelo", N, dict(oculta=True, f="0.0%")),
+        ("Error del último precio", N, dict(oculta=True, f="0.0%"))]),
+    "Periodo": ("periodo", "Cuánta historia muestra el gráfico de precios diarios.", [
+        ("Periodo", T, dict(orden="Días")), ("Días", E, dict(oculta=True, f="0"))]),
     "Abastecimiento": ("abastecimiento", "Toneladas que entraron a cada mercado (SIPSA, DANE).", [
         ("Mercado", T, dict(oculta=True)), ("Producto", T, dict(oculta=True)), ("Fecha", F, dict(oculta=True, f=FECHA)),
         ("Toneladas", N, dict(oculta=True, f="#,0"))]),
@@ -103,6 +116,9 @@ RELACIONES = [
     ("El Niño", "Fecha", "Calendario", "Fecha"),
     ("Producto", "Cultivo", "Cultivo", "Cultivo"), ("Mercado", "Código", "Municipio", "Código"),
     ("Precio mensual", "Mercado", "Mercado", "Mercado"), ("Precio mensual", "Producto", "Producto", "Producto"), ("Precio mensual", "Fecha", "Calendario", "Fecha"),
+    ("Precio diario", "Mercado", "Mercado", "Mercado"), ("Precio diario", "Producto", "Producto", "Producto"), ("Precio diario", "Fecha", "Calendario", "Fecha"),
+    ("Pronóstico de precio", "Mercado", "Mercado", "Mercado"), ("Pronóstico de precio", "Producto", "Producto", "Producto"), ("Pronóstico de precio", "Fecha", "Calendario", "Fecha"),
+    ("Error del precio", "Producto", "Producto", "Producto"),
     ("Abastecimiento", "Mercado", "Mercado", "Mercado"), ("Abastecimiento", "Producto", "Producto", "Producto"), ("Abastecimiento", "Fecha", "Calendario", "Fecha"),
     ("Índice de insumos", "Fecha", "Calendario", "Fecha"),
     ("Aptitud del suelo", "Código", "Municipio", "Código"), ("Aptitud del suelo", "Cultivo", "Cultivo", "Cultivo"),
@@ -111,6 +127,17 @@ RELACIONES = [
 
 UNO = "HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] )"
 ESC = "VAR e = SELECTEDVALUE ( 'Pronóstico'[Escenario], \"Neutral\" )"
+UN_PRECIO = "HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] )"
+ULT_PRECIO = "VAR d = [Último día con precio]"
+
+
+def cambio_desde(fechas):
+    """Cambio del último precio frente al más reciente de los días que cumplen la condición."""
+    return (f"{ULT_PRECIO}\nVAR antes =\n\tCALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ), FILTER ( ALL ( Calendario[Fecha] ), {fechas} ) )\n"
+            "VAR p = CALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = antes )\n"
+            "RETURN\n\tIF ( NOT ISBLANK ( antes ), ROUND ( DIVIDE ( [Precio más reciente ($/kg)] - p, p ), 3 ) )")
+
+
 ULT_CLIMA = "VAR m = MAX ( Clima[Fecha] )"
 
 # nombre: (carpeta, formato, DAX, descripción)
@@ -222,6 +249,37 @@ MEDIDAS = {
         "Suma todas las variedades del cultivo al que pertenece el producto: el DANE usa otros nombres en abastecimiento que en precios."),
 
 
+    # Precios de cada día
+    "Precio diario ($/kg)": ("Precios diarios", "$ #,0", f"IF ( {UN_PRECIO}, AVERAGE ( 'Precio diario'[Precio promedio] ) )",
+        "Un producto y un mercado a la vez."),
+    "Último día con precio": ("Precios diarios", FECHA, "CALCULATE ( MAX ( 'Precio diario'[Fecha] ), REMOVEFILTERS ( Calendario ) )", ""),
+    "Precio más reciente ($/kg)": ("Precios diarios", "$ #,0", f"{ULT_PRECIO}\nRETURN\n\tCALCULATE ( [Precio diario ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = d )", ""),
+    "Cambio desde el precio anterior": ("Precios diarios", "+0.0%;-0.0%;0.0%", cambio_desde("Calendario[Fecha] < d"),
+        "Frente al día anterior con precio en ese mercado."),
+    "Cambio en 7 días": ("Precios diarios", "+0.0%;-0.0%;0.0%", cambio_desde("Calendario[Fecha] <= d - 7 && Calendario[Fecha] > d - 21"),
+        "Frente al precio de hace siete días o al más cercano antes de esa fecha."),
+    "Cambio en 30 días": ("Precios diarios", "+0.0%;-0.0%;0.0%", cambio_desde("Calendario[Fecha] <= d - 30 && Calendario[Fecha] > d - 60"), ""),
+    "Precio en el periodo ($/kg)": ("Precios diarios", "$ #,0",
+        "VAR n = SELECTEDVALUE ( Periodo[Días], 91 )\nVAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL ( Calendario ) )\n"
+        "RETURN\n\tIF ( MAX ( Calendario[Fecha] ) > d - n, [Precio diario ($/kg)] )", "Los últimos días que se eligen en el filtro de periodo."),
+    "Precio esperado ($/kg)": ("Precios diarios", "$ #,0", f"IF ( {UN_PRECIO}, AVERAGE ( 'Pronóstico de precio'[Esperado] ) )", "Próximos diez días hábiles."),
+    "Precio esperado, mínimo ($/kg)": ("Precios diarios", "$ #,0", f"IF ( {UN_PRECIO}, AVERAGE ( 'Pronóstico de precio'[Mínimo] ) )", "De cada diez veces, ocho queda entre el mínimo y el máximo."),
+    "Precio esperado, máximo ($/kg)": ("Precios diarios", "$ #,0", f"IF ( {UN_PRECIO}, AVERAGE ( 'Pronóstico de precio'[Máximo] ) )", ""),
+    "Precio esperado en diez días ($/kg)": ("Precios diarios", "$ #,0", "CALCULATE ( [Precio esperado ($/kg)], 'Pronóstico de precio'[Días hábiles] = 10 )", "Diez días hábiles después del último precio."),
+    "Método del pronóstico": ("Precios diarios", None,
+        f"VAR m = SELECTEDVALUE ( 'Pronóstico de precio'[Método] )\nRETURN\n\tIF ( {UN_PRECIO}, SWITCH ( m, \"Modelo Alpa\", \"Modelo Alpa\", \"Repetir el último precio\", \"Último precio\" ) )",
+        "Donde el modelo no supera a repetir el último precio, se publica ese precio."),
+    "Método a diez días": ("Precios diarios", None, "COALESCE ( CALCULATE ( [Método del pronóstico], 'Pronóstico de precio'[Días hábiles] = 10 ), \"Sin pronóstico\" )", ""),
+    "Rango esperado del precio": ("Precios diarios", None,
+        "VAR a = [Precio esperado, mínimo ($/kg)]\nRETURN\n\tIF ( NOT ISBLANK ( a ), FORMAT ( a, \"$ #,0\", \"es-CO\" ) & \" a \" & FORMAT ( [Precio esperado, máximo ($/kg)], \"#,0\", \"es-CO\" ) )",
+        "De cada diez veces, ocho el precio queda en este rango."),
+    "Error del modelo de precios": ("Precios diarios", "0.0%", "IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del modelo] ) )", "Error medio en la validación."),
+    "Error de repetir el último precio": ("Precios diarios", "0.0%", "IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Error del precio'[Error del último precio] ) )", ""),
+    "Mercados con precio diario": ("Precios diarios", "#,0", "DISTINCTCOUNT ( 'Precio diario'[Mercado] ) + 0", ""),
+    "Productos con precio diario": ("Precios diarios", "#,0", "DISTINCTCOUNT ( 'Precio diario'[Producto] ) + 0", ""),
+    "Días sin precio": ("Precios diarios", "0", "VAR d = CALCULATE ( MAX ( 'Precio diario'[Fecha] ), ALL () )\nRETURN\n\tIF ( NOT ISBLANK ( [Último día con precio] ), INT ( d - [Último día con precio] ) )",
+        "Días entre el último precio de ese mercado y el más reciente de todos."),
+
     # Suelo
     "Suelo apto (%)": ("Suelo", "0.0", "IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud alta] ) + SUM ( 'Aptitud del suelo'[Aptitud media] ) )",
         "Parte del municipio con aptitud alta o media."),
@@ -267,6 +325,13 @@ MEDIDAS = {
     "Título del mapa de suelo": ("Textos", None, "\"Suelo apto para \" & [Cultivo en minúscula]", ""),
     "Título del rendimiento": ("Textos", None, "\"Rendimiento de \" & [Cultivo en minúscula] & \" en \" & [Lugar elegido]", ""),
     "Título del precio": ("Textos", None, "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nRETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 )", ""),
+    "Título del precio diario": ("Textos", None,
+        "VAR p = SELECTEDVALUE ( Producto[Producto], \"un producto a la vez\" )\nVAR m = SELECTEDVALUE ( Mercado[Mercado] )\n"
+        "RETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 ) & IF ( NOT ISBLANK ( m ), \" en \" & m )", ""),
+    "Detalle del precio diario": ("Textos", None,
+        "VAR a = [Error del modelo de precios]\nVAR r = [Error de repetir el último precio]\n"
+        "RETURN\n\t\"Pesos por kilo. Último precio: \" & FORMAT ( [Último día con precio], \"d \\d\\e mmmm\", \"es-CO\" ) & \".\"\n"
+        "\t\t& IF ( NOT ISBLANK ( a ), \" Error medio en la validación: \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" con el modelo y \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \" repitiendo el último precio.\" )", ""),
     "Último rendimiento con año": ("Textos", None,
         "IF ( NOT ISBLANK ( [Último rendimiento (t/ha)] ), FORMAT ( [Último rendimiento (t/ha)], \"#,0.00\", \"es-CO\" ) & \" (\" & [Año del último rendimiento] & \")\", \"Sin dato\" )", ""),
     "Rendimiento con aviso": ("Textos", None,

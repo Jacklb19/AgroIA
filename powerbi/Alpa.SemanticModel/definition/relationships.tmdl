@@ -74,6 +74,34 @@ relationship bc52a335-aaff-5775-9ee1-b2c7ebecbf0e
 	fromColumn: 'Precio mensual'.Fecha
 	toColumn: Calendario.Fecha
 
+relationship 86b3bffa-00c6-560c-ad83-061e7315030f
+	fromColumn: 'Precio diario'.Mercado
+	toColumn: Mercado.Mercado
+
+relationship 97570dc8-2bf3-50f0-91fd-f552cc0c99f6
+	fromColumn: 'Precio diario'.Producto
+	toColumn: Producto.Producto
+
+relationship b51cbbf6-e9d5-5e5d-a73c-ade70e394769
+	fromColumn: 'Precio diario'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship e81df26e-560a-5c3a-8245-8d8c39fa48ed
+	fromColumn: 'Pronóstico de precio'.Mercado
+	toColumn: Mercado.Mercado
+
+relationship d57f9c4f-160d-5a59-af67-2df9845487d0
+	fromColumn: 'Pronóstico de precio'.Producto
+	toColumn: Producto.Producto
+
+relationship 829a8766-de56-5fec-b45c-6b7f8b786e19
+	fromColumn: 'Pronóstico de precio'.Fecha
+	toColumn: Calendario.Fecha
+
+relationship f631c995-cc2a-569c-9f0c-895c528a842a
+	fromColumn: 'Error del precio'.Producto
+	toColumn: Producto.Producto
+
 relationship 27ba84a0-9b97-5282-9197-e4f4f879c80a
 	fromColumn: Abastecimiento.Mercado
 	toColumn: Mercado.Mercado

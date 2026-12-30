@@ -7,7 +7,7 @@ model Model
 		legacyRedirects
 		returnErrorValuesAsNull
 
-annotation PBI_QueryOrder = ["Servidor", "Municipio", "Cultivo", "Calendario", "Producción", "Pronóstico", "Validación", "Error del modelo", "Cobertura del modelo", "Clima", "Lluvia medida", "El Niño", "Producto", "Mercado", "Precio mensual", "Abastecimiento", "Índice de insumos", "Aptitud del suelo", "Censo", "Fuente", "Medidas"]
+annotation PBI_QueryOrder = ["Servidor", "Municipio", "Cultivo", "Calendario", "Producción", "Pronóstico", "Validación", "Error del modelo", "Cobertura del modelo", "Clima", "Lluvia medida", "El Niño", "Producto", "Mercado", "Precio mensual", "Precio diario", "Pronóstico de precio", "Error del precio", "Periodo", "Abastecimiento", "Índice de insumos", "Aptitud del suelo", "Censo", "Fuente", "Medidas"]
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
@@ -27,6 +27,10 @@ ref table 'El Niño'
 ref table Producto
 ref table Mercado
 ref table 'Precio mensual'
+ref table 'Precio diario'
+ref table 'Pronóstico de precio'
+ref table 'Error del precio'
+ref table Periodo
 ref table Abastecimiento
 ref table 'Índice de insumos'
 ref table 'Aptitud del suelo'

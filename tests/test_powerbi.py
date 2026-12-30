@@ -63,7 +63,7 @@ def test_relaciones_apuntan_a_la_llave_de_una_dimension():
 
 def test_cada_tabla_tiene_consulta():
     archivos = {archivo for archivo, *_ in modelo.TABLAS.values()}
-    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario"}
+    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario", "periodo"}
 
 
 def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):

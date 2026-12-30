@@ -214,6 +214,52 @@ def clima():
     return p
 
 
+PRODUCTO_DIARIO, MERCADO_DIARIO = "Chócolo mazorca", "Bogotá, D.C., Corabastos"
+
+
+def precios():
+    p = Pagina("Precios diarios", "Precios de cada día", "Precio mayorista por mercado, cambios recientes y lo que se espera para los próximos diez días hábiles.",
+               "SIPSA (DANE) y modelo de precios de Alpa. El precio mayorista no es el que recibe quien produce.")
+    p.base()
+    p.filtro("producto", "Producto[Producto]", X, Y_F, 320, "Producto (escribe para buscar)", PRODUCTO_DIARIO, True, True, filtros=[f_mayor("Mercados con precio diario")])
+    p.filtro("mercado", "Mercado[Mercado]", X + 332, Y_F, 400, "Mercado (escribe para buscar)", MERCADO_DIARIO, True, True, filtros=[f_mayor("Productos con precio diario")])
+    p.filtro("periodo", "Periodo[Periodo]", X + 744, Y_F, 200, "Historia del gráfico", "Últimos 3 meses", True, True, buscar=False)
+    cifras(p, ("k1", "Precio más reciente ($/kg)", "Último precio ($/kg)"), ("k2", "Cambio desde el precio anterior", "Desde el anterior", dict(tono=GRIS)),
+           ("k3", "Cambio en 7 días", "En 7 días", dict(tono=GRIS)), ("k4", "Cambio en 30 días", "En 30 días", dict(tono=GRIS)),
+           ("k5", "Precio esperado en diez días ($/kg)", "En diez días hábiles", dict(tono=AMBAR)), ("k6", "Método a diez días", "Cómo se calculó", dict(tono=AMBAR, tamano=13.0)))
+    w = 660
+    x2, w2, h = X + w + GAP, ANCHO - w - GAP, 250
+    y2, h2 = Y_C + h + GAP, Y_FIN - Y_C - h - GAP
+    p.poner("precio", "lineChart", X, Y_C, w, h, {"Category": [proy("Calendario[Fecha]", "Día", True)],
+            "Y": [proy("Precio en el periodo ($/kg)", "Precio"), proy("Precio esperado ($/kg)", "Esperado"),
+                  proy("Precio esperado, mínimo ($/kg)", "Mínimo esperado"), proy("Precio esperado, máximo ($/kg)", "Máximo esperado")]},
+            series(("Precio en el periodo ($/kg)", VERDE, dict(w=2)), ("Precio esperado ($/kg)", AMBAR, dict(w=2)),
+                   ("Precio esperado, mínimo ($/kg)", CLARO, dict(w=1, t="dashed")), ("Precio esperado, máximo ($/kg)", CLARO, dict(w=1, t="dashed"))),
+            p._marco("Título del precio diario", "Precio diario del producto en el mercado elegido y pronóstico a diez días hábiles", "Detalle del precio diario"))
+    p.poner("mercados", "clusteredBarChart", x2, Y_C, w2, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio más reciente ($/kg)", "Precio ($/kg)")],
+                                                             "Tooltips": [proy("Último día con precio", "Día"), proy("Cambio en 7 días", "En 7 días")]},
+            {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
+            p._marco("Dónde está más barato", "Precio más reciente del producto en cada mercado", "Mercados con precio en los últimos siete días."),
+            [f_mayor("Días sin precio", 8, 3), f_mayor("Mercados con precio diario")], ("Precio más reciente ($/kg)", "Ascending"))
+    tabla(p, "cambios", X, y2, w, h2,
+          [("Producto[Producto]", "Producto"), ("Precio más reciente ($/kg)", "Precio ($/kg)"), ("Último día con precio", "Día"), ("Cambio desde el precio anterior", "Desde el anterior"),
+           ("Cambio en 7 días", "En 7 días"), ("Cambio en 30 días", "En 30 días")],
+          "Qué subió y qué bajó", "Tabla de productos del mercado elegido con el cambio de su precio", [f_mayor("Días sin precio", 8, 3), f_mayor("Mercados con precio diario")],
+          ("Cambio en 7 días", "Descending"), "Todos los productos del mercado elegido. Pulsa un encabezado para ordenar.", [180, 90, 80, 90, 80, 80])
+    tabla(p, "proximos", x2, y2, w2, h2,
+          [("Calendario[Fecha]", "Día"), ("Precio esperado ($/kg)", "Esperado"), ("Rango esperado del precio", "Rango"), ("Método del pronóstico", "Método")],
+          "Próximos diez días hábiles", "Tabla con el precio esperado de cada día y su rango", [f_mayor("Precio esperado ($/kg)")], ("Calendario[Fecha]", "Ascending"),
+          "Pesos por kilo. De cada diez veces, ocho el precio queda en el rango.", [76, 70, 110, 90])
+    p.no_filtra("producto", "cambios")
+    p.no_filtra("mercado", "mercados")
+    p.no_filtra("periodo", "mercados", "cambios", "proximos")
+    p.no_filtra("mercados", "precio", "cambios", "proximos", "k1", "k2", "k3", "k4", "k5", "k6")
+    p.no_filtra("cambios", "precio", "mercados", "proximos", "k1", "k2", "k3", "k4", "k5", "k6")
+    p.no_filtra("proximos", "precio", "mercados", "cambios", "k1", "k2", "k3", "k4", "k5", "k6")
+    p.no_filtra("precio", "mercados", "cambios", "proximos", "k1", "k2", "k3", "k4", "k5", "k6")
+    return p
+
+
 INSUMOS_INICIO = ["Fertilizantes (todos)", "Fungicidas (todos)", "Herbicidas (todos)", "Insecticidas (todos)"]
 
 
@@ -357,7 +403,7 @@ def fuentes():
     return p
 
 
-PAGINAS = [resumen, pronostico, produccion, clima, mercado, suelo, calidad, ficha, fuentes]
+PAGINAS = [resumen, pronostico, produccion, clima, precios, mercado, suelo, calidad, ficha, fuentes]
 
 
 def escribir(destino: Path, servidor: str):

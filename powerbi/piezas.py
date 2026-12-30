@@ -152,7 +152,7 @@ class Pagina:
             t = {"expr": campo(titulo)} if titulo in MEDIDAS else titulo
             m["title"] = [props(show=True, text=t, **titulo_props)]
         if sub:
-            m["subTitle"] = [props(show=True, text=sub)]
+            m["subTitle"] = [props(show=True, text={"expr": campo(sub)} if sub in MEDIDAS else sub)]
         if alt:
             m["general"] = [props(altText=alt)]
         return m
