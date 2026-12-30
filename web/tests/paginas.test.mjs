@@ -479,8 +479,15 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await revisar(p, "un insumo con un solo precio");
   assert.equal(await p.evaluar(() => document.title), "Urea sintética en Quindío · Alpa");
   await escribir(p, "#is-depto", "05");
-  assert.equal(await p.evaluar(() => document.title), "Urea sintética en Antioquia · Alpa");
+  const titulo = () => p.evaluar(() => document.title);
+  assert.equal(await titulo(), "Urea sintética en Antioquia · Alpa");
+  /* Next.js pone el título general al navegar, a veces después de que llegan los datos. */
+  await p.evaluar(() => { document.querySelector("title").textContent = "Precio de un insumo · Alpa"; });
+  assert.equal(await titulo(), "Urea sintética en Antioquia · Alpa", "el título general no debe quedarse");
   assert.match(await texto(p, ".precio-hoy"), /Antioquia, junio de 2024[\s\S]*No hay precio del mismo mes del año anterior/);
+  await pulsar(p, "nav a", "Explorar datos");
+  await conDireccion(p, "/datos");
+  assert.equal(await titulo(), "Explorar datos · Alpa", "al salir manda el título de la página nueva");
   await p.cerrar();
 });
 

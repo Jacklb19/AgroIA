@@ -1,7 +1,16 @@
 "use client";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
-/* Título de la pestaña cuando depende de lo que se cargó, para distinguir varias abiertas. Los demás van en `metadata`. */
+/* Título de la pestaña cuando depende de lo que se cargó, para distinguir varias abiertas. Los demás van en `metadata`.
+   Al navegar, Next.js puede poner el de `metadata` después que este: se vigila y se repone. Deja de vigilar en el mismo
+   cambio en que se sale de la página, para no pisar el título de la siguiente. */
 export default function useTitulo(titulo) {
-  useEffect(() => { document.title = `${titulo} · Alpa`; }, [titulo]);
+  useLayoutEffect(() => {
+    const completo = `${titulo} · Alpa`;
+    const poner = () => { if (document.title !== completo) document.title = completo; };
+    poner();
+    const vigia = new MutationObserver(poner);
+    vigia.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => vigia.disconnect();
+  }, [titulo]);
 }
