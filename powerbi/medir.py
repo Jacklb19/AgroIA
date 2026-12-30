@@ -2,6 +2,7 @@
 
     python -m powerbi.medir                # con el informe abierto y actualizado en Power BI Desktop (Windows)
     python -m powerbi.medir --limite 5     # segundos que puede tardar un objeto; por defecto, 3
+    python -m powerbi.medir --listas 30    # elige 30 valores de cada filtro y revisa que las demás listas no queden vacías
 
 Usa los valores con los que abre cada página y, además, los filtros y clics de COMBINACIONES. Termina con código 1 si un objeto
 falla, sale vacío o pasa del límite.
@@ -33,6 +34,7 @@ COMBINACIONES = [
     ("Mercado", {"Calendario[Año]": 2023}, None, {}, set()),
     ("Mercado", {"Mercado[Mercado]": "Bogotá, D.C., Corabastos"}, None, {}, {"k1", "k3", "k4", "precio"}),  # no publica maíz amarillo: el texto lo dice
     ("Pronóstico", {}, "historia", {"Calendario[Año]": 2021}, set()),
+    ("Insumos", {"Insumo[Insumo]": "Jornal agrícola, sin alimentación"}, None, {}, set()),
     ("Mercado", {"Calendario[Año]": 2025}, None, {}, set()),
     ("Insumos", {"Precio de insumo[Departamento]": "Tolima"}, None, {}, set()),
     ("Suelo y censo", {"Municipio[Departamento]": "Tolima"}, "uso", {"Censo[Uso del suelo]": "Bosques"}, set()),
@@ -124,7 +126,11 @@ def consulta(pagina, visual: dict, elegidos: dict | None = None, origen: str | N
     if not columnas:      # tarjetas: una fila con cada medida
         tabla = f"CALCULATETABLE ( ROW ( {', '.join(f'{chr(34)}{n}{chr(34)}, {m}' for m, n in nombres.items())} ){''.join(', ' + a for a in antes)} )"
         return f"EVALUATE ROW ( \"n\", COUNTROWS ( FILTER ( {tabla}, NOT ISBLANK ( [m0] ) ) ) )"
-    tabla = f"SUMMARIZECOLUMNS ( {', '.join(partes)} )"
+    origenes = {c.split("[")[0] for c in columnas}
+    if todas or len(origenes) > 1:
+        tabla = f"SUMMARIZECOLUMNS ( {', '.join(partes)} )"
+    else:  # sin medidas, SUMMARIZECOLUMNS no aplica los filtros de otras tablas; Power BI sí
+        tabla = f"CALCULATETABLE ( SUMMARIZE ( {', '.join([*origenes, *columnas])} ){''.join(', ' + a for a in antes)} )"
     for c in despues:
         if isinstance(c, str):
             m = c[: c.index("]") + 1]
@@ -134,10 +140,47 @@ def consulta(pagina, visual: dict, elegidos: dict | None = None, origen: str | N
     return f'EVALUATE ROW ( "n", COUNTROWS ( {tabla} ) )'
 
 
+def ejecutar(consultas: list[str]) -> list[dict]:
+    ps = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).with_name("consultar.ps1")), "-Lote", "-Json"]
+    r = subprocess.run(ps, input=json.dumps(consultas).encode(), capture_output=True)
+    if r.returncode:
+        raise SystemExit((r.stdout + r.stderr).decode("utf-8", "replace"))
+    return json.loads(r.stdout.decode("utf-8-sig"))
+
+
+def listas_vacias(por_lista: int) -> int:
+    """Elige hasta `por_lista` valores de cada filtro y revisa que las demás listas de su página conserven algo que elegir."""
+    def columna(v):
+        return v["visual"]["query"]["queryState"]["Values"]["projections"][0]["queryRef"].replace(".", "[", 1) + "]"
+
+    filtros_de = [(p, v) for p in (hacer() for hacer in PAGINAS) for v in p.visuales if v["visual"]["visualType"] == "slicer"]
+    consultas = []
+    for p, v in filtros_de:
+        filas = consulta(p, v).removeprefix('EVALUATE ROW ( "n", COUNTROWS ( ').removesuffix(" ) )")
+        col = "'" + columna(v).replace("[", "'[")
+        consultas.append(f'EVALUATE ROW ( "n", CONCATENATEX ( {filas}, {col}, "|", {col} ) )')
+    casos = []
+    for (p, v), r in zip(filtros_de, ejecutar(consultas)):
+        valores = [int(x) if x.isdigit() else x for x in str(r["n"]).split("|")]
+        for x in valores[:: max(1, len(valores) // por_lista)]:
+            casos += [(p.nombre, columna(v), x, columna(o), consulta(p, o, {columna(v): x})) for q, o in filtros_de if q is p and o is not v]
+    malos = 0
+    for (pagina, elegido, x, lista, _), r in zip(casos, ejecutar([c[-1] for c in casos])):
+        if r["error"] or not r["n"]:
+            malos += 1
+            print(f"MAL  {pagina}: con {elegido} = {x}, {lista} queda vacía {r['error'] or ''}")
+    print(f"{malos} listas vacías en {len(casos)} combinaciones")
+    return malos
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limite", type=float, default=3, help="segundos que puede tardar un objeto")
-    limite = ap.parse_args().limite
+    ap.add_argument("--listas", type=int, metavar="N", help="solo prueba N valores de cada filtro y avisa si otra lista de la página queda vacía")
+    a = ap.parse_args()
+    if a.listas:
+        return 1 if listas_vacias(a.listas) else 0
+    limite = a.limite
     lote, paginas = [], {p.nombre: p for p in (hacer() for hacer in PAGINAS)}
     for nombre, elegidos, origen, clic, vacios in [(n, {}, None, {}, set()) for n in paginas] + COMBINACIONES:
         p = paginas[nombre]
@@ -147,12 +190,8 @@ def main():
                 alt = v["visual"].get("visualContainerObjects", {}).get("general", [{"properties": {}}])[0]["properties"].get("altText", {})
                 objeto = alt.get("expr", {}).get("Literal", {}).get("Value", v["visual"]["visualType"]).strip("'")
                 lote.append({"pagina": nombre + (f" ({caso})" if caso else ""), "objeto": objeto, "consulta": q})
-    ps = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).with_name("consultar.ps1")), "-Lote", "-Json"]
-    r = subprocess.run(ps, input=json.dumps([x["consulta"] for x in lote]).encode(), capture_output=True)
-    if r.returncode:
-        raise SystemExit((r.stdout + r.stderr).decode("utf-8", "replace"))
     malos = 0
-    for x, y in sorted(zip(lote, json.loads(r.stdout.decode("utf-8-sig"))), key=lambda t: -t[1]["ms"]):
+    for x, y in sorted(zip(lote, ejecutar([x["consulta"] for x in lote])), key=lambda t: -t[1]["ms"]):
         problema = y["error"] or ("sin datos" if not y["n"] else "lento" if y["ms"] > limite * 1000 else "")
         malos += bool(problema)
         print(f"{'MAL ' if problema else 'bien'} {y['ms'] / 1000:6.2f} s {y['n'] or 0:>7} filas  {x['pagina']}: {x['objeto']}  {problema}")

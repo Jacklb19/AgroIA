@@ -17,6 +17,7 @@ python -m powerbi.exportar_datos    # genera los archivos de datos (necesita la 
 python -m powerbi.informe           # vuelve a escribir Alpa.Report y Alpa.SemanticModel
 python -m powerbi.validar           # compara 70 cifras y conteos del informe con SQL (informe abierto en Desktop)
 python -m powerbi.medir             # cada objeto trae datos y tarda menos de 3 s, también al filtrar y al hacer clic (informe abierto en Desktop)
+python -m powerbi.medir --listas 30 # ningún valor de un filtro deja vacía otra lista de su página
 ```
 
 Para probar cambios sin publicar la página:

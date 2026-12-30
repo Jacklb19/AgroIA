@@ -137,7 +137,8 @@ def pronostico():
           "Cultivos del municipio", "Pronóstico de todos los cultivos del municipio elegido", [f_mayor("Pronósticos")],
           ("Cultivo[Cultivo]", "Ascending"), None, [104, 54, 52, 88, 104])
     p.no_filtra("escenario", "escenarios")
-    p.no_filtra("cultivo", "otros", "lugar")  # la lista de cultivos se ajusta al municipio, y no al revés: así se puede buscar cualquier municipio
+    p.no_filtra("lugar", "escenario")
+    p.no_filtra("cultivo", "otros", "lugar", "escenario")  # la lista de cultivos se ajusta al municipio, y no al revés: así se puede buscar cualquier municipio
     p.no_filtra("otros", "lugar", "cultivo", "escenario", "k1", "k2", "k3", "k4", "k5", "historia", "escenarios")
     p.no_filtra("escenarios", "historia", "k1", "k2", "k3", "k4", "k5", "otros")
     p.no_filtra("historia", "escenarios", "k1", "k2", "k3", "k4", "k5", "otros")
@@ -158,7 +159,7 @@ def produccion():
            ("k5", "Municipios con producción", "Municipios que producen", dict(tono=GRIS)))
     mapa(p, "mapa", X, Y_C, 420, Y_FIN - Y_C, "Título del mapa de producción", "Color de la producción",
          [("Lugar elegido", "Municipio"), ("Producción (t)", "Producción (t)"), ("Área cosechada (ha)", "Área cosechada (ha)"), ("Rendimiento (t/ha)", "Rendimiento (t/ha)")],
-         [("#eceef1", "ninguna"), ("#a3d4b5", "< 1 mil"), ("#69b188", "< 10 mil"), ("#3a8a5d", "< 100 mil"), ("#17643b", "< 1 millón"), ("#08301b", "más")],
+         [("#eceef1", "0 o sin dato"), ("#a3d4b5", "<1 mil"), ("#69b188", "<10 mil"), ("#3a8a5d", "<100 mil"), ("#17643b", "<1 millón"), ("#08301b", "más")],
          "Toneladas del año elegido.", "Mapa de municipios según las toneladas producidas")
     x2, w2 = X + 432, DER - X - 432
     p.poner("historia", "clusteredColumnChart", x2, Y_C, w2, 172, {"Category": [proy("Calendario[Año]", activo=True)], "Y": [proy("Producción (t)")]},
@@ -172,6 +173,8 @@ def produccion():
                  "categoryAxis": [props(maxMarginFactor=48)]},
                 p._marco(titulo, titulo, "Los diez primeros, en toneladas."), [f_top(col, "Producción (t)", 10), f_mayor("Producción (t)")], ("Producción (t)", "Descending"))
     p.no_filtra("anio", "historia")
+    for origen in ("depto", "lugar", "grupo", "cultivo"):
+        p.no_filtra(origen, "anio")  # siempre se puede volver a otro año
     p.solo_se_resalta("historia")
     return p
 
@@ -343,7 +346,7 @@ def insumos():
             None, p._marco("Cómo ha cambiado cada grupo", "Índice de precios de los grupos elegidos", "Índice de la UPRA, enero de 2021 = 100."), [f_mayor("Índice del insumo")])
     p.no_filtra("insumo", "cambios", "indices", "tipo", "k5")
     p.no_filtra("depto", "deptos", "indices", "k5")
-    p.no_filtra("tipo", "insumo", "precio", "deptos", "indices", "k1", "k2", "k3", "k4", "k5")
+    p.no_filtra("tipo", "insumo", "depto", "precio", "deptos", "indices", "k1", "k2", "k3", "k4", "k5")
     p.no_filtra("indice", "precio", "deptos", "cambios", "k1", "k2", "k3", "k4", "k5")
     for origen in ("precio", "deptos", "cambios", "indices"):
         p.no_filtra(origen, *(d for d in ("precio", "deptos", "cambios", "indices", "k1", "k2", "k3", "k4", "k5") if d != origen))
