@@ -95,6 +95,11 @@ def calcular_informe(df: pd.DataFrame, fecha: date) -> dict:
     }
 
 
+def informes_guardados(engine) -> list[date]:
+    with engine.connect() as conn:
+        return list(conn.execute(text("SELECT fecha FROM informe_precio_diario ORDER BY fecha")).scalars())
+
+
 def generar_informe(engine, fecha: date) -> dict:
     """Calcula el informe de un día y lo guarda. Si ya existía, lo reemplaza."""
     df = pd.read_sql(text("""

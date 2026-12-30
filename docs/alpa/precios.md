@@ -8,7 +8,7 @@ pip install -r requirements-precios.txt -c requirements.lock    # no necesita el
 python run_prices.py                      # lo que haya nuevo
 python run_prices.py --mode historial     # todo el historial, desde febrero de 2020: descarga unos 300 MB
 python run_prices.py --mode pronostico    # repite la validación del modelo y el pronóstico
-python run_prices.py --mode informe       # rehace el informe del último día
+python run_prices.py --mode informe       # rehace los informes guardados y el del último día
 python run_prices.py --mode catalogo      # pone al día el catálogo de fuentes con lo que ya está cargado
 ```
 

@@ -4,7 +4,7 @@ Precios mayoristas de cada día (SIPSA, DANE): carga, pronóstico a diez días h
   python run_prices.py                      lo que haya nuevo; es lo que corre cada día hábil
   python run_prices.py --mode historial     todo el historial, desde febrero de 2020 (descarga unos 300 MB)
   python run_prices.py --mode pronostico    repite la validación del modelo y el pronóstico
-  python run_prices.py --mode informe       rehace el informe del último día
+  python run_prices.py --mode informe       rehace los informes guardados y el del último día
   python run_prices.py --mode catalogo      pone al día el catálogo de fuentes con lo que ya está cargado
 
 El boletín en Excel sale primero y trae menos mercados. El servicio web los trae todos, con mínimo y máximo, pero solo entrega
@@ -79,11 +79,15 @@ def pronosticar(engine, revalidar: bool = False):
         etapa.filas = len(calcular(engine, revalidar))
 
 
-def informar(engine):
-    from models.informe_precios import generar_informe
+def informar(engine, rehacer: bool = False):
+    """El informe del último día y, con `rehacer`, también los que ya estaban: hace falta si cambia cómo se calculan."""
+    from models.informe_precios import generar_informe, informes_guardados
 
     with registrar_etapa(engine, INFORME) as etapa:
         etapa.fecha_dato = ultima_fecha(engine)
+        for fecha in informes_guardados(engine) if rehacer else []:
+            if fecha != etapa.fecha_dato:
+                generar_informe(engine, fecha)
         etapa.filas = generar_informe(engine, etapa.fecha_dato)["cobertura"]["series_con_dato"]
 
 
@@ -127,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             problemas = []
             {"historial": lambda e: (cargar_servicio_web(e), actualizar_catalogo(e)),
-             "pronostico": lambda e: pronosticar(e, revalidar=True), "informe": informar,
+             "pronostico": lambda e: pronosticar(e, revalidar=True), "informe": lambda e: informar(e, rehacer=True),
              "catalogo": actualizar_catalogo}[modo](engine)
     except Exception as exc:
         logger.exception("No se pudo terminar")

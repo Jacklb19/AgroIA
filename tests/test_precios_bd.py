@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 import models.train_precio_forecast as tf
+import run_prices
 from load import ingest_log, semilla_prueba
 from load.load_precios import actualizar_catalogo, cargar_precios, ultima_fecha
 from models.informe_precios import generar_informe
@@ -75,6 +76,18 @@ def test_el_catalogo_cuenta_lo_que_hay_en_la_tabla_venga_de_donde_venga(base):
     assert con_boletin[:3] == ("2026-12-01 a 2026-12-02", 2, "50.0") and catalogo() == con_boletin
     cargar_precios(base, _precios(1001), "soap")
     assert catalogo()[:3] == con_boletin[:3] and catalogo()[3] != con_boletin[3]                  # la huella cambia con un solo precio
+
+
+def test_rehacer_los_informes_alcanza_a_los_que_ya_estaban(base):
+    dias = [date(2026, 12, d) for d in (1, 2, 3)]
+    cargar_precios(base, pd.concat([_precios(1000, d) for d in dias]), "soap")
+    generar_informe(base, dias[0])
+    crudo(base, "UPDATE informe_precio_diario SET payload = '{}'")
+    run_prices.informar(base)
+    guardados = "SELECT fecha, payload ? 'cobertura' FROM informe_precio_diario ORDER BY fecha"
+    assert sql(base, guardados) == [(dias[0], False), (dias[2], True)]                           # cada día, solo el último
+    run_prices.informar(base, rehacer=True)
+    assert sql(base, guardados) == [(dias[0], True), (dias[2], True)]
 
 
 def test_la_bitacora_guarda_el_error_y_la_vista_no_lo_muestra(base):
