@@ -132,7 +132,14 @@ FROM dim_tiempo t CROSS JOIN (VALUES ('fertilizante', 'urea_46', 100), ('fertili
 CROSS JOIN dim_region_natural r
 WHERE t.anio IN (2025, 2026) AND t.fecha <= DATE '2026-10-01';
 
-INSERT INTO dim_central_abastos (nombre_central, ciudad, id_municipio) VALUES ('Central sintética', 'IBAGUÉ', '73001');
+INSERT INTO dim_insumo (tipo_insumo, nombre_insumo, presentacion)
+VALUES ('fertilizante', 'Urea sintética', 'bulto por 50 kilogramos'), ('jornal', 'Jornal agrícola, sin alimentación', 'No aplica');
+INSERT INTO fact_precio_insumo_departamento (id_insumo, id_departamento, id_tiempo, precio_cop, numero_articulos)
+SELECT i.id_insumo, '73', t.id_tiempo, i.id_insumo * 100000 + t.mes * 100, 1
+FROM dim_insumo i CROSS JOIN dim_tiempo t WHERE t.anio = 2026 AND t.mes <= 11;
+
+INSERT INTO dim_central_abastos (nombre_central, ciudad, id_municipio, id_departamento, nombre_departamento)
+VALUES ('Central sintética', 'IBAGUÉ', '73001', '73', 'TOLIMA');
 INSERT INTO dim_producto_mayorista (nombre_producto, id_cultivo)
 SELECT v.producto, c.id_cultivo FROM (VALUES ('Maíz amarillo', 'maiz'), ('Papa parda', 'papa')) AS v(producto, cultivo)
 JOIN dim_cultivo c ON LOWER(c.nombre_normalizado) = v.cultivo;
@@ -141,6 +148,44 @@ SELECT a.id_central, p.id_producto, p.id_cultivo, t.id_tiempo, 900, 1100, 1000 +
 FROM dim_central_abastos a CROSS JOIN dim_producto_mayorista p JOIN dim_tiempo t ON t.fecha = DATE '2026-11-01';
 INSERT INTO fact_abastecimiento (id_central, id_producto, id_tiempo, toneladas)
 SELECT id_central, id_producto, id_tiempo, 120 FROM fact_precios_mayoristas;
+
+-- Precio de cada día hábil de noviembre de 2026: sube 10 pesos diarios. El último de la papa viene del boletín, sin mínimo ni máximo.
+INSERT INTO dim_producto_precio (nombre, nombre_normalizado, grupo, id_cultivo)
+SELECT v.nombre, UPPER(v.nombre), v.grupo, c.id_cultivo
+FROM (VALUES ('Papa parda', 'Tubérculos, raíces y plátanos', 'papa'), ('Manzana roja', 'Frutas', NULL)) AS v(nombre, grupo, cultivo)
+LEFT JOIN dim_cultivo c ON LOWER(c.nombre_normalizado) = v.cultivo;
+INSERT INTO fact_precio_diario (id_central, id_producto, fecha, precio_min_kg, precio_max_kg, precio_prom_kg, fuente)
+SELECT a.id_central, p.id_producto, d, CASE WHEN x.boletin THEN NULL ELSE 900 END, CASE WHEN x.boletin THEN NULL ELSE 5000 END,
+       CASE WHEN p.id_cultivo IS NULL THEN 4000 ELSE 1000 END + 10 * EXTRACT(DAY FROM d), CASE WHEN x.boletin THEN 'excel' ELSE 'soap' END
+FROM dim_central_abastos a CROSS JOIN dim_producto_precio p CROSS JOIN generate_series(DATE '2026-11-02', DATE '2026-11-30', INTERVAL '1 day') d
+CROSS JOIN LATERAL (SELECT p.id_cultivo IS NOT NULL AND d = DATE '2026-11-30' AS boletin) x
+WHERE EXTRACT(ISODOW FROM d) < 6;
+
+-- El modelo de precios solo supera a repetir el último precio en la papa.
+INSERT INTO model_version (nombre_modelo, fecha_entrenamiento, activo, fecha_corte, fuentes, ejecucion, metricas_json)
+SELECT 'xgboost_precio_diario', '2026-12-01T00:00:00Z', TRUE, '2026-11-30',
+       '[{"nombre": "Datos sintéticos de prueba", "fecha_disponible": "2026-11-30", "referencia": "load/semilla_prueba.sql"}]', 'semilla_prueba',
+       jsonb_build_object('entrenado_hasta', '2026-11-30', 'backtest', '{"n_test": 400, "mae_log_modelo": 0.075, "mae_log_naive": 0.08}'::jsonb,
+           'por_producto', jsonb_object_agg(id_producto, CASE WHEN id_cultivo IS NULL
+               THEN '{"n": 200, "mae_modelo": 0.07, "mae_naive": 0.06, "mejora": -0.167, "desde": null, "mejora_desde": null, "confianza": "baja"}'::jsonb
+               ELSE '{"n": 200, "mae_modelo": 0.08, "mae_naive": 0.10, "mejora": 0.2, "desde": 1, "mejora_desde": 0.2, "confianza": "alta"}'::jsonb END))
+FROM dim_producto_precio;
+INSERT INTO pred_precio (id_central, id_producto, fecha_objetivo, horizonte_dias, fecha_base, precio_base_kg, precio_pred_kg, p10_kg, p90_kg, metodo, confianza, id_version)
+SELECT f.id_central, f.id_producto, h.fecha, h.n, f.fecha, f.precio_prom_kg, x.precio, x.precio * 0.9, x.precio * 1.1,
+       CASE WHEN x.mejora THEN 'xgboost' ELSE 'naive' END, CASE WHEN x.mejora THEN 'alta' ELSE 'baja' END, v.id_version
+FROM fact_precio_diario f JOIN dim_producto_precio p USING (id_producto)
+JOIN model_version v ON v.nombre_modelo = 'xgboost_precio_diario'
+CROSS JOIN (SELECT d AS fecha, ROW_NUMBER() OVER (ORDER BY d) AS n FROM generate_series(DATE '2026-12-01', DATE '2026-12-14', INTERVAL '1 day') d
+            WHERE EXTRACT(ISODOW FROM d) < 6) h
+CROSS JOIN LATERAL (SELECT p.id_cultivo IS NOT NULL AS mejora, f.precio_prom_kg + CASE WHEN p.id_cultivo IS NULL THEN 0 ELSE 10 * h.n END AS precio) x
+WHERE f.fecha = DATE '2026-11-30';
+INSERT INTO informe_precio_diario (fecha, payload)
+VALUES ('2026-11-30', '{"fecha": "2026-11-30", "fuente": "Datos sintéticos de prueba",
+    "cobertura": {"series_activas": 2, "series_con_dato": 2, "mercados_activos": 1, "mercados_con_dato": 1},
+    "mayores_subidas_dia": [], "mayores_bajadas_dia": [], "mayores_subidas_7d": [], "mayores_bajadas_7d": [], "brecha_entre_mercados": [],
+    "por_departamento": [], "atipicos": []}');
+INSERT INTO ingest_run (fuente, started_at, finished_at, status, filas_nuevas, fecha_dato_max, source_last_modified, source_ref)
+VALUES ('sipsa_excel', '2026-11-30T17:30:00Z', '2026-11-30T17:31:00Z', 'ok', 1, '2026-11-30', '2026-11-30T16:50:00Z', '2026-11-30');
 
 INSERT INTO fuente_dato (id_fuente, nombre, entidad, referencia, licencia, tabla, nivel, periodo, unidad, fecha_version, fecha_disponible, fecha_descarga,
                          filas_origen, sha256, es_sintetico, calidad)

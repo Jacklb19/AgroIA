@@ -1,7 +1,8 @@
--- Vistas para Power BI (repetible: se vuelve a aplicar cuando cambia este archivo o hay una migración nueva).
+-- Vistas para Power BI y para la web (repetible: se vuelve a aplicar cuando cambia este archivo o hay una migración nueva).
 --
--- Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocurre. Las reglas para armar los tableros
--- están en web/POWERBI_INTEGRATION.md, y validate/auditar_nulos.py comprueba que esto se cumpla.
+-- Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocurre y el mínimo o el máximo de un precio que
+-- el DANE no publicó. Las reglas para armar los tableros están en web/POWERBI_INTEGRATION.md, y validate/auditar_nulos.py
+-- comprueba que esto se cumpla.
 --
 -- Las cuatro primeras conservan los nombres y columnas que ya usan los tableros conectados. DROP sin CASCADE a
 -- propósito: si otro objeto dependiera de una vista, la migración falla y no cambia nada, en lugar de borrarlo.
@@ -17,8 +18,14 @@ DROP VIEW IF EXISTS v_pronosticos;
 DROP VIEW IF EXISTS v_precios_mayoristas;
 DROP VIEW IF EXISTS v_abastecimiento;
 DROP VIEW IF EXISTS v_precios_insumos;
+DROP VIEW IF EXISTS v_precios_insumos_departamento;
 DROP VIEW IF EXISTS v_aptitud_suelo;
 DROP VIEW IF EXISTS v_censo_agropecuario;
+DROP VIEW IF EXISTS v_precios_diarios;
+DROP VIEW IF EXISTS v_pronostico_precios;
+DROP VIEW IF EXISTS v_metricas_precios;
+DROP VIEW IF EXISTS v_precio_actual;
+DROP VIEW IF EXISTS v_ingest_run;
 DROP VIEW IF EXISTS v_municipio;
 DROP VIEW IF EXISTS v_enso_mensual;
 
@@ -326,6 +333,23 @@ FROM fact_precios_insumos f
 JOIN dim_tiempo t ON t.id_tiempo = f.id_tiempo
 WHERE NOT f.es_sintetico;
 
+-- Precio en pesos de una presentación. No se promedian insumos ni presentaciones distintas: un litro no es un bulto.
+CREATE VIEW v_precios_insumos_departamento AS
+SELECT t.fecha,
+       t.anio,
+       t.mes,
+       f.id_departamento AS codigo_departamento,
+       d.nombre_departamento,
+       i.tipo_insumo,
+       i.nombre_insumo,
+       i.presentacion,
+       f.precio_cop,
+       f.numero_articulos
+FROM fact_precio_insumo_departamento f
+JOIN dim_insumo i ON i.id_insumo = f.id_insumo
+JOIN dim_tiempo t ON t.id_tiempo = f.id_tiempo
+JOIN (SELECT DISTINCT id_departamento, nombre_departamento FROM dim_municipio) d ON d.id_departamento = f.id_departamento;
+
 CREATE VIEW v_aptitud_suelo AS
 SELECT m.*,
        c.nombre_cultivo,
@@ -357,3 +381,106 @@ SELECT m.*,
        f.area_barbecho_ha
 FROM fact_censo_agropecuario f
 JOIN v_municipio m ON m.codigo_divipola = f.id_municipio;
+
+-- 8 · Precios mayoristas de cada día y su pronóstico ─────────────────────
+CREATE VIEW v_precios_diarios AS
+SELECT m.*,
+       ca.nombre_central,
+       p.nombre AS nombre_producto,
+       p.grupo  AS grupo_producto,
+       COALESCE(c.nombre_cultivo, 'Sin cultivo en la EVA') AS nombre_cultivo,
+       f.fecha,
+       f.precio_min_kg  AS precio_min_cop_kg,
+       f.precio_max_kg  AS precio_max_cop_kg,
+       f.precio_prom_kg AS precio_promedio_cop_kg,
+       CASE WHEN f.precio_min_kg IS NOT NULL AND f.precio_max_kg IS NOT NULL THEN 'Mínimo y máximo'
+            WHEN f.precio_max_kg IS NOT NULL THEN 'Solo máximo'
+            WHEN f.precio_min_kg IS NOT NULL THEN 'Solo mínimo'
+            ELSE 'Solo promedio' END AS rango_publicado
+FROM fact_precio_diario f
+JOIN dim_central_abastos ca ON ca.id_central = f.id_central
+JOIN v_municipio m ON m.codigo_divipola = ca.id_municipio
+JOIN dim_producto_precio p ON p.id_producto = f.id_producto
+LEFT JOIN dim_cultivo c ON c.id_cultivo = p.id_cultivo;
+
+-- Los dos límites buscan contener el precio 8 de cada 10 veces; en la prueba lo lograron unas 7 (docs/alpa/precios.md). Donde
+-- el modelo no supera a repetir el último precio, se publica ese precio y metodo lo dice.
+CREATE VIEW v_pronostico_precios AS
+SELECT m.*,
+       ca.nombre_central,
+       p.nombre AS nombre_producto,
+       p.grupo  AS grupo_producto,
+       COALESCE(c.nombre_cultivo, 'Sin cultivo en la EVA') AS nombre_cultivo,
+       f.fecha_base     AS fecha_ultimo_precio,
+       f.precio_base_kg AS ultimo_precio_cop_kg,
+       f.fecha_objetivo AS fecha,
+       f.horizonte_dias AS dias_habiles_adelante,
+       f.precio_pred_kg AS precio_pronosticado_cop_kg,
+       f.p10_kg         AS limite_inferior_cop_kg,
+       f.p90_kg         AS limite_superior_cop_kg,
+       CASE f.metodo WHEN 'naive' THEN 'Repetir el último precio' ELSE 'Modelo Alpa' END AS metodo,
+       f.confianza,
+       f.id_version
+FROM pred_precio f
+JOIN dim_central_abastos ca ON ca.id_central = f.id_central
+JOIN v_municipio m ON m.codigo_divipola = ca.id_municipio
+JOIN dim_producto_precio p ON p.id_producto = f.id_producto
+LEFT JOIN dim_cultivo c ON c.id_cultivo = p.id_cultivo;
+
+-- Error de cada producto en la validación. Con mejora_pct negativa, el modelo falla más que repetir el último precio.
+CREATE VIEW v_metricas_precios AS
+SELECT v.id_version,
+       p.nombre AS nombre_producto,
+       (x.m->>'n')::int AS numero_casos,
+       (x.m->>'mae_modelo')::double precision * 100 AS error_modelo_pct,
+       (x.m->>'mae_naive')::double precision * 100  AS error_ultimo_precio_pct,
+       (x.m->>'mejora')::double precision * 100     AS mejora_pct
+FROM model_version v
+CROSS JOIN LATERAL jsonb_each(v.metricas_json->'por_producto') AS x(id_producto, m)
+JOIN dim_producto_precio p ON p.id_producto = x.id_producto::int
+WHERE v.activo AND v.nombre_modelo = 'xgboost_precio_diario';
+
+-- Último precio de cada producto en cada mercado, con su cambio frente al anterior y al de siete días antes. La usa la web.
+CREATE VIEW v_precio_actual AS
+SELECT ca.id_central,
+       ca.nombre_central      AS mercado,
+       ca.ciudad,
+       ca.id_municipio,
+       ca.id_departamento,
+       ca.nombre_departamento AS departamento,
+       p.id_producto,
+       p.nombre               AS producto,
+       p.grupo,
+       u.fecha,
+       u.precio_prom_kg,
+       u.precio_min_kg,
+       u.precio_max_kg,
+       a.precio_prom_kg       AS precio_anterior,
+       a.fecha                AS fecha_anterior,
+       (u.precio_prom_kg - a.precio_prom_kg) / a.precio_prom_kg * 100 AS var_dia_pct,
+       s.precio_prom_kg       AS precio_7d,
+       (u.precio_prom_kg - s.precio_prom_kg) / s.precio_prom_kg * 100 AS var_7d_pct,
+       (now() AT TIME ZONE 'America/Bogota')::date - u.fecha AS dias_atraso
+FROM dim_central_abastos ca
+CROSS JOIN dim_producto_precio p
+CROSS JOIN LATERAL (
+    SELECT f.fecha, f.precio_prom_kg, f.precio_min_kg, f.precio_max_kg FROM fact_precio_diario f
+    WHERE f.id_producto = p.id_producto AND f.id_central = ca.id_central
+    ORDER BY f.fecha DESC LIMIT 1
+) u
+LEFT JOIN LATERAL (
+    SELECT f.fecha, f.precio_prom_kg FROM fact_precio_diario f
+    WHERE f.id_producto = p.id_producto AND f.id_central = ca.id_central AND f.fecha < u.fecha
+    ORDER BY f.fecha DESC LIMIT 1
+) a ON TRUE
+LEFT JOIN LATERAL (
+    SELECT f.precio_prom_kg FROM fact_precio_diario f
+    WHERE f.id_producto = p.id_producto AND f.id_central = ca.id_central AND f.fecha <= u.fecha - 7
+    ORDER BY f.fecha DESC LIMIT 1
+) s ON TRUE;
+
+-- Bitácora de las cargas de precios sin los textos de error, que son internos.
+CREATE VIEW v_ingest_run AS
+SELECT id, fuente, started_at, finished_at, status, filas_nuevas, fecha_dato_max, source_last_modified
+FROM ingest_run
+WHERE fuente NOT LIKE 'alerta:%';

@@ -16,6 +16,8 @@ from load.db import get_engine
 
 SIN_COSECHA = "ese año no hubo cosecha: no hay rendimiento que calcular"
 POR_VENIR = "el año todavía no tiene dato oficial"
+SIN_RANGO = "el DANE no publicó ese límite: el boletín en Excel no lo trae y el servicio web a veces lo entrega en cero"
+SERIE_NUEVA = "la serie no tiene un precio anterior con el cual comparar"
 
 ESPERADOS = {       # (tabla o vista, columna): (razón, condición de la fila)
     ("fact_produccion_agricola", "rendimiento_t_ha"): (SIN_COSECHA, "area_cosechada_ha = 0"),
@@ -28,11 +30,18 @@ ESPERADOS = {       # (tabla o vista, columna): (razón, condición de la fila)
     **{(v, c): ("más de tres meses sin índice publicado", "fase_enso = 'Sin dato'")
        for v, c in [("v_enso_mensual", "indice_oni"), ("v_enso_mensual", "mes_indice"), ("v_monitor_climatico", "indice_oni"),
                     ("v_clima_municipal", "indice_oni"), ("v_clima_municipal", "mes_indice")]},
+    **{(r, c): (SIN_RANGO, "TRUE") for r, c in [
+        ("fact_precio_diario", "precio_min_kg"), ("fact_precio_diario", "precio_max_kg"), ("v_precio_actual", "precio_min_kg"),
+        ("v_precio_actual", "precio_max_kg"), ("v_precios_diarios", "precio_min_cop_kg"), ("v_precios_diarios", "precio_max_cop_kg"),
+        ("fact_precios_mayoristas", "precio_min_cop_kg"), ("v_precios_mayoristas", "precio_min_cop_kg")]},
+    **{("v_precio_actual", c): (SERIE_NUEVA, "TRUE")
+       for c in ("precio_anterior", "fecha_anterior", "var_dia_pct", "precio_7d", "var_7d_pct")},
+    ("dim_producto_precio", "id_cultivo"): ("la EVA no tiene ese cultivo", "nombre_normalizado LIKE 'MANZANA%'"),
     ("model_version", "commit_codigo"): ("entrenado fuera de un repositorio de git", "TRUE"),
     ("model_version", "ejecucion"): ("entrenado en un equipo, no en una plataforma", "TRUE"),
 }
-# Conversaciones y control de migraciones: no son datos del proyecto.
-FUERA = ("chat_", "schema_")
+# Conversaciones, bitácora de cargas y control de migraciones: no son datos del proyecto.
+FUERA = ("chat_", "schema_", "ingest_run", "v_ingest_run")
 # Tablas de los modelos anteriores al pronóstico: nada las lee.
 SIN_USO = {"pred_alerta_climatica", "pred_rendimiento", "pred_clima_forecast"}
 
@@ -41,6 +50,7 @@ MENSUALES = {
     "v_clima_municipal": "",
     "v_alertas_climaticas": "",
     "v_precios_insumos": "",
+    "v_precios_insumos_departamento": "",
     "v_monitor_climatico": "el IDEAM perdió lecturas y pocas estaciones llegan al 90 % del mes",
     "v_abastecimiento": "el DANE no publicó el mes o lo entregó a medias",
     "v_precios_mayoristas": "el DANE no publicó la consulta mensual: solo hay los productos de la diaria",
@@ -61,6 +71,11 @@ LLAVES = {              # columnas que identifican una fila de cada vista
     "v_precios_mayoristas": "nombre_central, nombre_producto, anio, mes",
     "v_abastecimiento": "nombre_central, nombre_producto, anio, mes",
     "v_precios_insumos": "nombre_insumo, anio, mes",
+    "v_precios_insumos_departamento": "codigo_departamento, tipo_insumo, nombre_insumo, presentacion, anio, mes",
+    "v_precios_diarios": "nombre_central, nombre_producto, fecha",
+    "v_pronostico_precios": "nombre_central, nombre_producto, fecha",
+    "v_metricas_precios": "nombre_producto",
+    "v_precio_actual": "id_central, id_producto",
     "v_aptitud_suelo": "codigo_divipola, nombre_cultivo",
     "v_censo_agropecuario": "codigo_divipola",
 }

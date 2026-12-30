@@ -96,6 +96,8 @@ Motor: **PostgreSQL** (probado en 15, 16 y 17) · Esquema: **estrella**
 | `nombre_central` | VARCHAR(150) | No | Nombre del mercado en el SIPSA (ej. `Bogotá, D.C., Corabastos`) |
 | `ciudad` | VARCHAR(100) | No | Ciudad donde se ubica |
 | `id_municipio` | CHAR(5) (FK) | Sí | Municipio asociado |
+| `id_departamento` | CHAR(2) | Sí | Código del departamento, copiado de `dim_municipio` para filtrar mercados sin otro cruce |
+| `nombre_departamento` | VARCHAR(100) | Sí | Nombre del departamento, copiado de `dim_municipio` |
 
 ---
 
@@ -184,11 +186,45 @@ Clima mensual completo en la cabecera de cada municipio. Es una **estimación**:
 | `id_producto` | INT (FK) | No | Producto del SIPSA |
 | `id_cultivo` | INT (FK) | No | Cultivo de ese producto |
 | `id_tiempo` | INT (FK) | No | Mes |
-| `precio_min_cop_kg` | DOUBLE PRECISION | Sí | Precio más bajo del mes, en COP/kg |
+| `precio_min_cop_kg` | DOUBLE PRECISION | Sí | Precio más bajo del mes, en COP/kg. Vacío si el DANE lo publicó en cero o por encima del promedio |
 | `precio_max_cop_kg` | DOUBLE PRECISION | Sí | Precio más alto del mes, en COP/kg |
 | `precio_promedio_cop_kg` | DOUBLE PRECISION | Sí | Precio promedio del mes, en COP/kg |
 
 **Restricción única**: `(id_central, id_producto, id_tiempo)`
+
+---
+
+### `dim_producto_precio`
+
+Productos con precio diario. Los que también tienen precio mensual se llaman igual en `dim_producto_mayorista`.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_producto` | SERIAL (PK) | No | Identificador del producto |
+| `nombre` | VARCHAR(100) | No | Nombre en el SIPSA, por ejemplo `Papa criolla` |
+| `nombre_normalizado` | VARCHAR(100) | No | En mayúsculas y sin tildes — UNIQUE. Identifica el producto aunque la fuente cambie cómo lo escribe |
+| `grupo` | VARCHAR(60) | Sí | Grupo del SIPSA, por ejemplo `Frutas` |
+| `id_cultivo` | INT (FK) | Sí | Cultivo de la EVA. Vacío en la manzana importada, que no es una cosecha del país |
+
+---
+
+### `fact_precio_diario`
+
+Precio mayorista de cada día, en pesos por kilogramo. Los mercados son los mismos de los precios mensuales.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | BIGSERIAL (PK) | No | Identificador de fila |
+| `id_central` | INT (FK) | No | Mercado |
+| `id_producto` | INT (FK) | No | Producto de `dim_producto_precio` |
+| `fecha` | DATE | No | Día del precio |
+| `precio_min_kg` | DOUBLE PRECISION | Sí | Precio más bajo del día. Vacío si el DANE no lo publicó o lo entregó en cero |
+| `precio_max_kg` | DOUBLE PRECISION | Sí | Precio más alto del día. Vacío en los días que solo están en el boletín en Excel |
+| `precio_prom_kg` | DOUBLE PRECISION | No | Precio promedio del día |
+| `fuente` | VARCHAR(10) | No | `soap`: servicio web del SIPSA. `excel`: boletín del día, hasta que el servicio web lo publique |
+| `ingested_at` | TIMESTAMPTZ | No | Cuándo se cargó o se corrigió la fila |
+
+**Restricción única**: `(id_producto, id_central, fecha)`
 
 ---
 
@@ -275,6 +311,35 @@ Uso del suelo según el Censo Nacional Agropecuario de 2014, en hectáreas.
 
 ---
 
+### `dim_insumo`
+
+Insumos, jornales, arriendos y servicios con precio en pesos. Cada presentación es un insumo distinto.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_insumo` | SERIAL (PK) | No | Identificador del insumo |
+| `tipo_insumo` | VARCHAR(40) | No | `fertilizante`, `herbicida`, `jornal`, `arriendo de tierra`, `servicio agrícola`, entre otros |
+| `nombre_insumo` | VARCHAR(200) | No | Nombre en el SIPSA |
+| `presentacion` | VARCHAR(80) | No | Lo que se compra por ese precio: bulto, litro. `No aplica` en jornales, arriendos y servicios: ahí lo dice el nombre |
+
+**Restricción única**: `(tipo_insumo, nombre_insumo, presentacion)`
+
+---
+
+### `fact_precio_insumo_departamento`
+
+Precio al por menor de cada insumo por departamento y mes, en pesos corrientes.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id_insumo` | INT (PK, FK) | No | Insumo |
+| `id_departamento` | CHAR(2) (PK) | No | Código DANE del departamento |
+| `id_tiempo` | INT (PK, FK) | No | Mes |
+| `precio_cop` | DOUBLE PRECISION | No | Promedio simple de las marcas que el DANE encontró ese mes. Si cambian las marcas, el promedio también |
+| `numero_articulos` | SMALLINT | No | Cuántas marcas entraron en el promedio |
+
+---
+
 ## Tablas de Predicciones del Modelo IA
 
 ---
@@ -284,7 +349,7 @@ Uso del suelo según el Censo Nacional Agropecuario de 2014, en hectáreas.
 | Columna | Tipo | Nulo | Descripción |
 |---------|------|:----:|-------------|
 | `id_version` | SERIAL (PK) | No | Identificador de versión del modelo |
-| `nombre_modelo` | VARCHAR(100) | No | `xgboost_pronostico`, el único que usa la web. Una base antigua puede tener versiones de modelos retirados |
+| `nombre_modelo` | VARCHAR(100) | No | `xgboost_pronostico` (rendimiento) o `xgboost_precio_diario`. Una base antigua puede tener versiones de modelos retirados |
 | `fecha_entrenamiento` | TIMESTAMPTZ | Sí | Fecha y hora de entrenamiento |
 | `metricas_json` | JSONB | Sí | Errores del modelo y de los métodos sencillos en los mismos casos, cobertura del rango, parámetros y peso de las variables |
 | `activo` | BOOLEAN | No | `TRUE` si es la versión que lee la web. Solo puede haber una por modelo |
@@ -316,6 +381,41 @@ Es la tabla que alimenta la ficha municipal.
 | `referencia_anio` | SMALLINT | Sí | Año de esa referencia, siempre anterior a `anio`. Las dos columnas van juntas o vacías |
 
 **Restricción única**: `(id_version, id_municipio, id_cultivo, anio, escenario)`
+
+---
+
+### `pred_precio`
+
+Pronóstico vigente del precio diario, de uno a diez días de mercado. Cada corrida reemplaza al anterior.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | BIGSERIAL (PK) | No | Identificador de fila |
+| `id_central` | INT (FK) | No | Mercado |
+| `id_producto` | INT (FK) | No | Producto de `dim_producto_precio` |
+| `fecha_objetivo` | DATE | No | Día pronosticado |
+| `horizonte_dias` | SMALLINT | No | Días de mercado después del último día con precios: de lunes a viernes, sin Año Nuevo, jueves y viernes santos ni Navidad |
+| `fecha_base` | DATE | No | Fecha del último precio de la serie, del que parte el pronóstico |
+| `precio_base_kg` | DOUBLE PRECISION | No | Ese último precio, en COP/kg |
+| `precio_pred_kg` | DOUBLE PRECISION | No | Precio pronosticado, en COP/kg |
+| `p10_kg` | DOUBLE PRECISION | Sí | Límite inferior del rango. Busca contener el precio 8 de cada 10 veces; cuántas lo logró en la prueba está en `model_version.metricas_json` |
+| `p90_kg` | DOUBLE PRECISION | Sí | Límite superior del rango |
+| `metodo` | VARCHAR(30) | No | `xgboost`, o `naive` (repetir el último precio) donde el modelo no lo supera en la validación |
+| `confianza` | VARCHAR(10) | No | `alta` si el modelo falla al menos 10 % menos que repetir el último precio; `media` si falla entre 5 y 10 % menos; `baja` si se repite el último precio |
+| `id_version` | INT (FK) | Sí | Versión del modelo que lo generó |
+| `generado_at` | TIMESTAMPTZ | No | Cuándo se generó |
+
+**Restricción única**: `(id_producto, id_central, fecha_objetivo)`
+
+---
+
+### `informe_precio_diario`
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `fecha` | DATE (PK) | No | Día que resume |
+| `payload` | JSONB | No | Cobertura, mayores subidas y bajadas, brechas entre mercados, resumen por departamento y valores atípicos |
+| `generado_at` | TIMESTAMPTZ | No | Cuándo se generó |
 
 ---
 
@@ -439,6 +539,25 @@ Una fila por fuente, con lo que se sabe de su última carga. De aquí salen `/ap
 
 ---
 
+### `ingest_run`
+
+Una fila por intento de carga de los precios diarios. La web no la lee, porque guarda errores internos: para mostrarla está la vista `v_ingest_run`.
+
+| Columna | Tipo | Nulo | Descripción |
+|---------|------|:----:|-------------|
+| `id` | SERIAL (PK) | No | Identificador del intento |
+| `fuente` | VARCHAR(30) | No | Etapa: `sipsa_excel` (boletín), `sipsa_soap` (servicio web), `forecast_precio` (pronóstico) o `informe_precio` |
+| `started_at` | TIMESTAMPTZ | No | Cuándo empezó |
+| `finished_at` | TIMESTAMPTZ | Sí | Cuándo terminó. Vacío si sigue en curso o se interrumpió |
+| `status` | VARCHAR(20) | No | `running`, `ok`, `sin_cambios` o `error` |
+| `filas_nuevas` | INT | Sí | Filas nuevas o corregidas |
+| `fecha_dato_max` | DATE | Sí | Día más reciente que trajo la fuente |
+| `source_last_modified` | TIMESTAMPTZ | Sí | Cuándo publicó el DANE el archivo, según su servidor. El servicio web no lo dice |
+| `source_ref` | VARCHAR(200) | Sí | Archivo u operación que se consultó |
+| `error` | TEXT | Sí | Mensaje interno del fallo |
+
+---
+
 ## Control de migraciones
 
 `schema_migrations` registra las migraciones aplicadas y `schema_repetibles` las vistas y permisos. Se administran con `python -m load.migrate`: ver [Base de datos](alpa/base-de-datos.md).
@@ -447,7 +566,8 @@ Una fila por fuente, con lo que se sabe de su última carga. De aquí salen `/ap
 
 ## Vistas SQL (Power BI)
 
-Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocurre. La guía para armar tableros está en
+Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocurre, el mínimo o el máximo de un precio que el DANE
+no publicó y las variaciones de una serie que apenas empieza. La guía para armar tableros está en
 [POWERBI_INTEGRATION.md](../web/POWERBI_INTEGRATION.md).
 
 | Vista | Una fila por | Contenido |
@@ -463,7 +583,13 @@ Ninguna columna sale vacía, salvo el valor real de un año que todavía no ocur
 | `v_metricas_modelo` | horizonte, grupo de casos y método | Error del modelo y de dos métodos sencillos en los mismos casos |
 | `v_cobertura_modelo` | horizonte y año | Parte de los valores reales que cayó dentro del rango |
 | `v_precios_mayoristas` | mercado, producto y mes | Precio en COP/kg |
+| `v_precios_diarios` | mercado, producto y día | Mínimo, máximo y promedio en COP/kg. `rango_publicado` dice cuáles trajo la fuente |
+| `v_pronostico_precios` | mercado, producto y día por venir | Precio pronosticado, rango, método y confianza |
+| `v_metricas_precios` | producto | Error del modelo de precios y de repetir el último precio, en los mismos casos |
+| `v_precio_actual` | mercado y producto | Último precio y su cambio frente al anterior y al de una semana antes. La usa la web |
+| `v_ingest_run` | intento de carga | Bitácora de los precios diarios, sin los errores internos |
 | `v_abastecimiento` | mercado, producto y mes | Toneladas que ingresaron |
 | `v_precios_insumos` | insumo y mes | Índice de precios (enero de 2021 = 100) |
+| `v_precios_insumos_departamento` | departamento, insumo, presentación y mes | Precio en pesos |
 | `v_aptitud_suelo` | municipio y cultivo | Clase de aptitud y porcentajes |
 | `v_censo_agropecuario` | municipio | Uso del suelo en 2014 |

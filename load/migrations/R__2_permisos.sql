@@ -1,8 +1,10 @@
 -- Roles de la aplicación (repetible: se vuelve a aplicar con cada migración nueva y cubre las tablas nuevas).
 --
 --   alpa_web    solo lectura; escribe únicamente en el contador del asistente (chat_rate). No ve las conversaciones que
---               guardaba la web anterior (chat_session, chat_message). Sus consultas se cancelan a los veinte segundos.
---   alpa_carga  lee y escribe datos (dim_*, fact_*, pred_*, model_version, fuente_dato); no crea ni borra tablas.
+--               guardaba la web anterior (chat_session, chat_message) ni la bitácora de cargas (ingest_run), que guarda
+--               errores internos: para mostrarla está v_ingest_run. Sus consultas se cancelan a los veinte segundos.
+--   alpa_carga  lee y escribe datos (dim_*, fact_*, pred_*, model_version, fuente_dato, informe_precio_diario,
+--               ingest_run); no crea ni borra tablas.
 --   alpa_tableros  para Power BI: solo lee las vistas (v_*). Importa tablas enteras, así que tiene diez minutos por consulta.
 --
 -- También retira el acceso que Supabase da a los roles de su API pública (anon, authenticated): la web se
@@ -47,13 +49,13 @@ BEGIN
         FROM pg_class c
         WHERE c.relnamespace = current_schema()::regnamespace
           AND c.relkind IN ('r', 'v')
-          AND c.relname ~ '^(dim|fact|pred|chat|v)_|^(model_version|fuente_dato)$'
+          AND c.relname ~ '^(dim|fact|pred|chat|v)_|^(model_version|fuente_dato|informe_precio_diario|ingest_run)$'
     LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'alpa_web') THEN
             EXECUTE format('REVOKE ALL ON %I FROM alpa_web', obj.nombre);
             IF obj.nombre = 'chat_rate' THEN
                 EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO alpa_web', obj.nombre);
-            ELSIF obj.nombre <> ALL (chats) THEN
+            ELSIF obj.nombre <> ALL (chats) AND obj.nombre <> 'ingest_run' THEN
                 EXECUTE format('GRANT SELECT ON %I TO alpa_web', obj.nombre);
             END IF;
         END IF;
@@ -88,7 +90,7 @@ BEGIN
         SELECT c.relname AS nombre, r.rolname AS rol
         FROM pg_class c JOIN pg_roles r ON r.rolname IN ('alpa_web', 'alpa_carga')
         WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r' AND c.relrowsecurity
-          AND c.relname ~ '^(dim|fact|pred|chat)_|^(model_version|fuente_dato|schema_migrations|schema_repetibles)$'
+          AND c.relname ~ '^(dim|fact|pred|chat)_|^(model_version|fuente_dato|informe_precio_diario|ingest_run|schema_.*)$'
           AND has_table_privilege(r.oid, c.oid, 'SELECT')
           AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = r.rolname)
         ORDER BY 1, 2
@@ -103,7 +105,7 @@ BEGIN
         JOIN pg_depend d ON d.objid = s.oid AND d.deptype IN ('a', 'i') AND d.classid = 'pg_class'::regclass
         JOIN pg_class t ON t.oid = d.refobjid
         WHERE s.relkind = 'S' AND s.relnamespace = current_schema()::regnamespace
-          AND t.relname ~ '^(dim|fact|pred|chat)_|^model_version$'
+          AND t.relname ~ '^(dim|fact|pred|chat)_|^(model_version|ingest_run)$'
     LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'alpa_web') THEN
             EXECUTE format('REVOKE ALL ON SEQUENCE %I FROM alpa_web', obj.secuencia);

@@ -12,13 +12,14 @@ en_destino() { PGPASSWORD=$CLAVE_DESTINO "$@" -d "$DESTINO"; }
 
 # Lo único que viaja. De las conversaciones (chat_*) pasa la estructura, que las migraciones esperan, y ninguna fila.
 TABLAS=(-t 'public.dim_*' -t 'public.fact_*' -t 'public.pred_*' -t public.model_version -t public.fuente_dato
+        -t public.ingest_run -t public.informe_precio_diario
         -t public.schema_migrations -t 'public.chat_*' --exclude-table-data 'public.chat_*')
 
 contar() {  # tabla|filas de cada tabla con datos
   "$1" psql -XtA -v ON_ERROR_STOP=1 <<'SQL'
 SELECT format('SELECT %L, count(*) FROM public.%I', relname, relname) FROM pg_class
 WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
-  AND relname ~ '^(dim|fact|pred)_|^(model_version|fuente_dato)$' ORDER BY relname
+  AND relname ~ '^(dim|fact|pred)_|^(model_version|fuente_dato|ingest_run|informe_precio_diario)$' ORDER BY relname
 \gexec
 SQL
 }

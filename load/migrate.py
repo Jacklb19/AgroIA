@@ -134,7 +134,7 @@ def _faltan_permisos(conn) -> bool:
         ) OR EXISTS (
             SELECT 1 FROM pg_class c JOIN pg_roles r ON r.rolname = ANY (CAST(:roles AS text[]))
             WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r' AND c.relrowsecurity
-              AND c.relname ~ '^(dim|fact|pred|chat)_|^(model_version|fuente_dato|schema_migrations|schema_repetibles)$'
+              AND c.relname ~ '^(dim|fact|pred|chat)_|^(model_version|fuente_dato|informe_precio_diario|ingest_run|schema_.*)$'
               AND has_table_privilege(r.oid, c.oid, 'SELECT')
               AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = r.rolname)
         )"""), {"roles": list(CLAVES_ROL)}).scalar()
