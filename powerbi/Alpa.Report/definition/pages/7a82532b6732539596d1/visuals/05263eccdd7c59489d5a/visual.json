@@ -189,7 +189,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Milímetros. Últimos dos años con dato.'"
+                  "Value": "'Milímetros. Últimos 24 meses con dato.'"
                 }
               }
             }
@@ -264,65 +264,53 @@
         }
       },
       {
-        "name": "316409245963510c9c21",
+        "name": "06b0073b2ac651fb9b3b",
         "field": {
-          "Column": {
+          "Measure": {
             "Expression": {
               "SourceRef": {
-                "Entity": "Calendario"
+                "Entity": "Medidas"
               }
             },
-            "Property": "Año"
+            "Property": "Meses desde el último clima"
           }
         },
-        "type": "Categorical",
+        "type": "Advanced",
+        "howCreated": "User",
         "filter": {
           "Version": 2,
           "From": [
             {
-              "Name": "t",
-              "Entity": "Calendario",
+              "Name": "m",
+              "Entity": "Medidas",
               "Type": 0
             }
           ],
           "Where": [
             {
               "Condition": {
-                "In": {
-                  "Expressions": [
-                    {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Source": "t"
-                          }
-                        },
-                        "Property": "Año"
-                      }
+                "Comparison": {
+                  "ComparisonKind": 3,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "m"
+                        }
+                      },
+                      "Property": "Meses desde el último clima"
                     }
-                  ],
-                  "Values": [
-                    [
-                      {
-                        "Literal": {
-                          "Value": "2025L"
-                        }
-                      }
-                    ],
-                    [
-                      {
-                        "Literal": {
-                          "Value": "2026L"
-                        }
-                      }
-                    ]
-                  ]
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "24L"
+                    }
+                  }
                 }
               }
             }
           ]
-        },
-        "howCreated": "User"
+        }
       }
     ]
   }

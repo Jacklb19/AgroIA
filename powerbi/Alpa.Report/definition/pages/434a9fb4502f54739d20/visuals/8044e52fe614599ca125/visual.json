@@ -99,7 +99,7 @@
                 "Property": "Precio más reciente ($/kg)"
               }
             },
-            "direction": "Ascending"
+            "direction": "Descending"
           }
         ],
         "isDefaultSort": false
@@ -194,7 +194,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Dónde está más barato'"
+                  "Value": "'Dónde se paga más'"
                 }
               }
             }
@@ -214,7 +214,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Mercados con precio en los últimos siete días.'"
+                  "Value": "'Mercados con precio en los últimos siete días, de mayor a menor.'"
                 }
               }
             }

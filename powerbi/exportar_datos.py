@@ -68,7 +68,7 @@ CONSULTAS = {
         FROM v_predicciones_modelo WHERE tipo = 'backtest' ORDER BY 2, 1, 3""",
     "error_modelo": """
         SELECT anio_evaluado AS "Año evaluado", anios_adelante AS "Años de anticipación",
-               casos_evaluados AS "Casos evaluados",
+               replace(casos_evaluados, ' por la limpieza', '') AS "Casos evaluados",
                CASE casos_evaluados WHEN 'Todas las cifras' THEN 1 WHEN 'Solo las que cambiaron' THEN 2 ELSE 3 END AS "Orden de casos",
                metodo AS "Método", CASE metodo WHEN 'Modelo Alpa' THEN 1 WHEN 'Repetir la última cifra' THEN 2 ELSE 3 END AS "Orden de método", numero_casos AS "Casos",
                mae_t_ha AS "Error medio", rmse_t_ha AS "Error cuadrático", r2 AS "R2"

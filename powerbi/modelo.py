@@ -161,7 +161,7 @@ MEDIDAS = {
         "VAR a = [Último año con producción]\nRETURN\n\tCALCULATE ( [Producción (t)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )", ""),
     "Cambio anual de la producción": ("Producción", "+0.0%;-0.0%;0.0%",
         "VAR a = MAX ( Calendario[Año] )\nVAR previa = CALCULATE ( [Producción (t)], REMOVEFILTERS ( Calendario ), Calendario[Año] = a - 1 )\n"
-        "RETURN\n\tIF ( HASONEVALUE ( Calendario[Año] ) && [Producción (t)] > 0, DIVIDE ( [Producción (t)] - previa, previa ) )",
+        "RETURN\n\tIF ( HASONEVALUE ( Calendario[Año] ) && NOT ISBLANK ( [Producción (t)] ), DIVIDE ( [Producción (t)] - previa, previa ) )",
         "Frente al año anterior, en el mismo lugar y cultivo."),
     "Magnitud de la producción": ("Producción", "0.0",
         "VAR p = [Producción (t)]\nRETURN\n\tIF ( p > 0, LOG10 ( p + 1 ) )",
@@ -198,15 +198,16 @@ MEDIDAS = {
     "Cambio en el primer año": ("Pronóstico", "+0.0%;-0.0%;0.0%",
         "VAR a = [Primer año pronosticado]\nRETURN\n\tCALCULATE ( [Cambio frente al último], REMOVEFILTERS ( Calendario ), Calendario[Año] = a )", ""),
     "Qué hacer": ("Pronóstico", None,
-        f"{ESC}\nVAR a = [Primer año pronosticado]\n"
-        "VAR n = CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, REMOVEFILTERS ( Calendario ), Calendario[Año] = a )\n"
-        "VAR r = CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, 'Pronóstico'[Prioridad] = \"Revisar\", REMOVEFILTERS ( Calendario ), Calendario[Año] = a )\n"
-        f"RETURN\n\tSWITCH (\n\t\tTRUE (),\n\t\tNOT ( {UNO} ), \"Elige uno\",\n\t\tISBLANK ( n ), \"Sin pronóstico\",\n\t\tr > 0, \"Revisar\",\n\t\t\"Monitorear\"\n\t)",
-        "Revisar: todo el rango esperado queda por debajo del último rendimiento."),
+        f"{ESC}\n"
+        "VAR n = CALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, REMOVEFILTERS ( Calendario ) )\n"
+        "VAR r = CALCULATE ( MIN ( 'Pronóstico'[Fecha] ), 'Pronóstico'[Escenario] = e, 'Pronóstico'[Prioridad] = \"Revisar\", REMOVEFILTERS ( Calendario ) )\n"
+        f"RETURN\n\tSWITCH (\n\t\tTRUE (),\n\t\tNOT ( {UNO} ), \"Elige uno\",\n\t\tISBLANK ( n ), \"Sin pronóstico\",\n\t\tNOT ISBLANK ( r ), \"Revisar en \" & YEAR ( r ),\n\t\t\"Monitorear\"\n\t)",
+        "Revisar: todo el rango esperado queda por debajo del último rendimiento. Mira todos los años pronosticados."),
     "Pronósticos": ("Pronóstico", "#,0", f"{ESC}\nRETURN\n\tCALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e ) + 0", "Municipio, cultivo y año."),
     "Casos por revisar": ("Pronóstico", "#,0",
         f"{ESC}\nRETURN\n\tCALCULATE ( COUNTROWS ( 'Pronóstico' ), 'Pronóstico'[Escenario] = e, 'Pronóstico'[Prioridad] = \"Revisar\" ) + 0",
         "Pronósticos cuyo rango completo queda por debajo del último rendimiento."),
+    "Casos por revisar con aviso": ("Pronóstico", None, "IF ( ISEMPTY ( 'Pronóstico' ), \"Sin pronóstico\", FORMAT ( [Casos por revisar], \"0\" ) )", ""),
     "Municipios con pronóstico": ("Pronóstico", "#,0", "DISTINCTCOUNT ( 'Pronóstico'[Código] ) + 0", ""),
     "Cultivos con pronóstico": ("Pronóstico", "#,0", "DISTINCTCOUNT ( 'Pronóstico'[Cultivo] ) + 0", ""),
     "Rendimiento observado (t/ha)": ("Pronóstico", "#,0.00",
@@ -216,22 +217,32 @@ MEDIDAS = {
     "Último mes con clima": ("Clima", MES, "CALCULATE ( MAX ( Clima[Fecha] ), ALL () )", ""),
     "Mes del clima": ("Clima", MES, "MAX ( Clima[Fecha] )", "Último mes que dejan ver los filtros."),
     "Municipios en sequía": ("Clima", "#,0",
-        f"{ULT_CLIMA}\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] <= -1, Clima[Fecha] = m ) + 0",
+        f"{ULT_CLIMA}\nRETURN\n\tIF ( NOT ISBLANK ( m ), CALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] <= -1, Clima[Fecha] = m ) + 0 )",
         "Con un SPI-3 de −1 o menos en el último mes visible."),
     "Municipios con exceso de lluvia": ("Clima", "#,0",
-        f"{ULT_CLIMA}\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] >= 1, Clima[Fecha] = m ) + 0", "Con un SPI-3 de 1 o más."),
+        f"{ULT_CLIMA}\nRETURN\n\tIF ( NOT ISBLANK ( m ), CALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[SPI-3] >= 1, Clima[Fecha] = m ) + 0 )", "Con un SPI-3 de 1 o más."),
     "Municipios con clima": ("Clima", "#,0", f"{ULT_CLIMA}\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( Clima[Código] ), Clima[Fecha] = m )", ""),
     "% de municipios en sequía": ("Clima", "0.0%", "DIVIDE ( [Municipios en sequía], [Municipios con clima] )", ""),
     "SPI-3": ("Clima", "0.00", f"{ULT_CLIMA}\nRETURN\n\tIF ( HASONEVALUE ( Municipio[Código] ), CALCULATE ( AVERAGE ( Clima[SPI-3] ), Clima[Fecha] = m ) )",
         "Lluvia de tres meses frente a la de 1991 a 2020. De −1 hacia abajo es sequía; de 1 hacia arriba, exceso."),
     "Clase de lluvia del mes": ("Clima", None,
         f"{ULT_CLIMA}\nRETURN\n\tIF ( HASONEVALUE ( Municipio[Código] ), CALCULATE ( SELECTEDVALUE ( Clima[Clase de lluvia] ), Clima[Fecha] = m ), \"Elige un municipio\" )", ""),
+    # Sin año elegido muestran el último con datos: la página no se queda en un año viejo cuando llega el siguiente.
+    "Año de la lluvia": ("Clima", "0", "VAR a = YEAR ( CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ), REMOVEFILTERS ( Calendario ), VALUES ( Calendario[Año] ) ) )\nRETURN\n\ta", "El año elegido o, si no hay, el último con datos."),
+    "Lluvia del año elegido (mm)": ("Clima", "#,0", "VAR a = [Año de la lluvia]\nRETURN\n\tCALCULATE ( [Lluvia (mm)], KEEPFILTERS ( Calendario[Año] = a ) )", ""),
+    "Lluvia normal del año elegido (mm)": ("Clima", "#,0", "VAR a = [Año de la lluvia]\nRETURN\n\tCALCULATE ( [Lluvia normal (mm)], KEEPFILTERS ( Calendario[Año] = a ) )", ""),
+    "Lluvia medida del año elegido (mm)": ("Clima", "#,0",
+        "VAR a = [Año de la lluvia]\nVAR n = CALCULATE ( [Estaciones con dato], KEEPFILTERS ( Calendario[Año] = a ) )\n"
+        "RETURN\n\tIF ( n >= 20 || ( n > 0 && ISFILTERED ( Municipio ) ), CALCULATE ( [Lluvia medida en estaciones (mm)], KEEPFILTERS ( Calendario[Año] = a ) ) )",
+        "Para todo el país, solo los meses con al menos veinte estaciones: con menos, el promedio no lo representa."),
+    "Estaciones del año elegido": ("Clima", "#,0", "VAR a = [Año de la lluvia]\nRETURN\n\tCALCULATE ( [Estaciones con dato], KEEPFILTERS ( Calendario[Año] = a ) )", ""),
+    "Meses desde el último clima": ("Clima", "0", "DATEDIFF ( MAX ( Clima[Fecha] ), [Último mes con clima], MONTH )", ""),
     "Lluvia (mm)": ("Clima", "#,0", "DIVIDE ( SUM ( Clima[Lluvia] ), DISTINCTCOUNT ( Clima[Código] ) )", "Promedio por municipio."),
     "Lluvia normal (mm)": ("Clima", "#,0", "DIVIDE ( SUM ( Clima[Lluvia normal] ), DISTINCTCOUNT ( Clima[Código] ) )", "Promedio de 1991 a 2020."),
     "Lluvia frente a lo normal": ("Clima", "+0%;-0%;0%", "DIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) )", ""),
     "Lluvia de 3 meses frente a lo normal": ("Clima", "+0%;-0%;0%",
         # El último mes es el mismo en todo el país: buscarlo una sola vez, y no por municipio, baja el mapa de 5 s a 0,03 s.
-        "VAR m = CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ) )\nVAR desde = EDATE ( m, -3 )\nRETURN\n\tCALCULATE (\n\t\tDIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) ),\n\t\tREMOVEFILTERS ( Calendario ),\n\t\tClima[Fecha] > desde,\n\t\tClima[Fecha] <= m\n\t)",
+        "VAR m = CALCULATE ( MAX ( Clima[Fecha] ), REMOVEFILTERS ( Municipio ) )\nVAR desde = EDATE ( m, -3 )\nVAR primero = CALCULATE ( MIN ( Clima[Fecha] ), ALL () )\nRETURN\n\tIF (\n\t\tdesde >= EDATE ( primero, -1 ),\n\t\tCALCULATE (\n\t\t\tDIVIDE ( SUM ( Clima[Lluvia] ) - SUM ( Clima[Lluvia normal] ), SUM ( Clima[Lluvia normal] ) ),\n\t\t\tREMOVEFILTERS ( Calendario ),\n\t\t\tClima[Fecha] > desde,\n\t\t\tClima[Fecha] <= m\n\t\t)\n\t)",
         "Los tres meses que terminan en el último mes visible."),
     "Temperatura media (°C)": ("Clima", "0.0", "AVERAGE ( Clima[Temperatura media] )", ""),
     "Diferencia de temperatura (°C)": ("Clima", "+0.0;-0.0;0.0", "AVERAGE ( Clima[Diferencia de temperatura] )", "Frente a 1991-2020."),
@@ -249,18 +260,31 @@ MEDIDAS = {
     "Último mes con precio": ("Mercado", MES, "MAX ( 'Precio mensual'[Fecha] )", ""),
     "Precio del último mes ($/kg)": ("Mercado", "$ #,0", "VAR m = MAX ( 'Precio mensual'[Fecha] )\nRETURN\n\tCALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )", ""),
     "Precio frente a hace un año": ("Mercado", "+0.0%;-0.0%;0.0%",
-        "VAR m = MAX ( 'Precio mensual'[Fecha] )\nVAR antes = CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ) )\n"
-        "RETURN\n\tDIVIDE ( [Precio del último mes ($/kg)] - antes, antes )", ""),
+        "VAR m = MAX ( 'Precio mensual'[Fecha] )\n"
+        "VAR ahora = CALCULATETABLE ( VALUES ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )\n"
+        "VAR antes = CALCULATETABLE ( VALUES ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ) )\n"
+        "VAR iguales = INTERSECT ( ahora, antes )\n"
+        "VAR a = CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m, iguales )\n"
+        "VAR b = CALCULATE ( [Precio mayorista ($/kg)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ), iguales )\n"
+        "RETURN\n\tIF ( NOT ISEMPTY ( iguales ), ROUND ( DIVIDE ( a - b, b ), 3 ) )",
+        "Compara solo los mercados con precio en los dos meses: así no cambia porque entró o salió uno más caro."),
+    "Precio frente a hace un año con aviso": ("Mercado", None,
+        "VAR c = [Precio frente a hace un año]\nRETURN\n\tIF ( ISBLANK ( c ), \"Sin dato previo\", FORMAT ( c, \"+0.0%;-0.0%;0.0%\", \"es-CO\" ) )", ""),
+    "Mercados en el último mes": ("Mercado", "#,0",
+        "VAR m = MAX ( 'Precio mensual'[Fecha] )\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( 'Precio mensual'[Mercado] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )", "Mercados con precio en el último mes con dato."),
     "Precio mínimo ($/kg)": ("Mercado", "$ #,0", "IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio mínimo] ) )", "Promedio de los mínimos de cada mercado."),
     "Precio máximo ($/kg)": ("Mercado", "$ #,0", "IF ( HASONEVALUE ( Producto[Producto] ), AVERAGE ( 'Precio mensual'[Precio máximo] ) )", "Promedio de los máximos de cada mercado."),
-    "Meses sin precio": ("Mercado", "0", "DATEDIFF ( [Último mes con precio], CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), ALL () ), MONTH )",
-        "Meses entre el último precio del producto y el más reciente de todos."),
+    "Meses sin precio": ("Mercado", "0", "DATEDIFF ( [Último mes con precio], CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), REMOVEFILTERS ( Producto ), REMOVEFILTERS ( Mercado ) ), MONTH )",
+        "Meses entre el último precio y el más reciente de todos los productos, dentro del año elegido."),
     "Mercados con precio": ("Mercado", "#,0", "DISTINCTCOUNT ( 'Precio mensual'[Mercado] ) + 0", ""),
     "Abastecimiento (t)": ("Mercado", "#,0", "SUM ( Abastecimiento[Toneladas] )", ""),
     "Índice del insumo": ("Insumos", "0.0", "IF ( HASONEVALUE ( 'Índice de insumos'[Insumo] ), AVERAGE ( 'Índice de insumos'[Índice] ) )", "Enero de 2021 = 100."),
     "Abastecimiento del cultivo (t)": ("Mercado", "#,0",
         "IF (\n\tISFILTERED ( Producto[Producto] ),\n\tCALCULATE ( [Abastecimiento (t)], REMOVEFILTERS ( Producto ), VALUES ( Producto[Cultivo] ) ),\n\t[Abastecimiento (t)]\n)",
         "Suma todas las variedades del cultivo al que pertenece el producto: el DANE usa otros nombres en abastecimiento que en precios."),
+    "Toneladas del último mes": ("Mercado", "#,0",
+        "VAR m = CALCULATE ( MAX ( Abastecimiento[Fecha] ), REMOVEFILTERS ( Producto ) )\nRETURN\n\tCALCULATE ( [Abastecimiento del cultivo (t)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )",
+        "Del último mes con datos de abastecimiento, dentro del año elegido."),
 
     # Insumos
     "Último mes del insumo": ("Insumos", MES, "CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), REMOVEFILTERS ( Calendario ) )", ""),
@@ -281,6 +305,8 @@ MEDIDAS = {
         "Compara solo los departamentos con precio en los dos meses: así no cambia porque entró o salió uno más caro."),
     "Departamentos con precio reciente": ("Insumos", "#,0",
         "VAR m = [Último mes del insumo]\nRETURN\n\tCALCULATE ( DISTINCTCOUNT ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m ) + 0", "En el último mes con dato."),
+    "Departamentos que lo publican": ("Insumos", "#,0", "CALCULATE ( [Departamentos con precio reciente], REMOVEFILTERS ( 'Precio de insumo'[Departamento] ) )",
+        "Cuenta en todo el país, aunque haya un departamento elegido."),
     "Precios de insumos": ("Insumos", "#,0", "COUNTROWS ( 'Precio de insumo' ) + 0", ""),
     "Meses sin precio del insumo": ("Insumos", "0", "DATEDIFF ( [Último mes del insumo], CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), ALL () ), MONTH )",
         "Meses entre el último precio del insumo y el más reciente de todos."),
@@ -331,11 +357,11 @@ MEDIDAS = {
     "Aptitud baja (%)": ("Suelo", "0.0", "IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Aptitud baja] ) )", ""),
     "No apta (%)": ("Suelo", "0.0", "IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[No apta] ) )", ""),
     "Exclusión legal (%)": ("Suelo", "0.0", "IF ( HASONEVALUE ( Municipio[Código] ) && HASONEVALUE ( Cultivo[Cultivo] ), SUM ( 'Aptitud del suelo'[Exclusión legal] ) )", "Parques, resguardos y otras zonas donde no se puede sembrar."),
-    "Municipios donde predomina suelo apto": ("Suelo", "#,0",
-        "CALCULATE ( DISTINCTCOUNT ( 'Aptitud del suelo'[Código] ), 'Aptitud del suelo'[Clase que predomina] IN { \"Alta\", \"Media\" } ) + 0", ""),
+    "Municipios con más de la mitad apta": ("Suelo", "#,0",
+        "COUNTROWS ( FILTER ( 'Aptitud del suelo', 'Aptitud del suelo'[Aptitud alta] + 'Aptitud del suelo'[Aptitud media] > 50 ) ) + 0", "Con aptitud alta o media en más de la mitad de su área."),
     "Municipios evaluados": ("Suelo", "#,0", "DISTINCTCOUNT ( 'Aptitud del suelo'[Código] ) + 0", ""),
     "Variedad evaluada": ("Suelo", None,
-        "VAR a = SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], \"Elige un cultivo\" )\nVAR p = SEARCH ( \" (\", a, 1, 0 )\nRETURN\n\tIF ( p > 0, LEFT ( a, p - 1 ), a )", "Sin la aclaración entre paréntesis, que va en el pie de la página."),
+        "VAR a = IF ( ISEMPTY ( 'Aptitud del suelo' ), \"Sin dato en este lugar\", SELECTEDVALUE ( 'Aptitud del suelo'[Alcance], \"Elige un cultivo\" ) )\nVAR p = SEARCH ( \" (\", a, 1, 0 )\nRETURN\n\tIF ( p > 0, LEFT ( a, p - 1 ), a )", "Sin la aclaración entre paréntesis, que va en el pie de la página."),
     "Uso del suelo (ha)": ("Suelo", "#,0", "SUM ( Censo[Hectáreas] )", "Censo Nacional Agropecuario de 2014."),
 
     "Área de cultivos en el censo (ha)": ("Suelo", "#,0", "CALCULATE ( [Uso del suelo (ha)], Censo[Uso del suelo] = \"Cultivos\" )", ""),
@@ -349,6 +375,8 @@ MEDIDAS = {
     "Casos evaluados": ("Modelo", "#,0", "COUNTROWS ( 'Validación' ) + 0", ""),
     "Valor real (t/ha)": ("Modelo", "#,0.00", "AVERAGE ( 'Validación'[Real] )", ""),
     "Valor pronosticado (t/ha)": ("Modelo", "#,0.00", "AVERAGE ( 'Validación'[Pronosticado] )", ""),
+    "Real de un cultivo (t/ha)": ("Modelo", "#,0.00", "VAR c = [Cultivo de los puntos]\nRETURN\n\tCALCULATE ( [Valor real (t/ha)], Cultivo[Cultivo] = c )", ""),
+    "Pronosticado de un cultivo (t/ha)": ("Modelo", "#,0.00", "VAR c = [Cultivo de los puntos]\nRETURN\n\tCALCULATE ( [Valor pronosticado (t/ha)], Cultivo[Cultivo] = c )", ""),
     "MAE (t/ha)": ("Modelo", "0.00", "AVERAGE ( 'Error del modelo'[Error medio] )", "Error medio absoluto. Pesa igual todos los errores."),
     "RMSE (t/ha)": ("Modelo", "0.00", "AVERAGE ( 'Error del modelo'[Error cuadrático] )", "Error cuadrático medio. Castiga más los errores grandes."),
     "Cobertura, todas las cifras": ("Modelo", "0.0%", "AVERAGE ( 'Cobertura del modelo'[Todas las cifras] )", ""),
@@ -363,7 +391,14 @@ MEDIDAS = {
     "Título del abastecimiento": ("Textos", None,
         "VAR c = CALCULATE ( SELECTEDVALUE ( Producto[Cultivo] ) )\nRETURN\n\tIF ( ISBLANK ( c ), \"Toneladas que entran a los mercados\", \"Toneladas de \" & LOWER ( LEFT ( c, 1 ) ) & MID ( c, 2, 100 ) & \" que entran a los mercados\" )", ""),
     "Título del mapa de lluvia": ("Textos", None,
-        "\"Sequía y exceso de lluvia en \" & FORMAT ( [Mes del clima], \"mmmm \\d\\e yyyy\", \"es-CO\" )", ""),
+        "IF ( ISBLANK ( [Mes del clima] ), \"Sin datos de clima para ese mes\", \"Sequía y exceso de lluvia en \" & FORMAT ( [Mes del clima], \"mmmm \\d\\e yyyy\", \"es-CO\" ) )", ""),
+    "Título de la lluvia": ("Textos", None, "\"Lluvia de cada mes de \" & [Año de la lluvia]", ""),
+    "Detalle de los casos por revisar": ("Textos", None,
+        "IF ( [Casos por revisar] = 0, \"Ningún pronóstico cumple la regla con este lugar y cultivo.\", \"Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral.\" )", ""),
+    "Detalle del rendimiento": ("Textos", None,
+        "IF ( ISBLANK ( [Esperado en el primer año (t/ha)] ), \"Este municipio no tiene pronóstico de ese cultivo. Elige otro: la lista solo trae los que sí.\", \"Toneladas por hectárea.\" )", ""),
+    "Cultivo de los puntos": ("Textos", None, "SELECTEDVALUE ( Cultivo[Cultivo], \"Maíz\" )", "Mezclar cultivos en una misma nube de puntos no es comparable: sin elección, muestra maíz."),
+    "Título de los puntos": ("Textos", None, "[Cultivo de los puntos] & \": real y pronosticado en cada municipio\"", ""),
     "Título del mapa de producción": ("Textos", None,
         "\"Producción de \" & [Cultivo en minúscula] & IF ( HASONEVALUE ( Calendario[Año] ), \" en \" & VALUES ( Calendario[Año] ) )", ""),
     "Título del mapa de suelo": ("Textos", None, "\"Suelo apto para \" & [Cultivo en minúscula]", ""),
@@ -374,10 +409,10 @@ MEDIDAS = {
         "RETURN\n\t\"Precio de \" & LOWER ( LEFT ( p, 1 ) ) & MID ( p, 2, 100 ) & IF ( NOT ISBLANK ( m ), \" en \" & m )", ""),
     "Detalle del precio diario": ("Textos", None,
         "VAR a = [Error del modelo de precios]\nVAR r = [Error de repetir el último precio]\n"
-        "RETURN\n\t\"Pesos por kilo. Último precio: \" & FORMAT ( [Último día con precio], \"d \\d\\e mmmm\", \"es-CO\" ) & \".\"\n"
+        "RETURN\n\tIF ( ISBLANK ( [Último día con precio] ), \"Este mercado no publica ese producto. Las tablas y las barras muestran cuáles sí.\", \"Pesos por kilo. Último precio: \" & FORMAT ( [Último día con precio], \"d \\d\\e mmmm\", \"es-CO\" ) & \".\"\n"
         "\t\t& SWITCH ( TRUE (), ISBLANK ( a ), \"\",\n"
-        "\t\t\t[Días con modelo] = 0, \" Se espera el último precio: en la prueba, el modelo no lo superó con este producto.\",\n"
-        "\t\t\t\" Error medio en la prueba: \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" con el modelo y \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \" repitiendo el último precio.\" )", ""),
+        "\t\t\t[Días con modelo] = 0, \" Se espera el último precio: el modelo no lo mejoró lo suficiente (error de \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" frente a \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \").\",\n"
+        "\t\t\t\" Error medio en la prueba: \" & FORMAT ( a, \"0.0%\", \"es-CO\" ) & \" con el modelo y \" & FORMAT ( r, \"0.0%\", \"es-CO\" ) & \" repitiendo el último precio.\" ) )", ""),
     "Detalle del rango de precios": ("Textos", None,
         "\"Pesos por kilo. El rango busca contener el precio 8 de cada 10 veces; en la prueba lo logró \" & FORMAT ( [Cobertura del rango de precios] * 10, \"0\" ) & \".\"", ""),
     "Título del insumo": ("Textos", None, "SELECTEDVALUE ( Insumo[Insumo], \"Elige un insumo\" )", ""),
@@ -388,9 +423,9 @@ MEDIDAS = {
     "Color de la lluvia": ("Textos", None,
         "VAR s = [SPI-3]\nRETURN\n\tSWITCH ( TRUE (), ISBLANK ( s ), \"#eceef1\", s <= -2, \"#8c3b0a\", s <= -1, \"#d97706\", s < 1, \"#e3e5e9\", s < 2, \"#7aa9d4\", \"#1d4f8a\" )", ""),
     "Color de la producción": ("Textos", None,
-        "VAR p = [Producción (t)]\nRETURN\n\tSWITCH ( TRUE (), p <= 0, \"#eceef1\", p < 1000, \"#d3e8db\", p < 10000, \"#8fc3a4\", p < 100000, \"#4a9a6c\", p < 1000000, \"#1a7a4a\", \"#0b3d23\" )", ""),
+        "VAR p = [Producción (t)]\nRETURN\n\tSWITCH ( TRUE (), p <= 0, \"#e5e7eb\", p < 1000, \"#b7dcc5\", p < 10000, \"#7fbd98\", p < 100000, \"#4a9a6c\", p < 1000000, \"#1a7a4a\", \"#0b3d23\" )", ""),
     "Color del suelo apto": ("Textos", None,
-        "VAR a = [Suelo apto (%)]\nRETURN\n\tSWITCH ( TRUE (), a < 5, \"#e3e5e9\", a < 25, \"#c5e0cf\", a < 50, \"#7db894\", a < 75, \"#3b8f60\", \"#12502f\" )", ""),
+        "VAR a = [Suelo apto (%)]\nRETURN\n\tSWITCH ( TRUE (), ISBLANK ( a ), \"#a9b0bb\", a < 5, \"#e3e5e9\", a < 25, \"#c5e0cf\", a < 50, \"#7db894\", a < 75, \"#3b8f60\", \"#12502f\" )", ""),
 }
 
 

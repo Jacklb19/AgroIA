@@ -3,7 +3,8 @@
     python -m powerbi.medir                # con el informe abierto y actualizado en Power BI Desktop (Windows)
     python -m powerbi.medir --limite 5     # segundos que puede tardar un objeto; por defecto, 3
 
-Usa los valores con los que abre cada página. Termina con código 1 si un objeto falla, sale vacío o pasa del límite.
+Usa los valores con los que abre cada página y, además, los filtros y clics de COMBINACIONES. Termina con código 1 si un objeto
+falla, sale vacío o pasa del límite.
 """
 import argparse
 import json
@@ -12,8 +13,30 @@ import sys
 from pathlib import Path
 
 from .informe import PAGINAS
+from .piezas import ident
 
 SIN_DATOS = {"textbox", "shape", "pageNavigator", "actionButton"}
+
+# Lo que alguien haría en el informe: (página, filtros elegidos, objeto en el que se hace clic, qué queda filtrado con el clic,
+# objetos que con razón quedan vacíos).
+COMBINACIONES = [
+    ("Resumen", {"Municipio[Departamento]": "Antioquia"}, None, {}, {"revisar"}),
+    ("Resumen", {}, "revisar", {"Municipio[Lugar]": "Florencia, Cauca", "Cultivo[Cultivo]": "Maíz", "Calendario[Año]": 2027}, set()),
+    ("Resumen", {}, "sequia", {"Calendario[Inicio de mes]": "DATE ( 2016, 1, 1 )"}, set()),
+    ("Pronóstico", {"Municipio[Lugar]": "Florencia, Cauca"}, None, {}, set()),
+    ("Producción", {"Calendario[Año]": 2019, "Cultivo[Cultivo]": "Papa"}, None, {}, {"k2"}),  # 2019 es el primer año: no hay con qué comparar
+    ("Producción", {}, "historia", {"Calendario[Año]": 2020}, set()),
+    ("Clima y sequía", {"Calendario[Año]": 2025, "Calendario[Mes]": "dic"}, None, {}, set()),
+    ("Clima y sequía", {"Calendario[Mes]": "abr"}, None, {}, set()),
+    ("Clima y sequía", {"Calendario[Año]": 2010, "Municipio[Lugar]": "Espinal, Tolima"}, "oni", {"Calendario[Inicio de mes]": "DATE ( 2020, 1, 1 )"}, set()),
+    ("Precios diarios", {"Producto[Producto]": "Papa criolla", "Periodo[Periodo]": "Último año"}, None, {}, set()),
+    ("Mercado", {"Calendario[Año]": 2023}, None, {}, set()),
+    ("Mercado", {"Calendario[Año]": 2025}, None, {}, set()),
+    ("Insumos", {"Precio de insumo[Departamento]": "Tolima"}, None, {}, set()),
+    ("Suelo y censo", {"Municipio[Departamento]": "Tolima"}, "uso", {"Censo[Uso del suelo]": "Bosques"}, set()),
+    ("Calidad del modelo", {"Cultivo[Cultivo]": "Papa", "Calendario[Año]": 2023}, None, {}, set()),
+    ("Ficha del municipio", {}, "lluvia", {"Calendario[Inicio de mes]": "DATE ( 2025, 3, 1 )"}, set()),
+]
 
 
 def valor(literal: str) -> str:
@@ -58,8 +81,15 @@ def filtros(f: dict, columnas: list[str]) -> tuple[list[str], list[str]]:
     return antes, despues
 
 
-def consulta(pagina, visual: dict) -> str | None:
-    """Consulta en DAX que cuenta las filas del objeto, con los filtros que tiene la página al abrir."""
+def igual_a(col: str, valor_dax) -> str:
+    tabla, c = col[:-1].split("[", 1)
+    texto = f'"{valor_dax}"' if isinstance(valor_dax, str) and not valor_dax.startswith("DATE") else valor_dax
+    return f"TREATAS ( {{ {texto} }}, '{tabla}'[{c}] )"
+
+
+def consulta(pagina, visual: dict, elegidos: dict | None = None, origen: str | None = None, clic: dict | None = None) -> str | None:
+    """Consulta en DAX que cuenta las filas del objeto. Sin `elegidos` ni `clic` usa los filtros que tiene la página al abrir."""
+    elegidos = elegidos or {}
     v = visual["visual"]
     if v["visualType"] in SIN_DATOS:
         return None
@@ -72,9 +102,16 @@ def consulta(pagina, visual: dict) -> str | None:
                 lista.append(ref)
     antes, despues = [], []
     for otro in pagina.visuales:
+        if otro is visual or otro["visual"]["visualType"] != "slicer" or (otro["name"], visual["name"]) in pagina.sin_filtrar:
+            continue
         general = otro["visual"].get("objects", {}).get("general", [{}])[0].get("properties", {})
-        if otro is not visual and otro["visual"]["visualType"] == "slicer" and "filter" in general and (otro["name"], visual["name"]) not in pagina.sin_filtrar:
+        col = otro["visual"]["query"]["queryState"]["Values"]["projections"][0]["queryRef"].replace(".", "[", 1) + "]"
+        if col in elegidos:
+            antes.append(igual_a(col, elegidos[col]))
+        elif "filter" in general:
             antes += filtros(general["filter"]["filter"], columnas)[0]
+    if clic and visual["name"] != ident(pagina.nombre, origen) and (ident(pagina.nombre, origen), visual["name"]) not in pagina.sin_filtrar:
+        antes += [igual_a(c, x) for c, x in clic.items()]
     for f in visual.get("filterConfig", {}).get("filters", []):
         a, d = filtros(f["filter"], columnas)
         antes, despues = antes + a, despues + d
@@ -99,14 +136,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limite", type=float, default=3, help="segundos que puede tardar un objeto")
     limite = ap.parse_args().limite
-    lote = []
-    for hacer in PAGINAS:
-        p = hacer()
+    lote, paginas = [], {p.nombre: p for p in (hacer() for hacer in PAGINAS)}
+    for nombre, elegidos, origen, clic, vacios in [(n, {}, None, {}, set()) for n in paginas] + COMBINACIONES:
+        p = paginas[nombre]
+        caso = ", ".join([str(v) for v in elegidos.values()] + ([f"clic en {origen}"] if origen else []))
         for v in p.visuales:
-            if q := consulta(p, v):
+            if (q := consulta(p, v, elegidos, origen, clic)) and v["name"] not in {ident(nombre, x) for x in vacios}:
                 alt = v["visual"].get("visualContainerObjects", {}).get("general", [{"properties": {}}])[0]["properties"].get("altText", {})
-                nombre = alt.get("expr", {}).get("Literal", {}).get("Value", v["visual"]["visualType"]).strip("'")
-                lote.append({"pagina": p.nombre, "objeto": nombre, "consulta": q})
+                objeto = alt.get("expr", {}).get("Literal", {}).get("Value", v["visual"]["visualType"]).strip("'")
+                lote.append({"pagina": nombre + (f" ({caso})" if caso else ""), "objeto": objeto, "consulta": q})
     ps = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).with_name("consultar.ps1")), "-Lote", "-Json"]
     r = subprocess.run(ps, input=json.dumps([x["consulta"] for x in lote]).encode(), capture_output=True)
     if r.returncode:

@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Fuente: Validación de Alpa sobre las EVA de 2023, 2024 y 2025. Detalles en docs/modelo_pronostico.md.",
+                    "value": "Fuente: Validación de Alpa sobre las EVA de 2023, 2024 y 2025. «Con las descartadas» suma las cifras que la limpieza había quitado por dudosas.",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"

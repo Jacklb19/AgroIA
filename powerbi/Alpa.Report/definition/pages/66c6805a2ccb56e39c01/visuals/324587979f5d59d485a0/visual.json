@@ -43,11 +43,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Valor real (t/ha)"
+                  "Property": "Real de un cultivo (t/ha)"
                 }
               },
-              "queryRef": "Medidas.Valor real (t/ha)",
-              "nativeQueryRef": "Valor real (t/ha)",
+              "queryRef": "Medidas.Real de un cultivo (t/ha)",
+              "nativeQueryRef": "Real de un cultivo (t/ha)",
               "displayName": "Real (t/ha)"
             }
           ]
@@ -62,11 +62,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Valor pronosticado (t/ha)"
+                  "Property": "Pronosticado de un cultivo (t/ha)"
                 }
               },
-              "queryRef": "Medidas.Valor pronosticado (t/ha)",
-              "nativeQueryRef": "Valor pronosticado (t/ha)",
+              "queryRef": "Medidas.Pronosticado de un cultivo (t/ha)",
+              "nativeQueryRef": "Pronosticado de un cultivo (t/ha)",
               "displayName": "Pronosticado (t/ha)"
             }
           ]
@@ -127,8 +127,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Real y pronosticado en cada municipio'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Título de los puntos"
                 }
               }
             }
@@ -148,7 +153,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Promedio de t/ha. Elige un cultivo: mezclarlos no es comparable.'"
+                  "Value": "'Promedio de t/ha. Muestra el cultivo elegido arriba; si no hay uno, maíz.'"
                 }
               }
             }

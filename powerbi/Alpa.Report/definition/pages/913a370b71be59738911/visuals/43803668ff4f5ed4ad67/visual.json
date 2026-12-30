@@ -42,11 +42,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Lluvia (mm)"
+                  "Property": "Lluvia del año elegido (mm)"
                 }
               },
-              "queryRef": "Medidas.Lluvia (mm)",
-              "nativeQueryRef": "Lluvia (mm)",
+              "queryRef": "Medidas.Lluvia del año elegido (mm)",
+              "nativeQueryRef": "Lluvia del año elegido (mm)",
               "displayName": "Lluvia estimada"
             }
           ]
@@ -61,11 +61,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Lluvia normal (mm)"
+                  "Property": "Lluvia normal del año elegido (mm)"
                 }
               },
-              "queryRef": "Medidas.Lluvia normal (mm)",
-              "nativeQueryRef": "Lluvia normal (mm)",
+              "queryRef": "Medidas.Lluvia normal del año elegido (mm)",
+              "nativeQueryRef": "Lluvia normal del año elegido (mm)",
               "displayName": "Normal 1991 a 2020"
             },
             {
@@ -76,12 +76,31 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Lluvia medida en estaciones (mm)"
+                  "Property": "Lluvia medida del año elegido (mm)"
                 }
               },
-              "queryRef": "Medidas.Lluvia medida en estaciones (mm)",
-              "nativeQueryRef": "Lluvia medida en estaciones (mm)",
+              "queryRef": "Medidas.Lluvia medida del año elegido (mm)",
+              "nativeQueryRef": "Lluvia medida del año elegido (mm)",
               "displayName": "Medida en estaciones"
+            }
+          ]
+        },
+        "Tooltips": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Estaciones del año elegido"
+                }
+              },
+              "queryRef": "Medidas.Estaciones del año elegido",
+              "nativeQueryRef": "Estaciones del año elegido",
+              "displayName": "Estaciones con dato"
             }
           ]
         }
@@ -137,7 +156,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Lluvia (mm)"
+            "metadata": "Medidas.Lluvia del año elegido (mm)"
           }
         },
         {
@@ -155,7 +174,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Lluvia normal (mm)"
+            "metadata": "Medidas.Lluvia normal del año elegido (mm)"
           }
         },
         {
@@ -173,7 +192,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Lluvia medida en estaciones (mm)"
+            "metadata": "Medidas.Lluvia medida del año elegido (mm)"
           }
         }
       ],
@@ -203,7 +222,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Lluvia normal (mm)"
+            "metadata": "Medidas.Lluvia normal del año elegido (mm)"
           }
         },
         {
@@ -231,7 +250,7 @@
             }
           },
           "selector": {
-            "metadata": "Medidas.Lluvia medida en estaciones (mm)"
+            "metadata": "Medidas.Lluvia medida del año elegido (mm)"
           }
         }
       ],
@@ -276,8 +295,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Lluvia de cada mes del año elegido'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Título de la lluvia"
                 }
               }
             }
@@ -297,7 +321,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Milímetros, promedio por municipio. Las estaciones no cubren todos los municipios.'"
+                  "Value": "'Milímetros, promedio por municipio. Las estaciones no cubren todos los municipios ni todos los meses.'"
                 }
               }
             }

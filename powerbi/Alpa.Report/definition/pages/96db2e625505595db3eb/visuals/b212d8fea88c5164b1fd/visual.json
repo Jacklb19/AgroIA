@@ -23,12 +23,12 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Abastecimiento del cultivo (t)"
+                  "Property": "Toneladas del último mes"
                 }
               },
-              "queryRef": "Medidas.Abastecimiento del cultivo (t)",
-              "nativeQueryRef": "Abastecimiento del cultivo (t)",
-              "displayName": "Toneladas que entraron"
+              "queryRef": "Medidas.Toneladas del último mes",
+              "nativeQueryRef": "Toneladas del último mes",
+              "displayName": "Toneladas del último mes"
             }
           ]
         }
@@ -100,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Toneladas que entraron'"
+                  "Value": "'Toneladas del último mes'"
                 }
               }
             }

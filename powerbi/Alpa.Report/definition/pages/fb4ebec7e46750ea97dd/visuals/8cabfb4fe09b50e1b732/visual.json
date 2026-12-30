@@ -119,7 +119,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "113.8905472636816D"
+                  "Value": "100.37810945273633D"
                 }
               }
             }
@@ -133,7 +133,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "55.98009950248756D"
+                  "Value": "52.11940298507463D"
                 }
               }
             }
@@ -147,7 +147,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "54.049751243781095D"
+                  "Value": "50.18905472636816D"
                 }
               }
             }
@@ -161,7 +161,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "88.79601990049751D"
+                  "Value": "84.93532338308458D"
                 }
               }
             }
@@ -175,7 +175,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "75.28358208955224D"
+                  "Value": "100.37810945273633D"
                 }
               }
             }
@@ -200,7 +200,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Otros cultivos del municipio'"
+                  "Value": "'Cultivos del municipio'"
                 }
               }
             }

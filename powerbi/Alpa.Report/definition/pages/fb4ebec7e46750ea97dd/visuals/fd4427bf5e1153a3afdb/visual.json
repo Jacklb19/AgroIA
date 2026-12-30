@@ -352,8 +352,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Toneladas por hectárea.'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Detalle del rendimiento"
                 }
               }
             }

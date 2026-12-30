@@ -15,8 +15,8 @@ Power BI lee los archivos de la página, que son datos públicos. Por eso se act
 ```bash
 python -m powerbi.exportar_datos    # genera los archivos de datos (necesita la base)
 python -m powerbi.informe           # vuelve a escribir Alpa.Report y Alpa.SemanticModel
-python -m powerbi.validar           # compara 64 cifras y conteos del informe con SQL (informe abierto en Desktop)
-python -m powerbi.medir             # cada objeto trae datos y tarda menos de 3 s (informe abierto en Desktop)
+python -m powerbi.validar           # compara 69 cifras y conteos del informe con SQL (informe abierto en Desktop)
+python -m powerbi.medir             # cada objeto trae datos y tarda menos de 3 s, también al filtrar y al hacer clic (informe abierto en Desktop)
 ```
 
 Para probar cambios sin publicar la página:
@@ -38,7 +38,7 @@ Después se abre `prueba/informe/Alpa.pbip`, se eligen credenciales anónimas y 
 
 ## Cambios de año
 
-Al llegar un año nuevo de la EVA hay que actualizar `ULTIMO` y `PRIMERO` en `informe.py`. `powerbi.validar` falla si no coinciden con los datos.
+Al llegar un año nuevo de la EVA hay que actualizar `ULTIMO` y `PRIMERO` en `informe.py`. El clima, los precios y los insumos avanzan solos: sin año elegido muestran el último con datos. `powerbi.validar` falla si no coinciden con los datos.
 
 ## Reglas de las medidas
 

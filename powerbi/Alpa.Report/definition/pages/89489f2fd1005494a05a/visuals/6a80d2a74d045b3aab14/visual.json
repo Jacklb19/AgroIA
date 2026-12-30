@@ -135,7 +135,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Porcentaje con un SPI-3 de −1 o menos.'"
+                  "Value": "'Porcentaje con un SPI-3 de −1 o menos. Cambia con el departamento; un clic lleva el mapa a ese mes.'"
                 }
               }
             }

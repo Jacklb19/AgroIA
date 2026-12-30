@@ -23,11 +23,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Precio frente a hace un año"
+                  "Property": "Precio frente a hace un año con aviso"
                 }
               },
-              "queryRef": "Medidas.Precio frente a hace un año",
-              "nativeQueryRef": "Precio frente a hace un año",
+              "queryRef": "Medidas.Precio frente a hace un año con aviso",
+              "nativeQueryRef": "Precio frente a hace un año con aviso",
               "displayName": "Frente a hace un año"
             }
           ]

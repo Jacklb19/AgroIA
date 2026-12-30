@@ -50,6 +50,40 @@
               "displayName": "Precio ($/kg)"
             }
           ]
+        },
+        "Tooltips": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Último mes con precio"
+                }
+              },
+              "queryRef": "Medidas.Último mes con precio",
+              "nativeQueryRef": "Último mes con precio",
+              "displayName": "Mes"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Precio frente a hace un año"
+                }
+              },
+              "queryRef": "Medidas.Precio frente a hace un año",
+              "nativeQueryRef": "Precio frente a hace un año",
+              "displayName": "En un año"
+            }
+          ]
         }
       },
       "sortDefinition": {
@@ -65,7 +99,7 @@
                 "Property": "Precio del último mes ($/kg)"
               }
             },
-            "direction": "Ascending"
+            "direction": "Descending"
           }
         ],
         "isDefaultSort": false
@@ -180,7 +214,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Último mes con dato en cada mercado, de menor a mayor.'"
+                  "Value": "'Mercados con precio en los últimos tres meses, de mayor a menor.'"
                 }
               }
             }
@@ -205,6 +239,55 @@
   },
   "filterConfig": {
     "filters": [
+      {
+        "name": "6c99b27866cc544f8ace",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Medidas"
+              }
+            },
+            "Property": "Meses sin precio"
+          }
+        },
+        "type": "Advanced",
+        "howCreated": "User",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "m",
+              "Entity": "Medidas",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "Comparison": {
+                  "ComparisonKind": 3,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "m"
+                        }
+                      },
+                      "Property": "Meses sin precio"
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "3L"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
       {
         "name": "6cef1f4db5785fbc99e1",
         "field": {

@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from powerbi import exportar_datos, informe, medir, modelo
+from powerbi.piezas import ident
 
 RAIZ = Path(__file__).parents[1]
 
@@ -115,6 +116,13 @@ def test_medir_consulta_cada_objeto_con_los_filtros_de_su_pagina():
         usadas = set(re.findall(r"'([^']+)'\[([^\]]+)\]", q))
         assert usadas <= {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}, q
         assert set(re.findall(r"(?<!')\[([^\]]+)\]", q)) - {c for _, c in usadas} <= set(modelo.MEDIDAS) | {f"m{i}" for i in range(20)}, q
+    for nombre, elegidos, origen, clic, vacios in medir.COMBINACIONES:
+        p = next(p for p in paginas if p.nombre == nombre)
+        claves = {v["name"] for v in p.visuales}
+        assert {ident(nombre, c) for c in {*vacios, *([origen] if origen else [])}} <= claves, nombre
+        for v in p.visuales:
+            q = medir.consulta(p, v, elegidos, origen, clic) or ""
+            assert q.count("(") == q.count(")"), q
     precio = next(q for q in con_datos if "[Precio en el periodo ($/kg)]" in q)
     assert '"Chócolo mazorca"' in precio and "Corabastos" in precio
 
@@ -124,10 +132,11 @@ def caracteres_que_caben(ancho):
     return (ancho - 26) / 6.7
 
 
-def test_los_rotulos_de_las_tarjetas_caben():
-    # Estos dos se vieron cortados en pantalla: si la cuenta los da por buenos, la prueba no sirve.
+def test_los_rotulos_de_tarjetas_y_filtros_caben():
+    # Estos tres se vieron cortados en pantalla: si la cuenta los da por buenos, la prueba no sirve.
     assert len("Con suelo apto en su mayoría") > caracteres_que_caben(186)
     assert len("Desde el precio anterior") > caracteres_que_caben(171)
+    assert len("Año (vacío: el último)") > caracteres_que_caben(146)
     for hacer in informe.PAGINAS:
         p = hacer()
         for v in p.visuales:
@@ -135,6 +144,24 @@ def test_los_rotulos_de_las_tarjetas_caben():
                 rotulo, ancho = v["visual"]["query"]["queryState"]["Data"]["projections"][0]["displayName"], v["position"]["width"]
                 lineas = 2 if "label" in v["visual"]["objects"] else 1
                 assert len(rotulo) <= caracteres_que_caben(ancho) * lineas, (p.nombre, rotulo, ancho)
+            elif v["visual"]["visualType"] == "slicer":
+                rotulo, ancho = v["visual"]["objects"]["header"][0]["properties"]["text"]["expr"]["Literal"]["Value"].strip("'"), v["position"]["width"]
+                assert len(rotulo) <= caracteres_que_caben(ancho), (p.nombre, rotulo, ancho)
+
+
+def test_las_leyendas_de_los_mapas_caben():
+    def ancho(partes):  # letra de 8 puntos; cada cuadro de color con su espacio ocupa como tres letras
+        return sum(len(t) + 3 for t in partes) * 6.1
+    assert ancho(["sin producción", "< 1.000 t", "< 10.000", "< 100.000", "< 1 millón", "más"]) > 396  # se vio cortada en pantalla
+    vistas = 0
+    for hacer in informe.PAGINAS:
+        for v in hacer().visuales:
+            if v["visual"]["visualType"] == "textbox":
+                partes = [r["value"].strip() for q in v["visual"]["objects"]["general"][0]["properties"]["paragraphs"] for r in q["textRuns"]]
+                if "■" in partes:
+                    vistas += 1
+                    assert ancho([t for t in partes if t != "■"]) <= v["position"]["width"], partes
+    assert vistas == 4
 
 
 def test_cada_presentacion_es_un_insumo_distinto():

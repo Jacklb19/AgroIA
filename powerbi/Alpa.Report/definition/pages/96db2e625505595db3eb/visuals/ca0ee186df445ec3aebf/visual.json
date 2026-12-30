@@ -23,12 +23,12 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Mercados con precio"
+                  "Property": "Mercados en el último mes"
                 }
               },
-              "queryRef": "Medidas.Mercados con precio",
-              "nativeQueryRef": "Mercados con precio",
-              "displayName": "Mercados con precio"
+              "queryRef": "Medidas.Mercados en el último mes",
+              "nativeQueryRef": "Mercados en el último mes",
+              "displayName": "Mercados en ese mes"
             }
           ]
         }
@@ -100,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Mercados con precio'"
+                  "Value": "'Mercados en ese mes'"
                 }
               }
             }

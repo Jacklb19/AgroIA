@@ -23,11 +23,11 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Casos por revisar"
+                  "Property": "Casos por revisar con aviso"
                 }
               },
-              "queryRef": "Medidas.Casos por revisar",
-              "nativeQueryRef": "Casos por revisar",
+              "queryRef": "Medidas.Casos por revisar con aviso",
+              "nativeQueryRef": "Casos por revisar con aviso",
               "displayName": "Pronósticos por revisar"
             }
           ]

@@ -277,8 +277,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Todo el rango esperado queda por debajo del último rendimiento. Con clima neutral.'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Detalle de los casos por revisar"
                 }
               }
             }

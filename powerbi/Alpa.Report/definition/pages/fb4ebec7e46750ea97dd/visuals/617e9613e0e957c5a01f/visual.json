@@ -154,7 +154,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Rendimiento esperado (t/ha) con El Niño, La Niña o clima neutral.'"
+                  "Value": "'Rendimiento esperado (t/ha). Con siete años de cosechas, el modelo aún no mide bien este efecto.'"
                 }
               }
             }

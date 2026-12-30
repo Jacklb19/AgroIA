@@ -249,7 +249,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Todos los productos del mercado elegido. Pulsa un encabezado para ordenar.'"
+                  "Value": "'Productos del mercado elegido con precio en los últimos siete días. Pulsa un encabezado para ordenar.'"
                 }
               }
             }

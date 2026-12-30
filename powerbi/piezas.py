@@ -7,7 +7,8 @@ from .modelo import MEDIDAS, NS, TABLAS
 ESQ = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition"
 VERDE, AMBAR, AZUL, VIOLETA = "#1a7a4a", "#d97706", "#1d6fb8", "#a83279"
 TINTA, GRIS, LINEA, PAPEL, BLANCO, OSCURO = "#111827", "#6b7280", "#e5e7eb", "#fbfaf7", "#ffffff", "#12452c"
-CLARO = "#c9ced6"
+CLARO, SUAVE = "#c9ced6", "#8a93a1"  # SUAVE: líneas secundarias, con contraste suficiente sobre blanco
+AMBAR_TEXTO = "#b45309"
 SEMI = "'Segoe UI Semibold', wf_segoe-ui_semibold, helvetica, arial, sans-serif"
 
 # Marco de todas las páginas
@@ -212,6 +213,15 @@ class Pagina:
 
     def no_filtra(self, origen, *destinos):
         self.sin_filtrar += [(ident(self.nombre, origen), ident(self.nombre, d)) for d in destinos]
+
+    def solo_se_resalta(self, *origenes, salvo=()):
+        """Un clic en estos objetos no cambia los demás: evita filtros cruzados que dejan la página vacía. Se llama al final de la página."""
+        exentos = {ident(self.nombre, s) for s in salvo}
+        for o in origenes:
+            a = ident(self.nombre, o)
+            assert any(v["name"] == a for v in self.visuales), o
+            self.sin_filtrar += [(a, v["name"]) for v in self.visuales if v["visual"]["visualType"] not in ("textbox", "shape", "pageNavigator")
+                                 and v["name"] != a and v["name"] not in exentos and (a, v["name"]) not in self.sin_filtrar]
 
     def json(self):
         d = {"$schema": f"{ESQ}/page/2.0.0/schema.json", "name": self.id, "displayName": self.nombre, "displayOption": "FitToPage",

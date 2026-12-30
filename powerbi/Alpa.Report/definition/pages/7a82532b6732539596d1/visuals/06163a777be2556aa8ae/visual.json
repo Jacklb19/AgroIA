@@ -134,7 +134,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "124.45736434108528D"
+                  "Value": "112.96899224806202D"
                 }
               }
             }
@@ -148,7 +148,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "72.75968992248062D"
+                  "Value": "67.01550387596899D"
                 }
               }
             }
@@ -162,7 +162,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "76.58914728682171D"
+                  "Value": "70.84496124031008D"
                 }
               }
             }
@@ -176,7 +176,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "88.07751937984496D"
+                  "Value": "84.24806201550388D"
                 }
               }
             }
@@ -190,7 +190,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "59.356589147286826D"
+                  "Value": "55.52713178294574D"
                 }
               }
             }
@@ -204,7 +204,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "72.75968992248062D"
+                  "Value": "103.39534883720931D"
                 }
               }
             }
@@ -249,7 +249,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Con clima neutral.'"
+                  "Value": "'Con clima neutral. «Revisar en…» dice el año en que todo el rango queda por debajo del último.'"
                 }
               }
             }

@@ -214,7 +214,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Departamentos con precio en los últimos tres meses.'"
+                  "Value": "'Departamentos con precio en los últimos cuatro meses, de menor a mayor.'"
                 }
               }
             }

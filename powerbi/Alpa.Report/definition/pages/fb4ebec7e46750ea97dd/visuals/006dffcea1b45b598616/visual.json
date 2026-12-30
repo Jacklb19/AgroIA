@@ -61,7 +61,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Cultivo'"
+                  "Value": "'Cultivo de ese municipio'"
                 }
               }
             }
@@ -157,7 +157,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Filtro: Cultivo'"
+                  "Value": "'Filtro: Cultivo de ese municipio'"
                 }
               }
             }

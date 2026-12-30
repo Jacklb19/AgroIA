@@ -266,7 +266,7 @@
         }
       },
       {
-        "name": "9159c369e98c572ab90c",
+        "name": "0ae570c10e2a57f2bff8",
         "field": {
           "Measure": {
             "Expression": {
@@ -274,7 +274,7 @@
                 "Entity": "Medidas"
               }
             },
-            "Property": "Departamentos con precio reciente"
+            "Property": "Departamentos que lo publican"
           }
         },
         "type": "Advanced",
@@ -300,7 +300,7 @@
                           "Source": "m"
                         }
                       },
-                      "Property": "Departamentos con precio reciente"
+                      "Property": "Departamentos que lo publican"
                     }
                   },
                   "Right": {

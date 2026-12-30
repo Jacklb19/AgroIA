@@ -22,6 +22,20 @@
                     "value": "■ ",
                     "textStyle": {
                       "fontSize": "11pt",
+                      "color": "#a9b0bb"
+                    }
+                  },
+                  {
+                    "value": "sin dato    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
                       "color": "#e3e5e9"
                     }
                   },

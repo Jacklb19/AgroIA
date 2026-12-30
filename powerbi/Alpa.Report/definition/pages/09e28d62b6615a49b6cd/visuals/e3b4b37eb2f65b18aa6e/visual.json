@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Fuente: tabla fuente_dato de Alpa. La consulta es el día en que se descargó la fuente por última vez.",
+                    "value": "Fuente: registro de descargas de Alpa. La consulta es el día en que se descargó cada fuente por última vez.",
                     "textStyle": {
                       "fontSize": "8pt",
                       "color": "#6b7280"

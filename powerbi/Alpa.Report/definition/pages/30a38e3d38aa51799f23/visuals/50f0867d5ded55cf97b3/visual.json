@@ -23,12 +23,12 @@
                       "Entity": "Medidas"
                     }
                   },
-                  "Property": "Municipios donde predomina suelo apto"
+                  "Property": "Municipios con más de la mitad apta"
                 }
               },
-              "queryRef": "Medidas.Municipios donde predomina suelo apto",
-              "nativeQueryRef": "Municipios donde predomina suelo apto",
-              "displayName": "Con mayoría apta"
+              "queryRef": "Medidas.Municipios con más de la mitad apta",
+              "nativeQueryRef": "Municipios con más de la mitad apta",
+              "displayName": "Más de la mitad apta"
             }
           ]
         }
@@ -100,7 +100,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Con mayoría apta'"
+                  "Value": "'Más de la mitad apta'"
                 }
               }
             }

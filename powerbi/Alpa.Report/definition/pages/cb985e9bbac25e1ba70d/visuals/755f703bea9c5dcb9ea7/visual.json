@@ -61,7 +61,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Índice (hasta cuatro)'"
+                  "Value": "'Índices de la última gráfica'"
                 }
               }
             }
@@ -178,7 +178,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Filtro: Índice (hasta cuatro)'"
+                  "Value": "'Filtro: Índices de la última gráfica'"
                 }
               }
             }
