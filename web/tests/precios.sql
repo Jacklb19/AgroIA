@@ -81,22 +81,23 @@ BEGIN
 
     INSERT INTO model_version (nombre_modelo, fecha_entrenamiento, activo, ejecucion, metricas_json)
     SELECT 'xgboost_precio_diario', NOW(), TRUE, 'precios_prueba',
-           json_build_object('entrenado_hasta', ultimo, 'por_producto', json_object_agg(id_producto,
-             CASE nombre_normalizado WHEN 'PAPA PARDA' THEN '{"n": 400, "mae_modelo": 0.081, "mae_naive": 0.104, "mejora": 0.221, "confianza": "media"}'::json
-                                     ELSE '{"n": 380, "mae_modelo": 0.152, "mae_naive": 0.149, "mejora": -0.02, "confianza": "baja"}'::json END))
+           json_build_object('entrenado_hasta', ultimo,
+             'publicado', '{"n": 5000, "mejora": 0.031, "mae_log_naive": 0.12, "mae_log_publicado": 0.1163, "cobertura_p10_p90": 0.684}'::json, 'por_producto', json_object_agg(id_producto,
+             CASE nombre_normalizado WHEN 'PAPA PARDA' THEN '{"n": 400, "mae_modelo": 0.081, "mae_naive": 0.104, "mejora": 0.221, "confianza": "media", "desde": 3}'::json
+                                     ELSE '{"n": 380, "mae_modelo": 0.152, "mae_naive": 0.149, "mejora": -0.02, "confianza": "baja", "desde": null}'::json END))
     FROM dim_producto_precio
     RETURNING id_version INTO modelo;
 
-    -- Diez días hábiles: la papa sube de a 10 pesos y, del tomate, el modelo no sabe más que repetir el último precio.
+    -- Diez días hábiles: la papa sube de a 10 pesos desde el tercero y, del tomate, el modelo no sabe más que repetir el último precio.
     INSERT INTO pred_precio (id_central, id_producto, fecha_objetivo, horizonte_dias, fecha_base, precio_base_kg, precio_pred_kg, p10_kg, p90_kg,
                              metodo, confianza, id_version)
     SELECT c.id_central, p.id_producto, h.fecha, h.n, ultimo, CASE WHEN e.papa THEN 2200 ELSE 2600 END, e.precio, ROUND(e.precio * (1 - 0.02 * h.n)), ROUND(e.precio * (1 + 0.02 * h.n)),
-           CASE WHEN e.papa THEN 'xgboost' ELSE 'naive' END, CASE WHEN e.papa THEN 'media' ELSE 'baja' END, modelo
+           CASE WHEN e.del_modelo THEN 'xgboost' ELSE 'naive' END, CASE WHEN e.del_modelo THEN 'media' ELSE 'baja' END, modelo
     FROM (SELECT d::date AS fecha, ROW_NUMBER() OVER (ORDER BY d) AS n
           FROM generate_series(ultimo + 1, ultimo + 14, INTERVAL '1 day') d WHERE EXTRACT(ISODOW FROM d) < 6) h
     CROSS JOIN dim_central_abastos c CROSS JOIN dim_producto_precio p
-    CROSS JOIN LATERAL (SELECT p.nombre_normalizado = 'PAPA PARDA' AS papa,
-                               CASE p.nombre_normalizado WHEN 'PAPA PARDA' THEN 2200 + 10 * h.n ELSE 2600 END AS precio) e
+    CROSS JOIN LATERAL (SELECT p.nombre_normalizado = 'PAPA PARDA' AS papa, p.nombre_normalizado = 'PAPA PARDA' AND h.n >= 3 AS del_modelo,
+                               CASE WHEN p.nombre_normalizado <> 'PAPA PARDA' THEN 2600 WHEN h.n < 3 THEN 2200 ELSE 2200 + 10 * h.n END AS precio) e
     WHERE h.n <= 10 AND c.id_departamento = '73' AND p.nombre_normalizado IN ('PAPA PARDA', 'TOMATE CHONTO');
 
     INSERT INTO informe_precio_diario (fecha, payload)

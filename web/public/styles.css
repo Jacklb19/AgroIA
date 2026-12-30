@@ -1152,6 +1152,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
 .precio-detalle .table-scroll { margin-top: 14px; }
 .tabla-justa { min-width: 0; }
 .ver-otros { margin-top: 12px; }
+.precio-notas { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.55; color: var(--ink-600); }
 
 .precio-lienzo { position: relative; cursor: crosshair; touch-action: pan-y; }
 .precio-lienzo:focus-visible { outline-offset: -3px; box-shadow: none; }

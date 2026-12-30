@@ -362,9 +362,17 @@ const SPEC = {
     }),
     PronosticoPrecio: objeto({
       vence: { ...DIA_PRECIO, description: "Último día pronosticado" },
+      modelo_desde: { ...nulo(entero), description: "Desde qué día hábil se usa el modelo con ese producto; antes se repite el último precio. null: nunca" },
       error: {
         ...oNulo(objeto({ modelo_pct: numero, sin_cambio_pct: numero, n: entero })),
         description: "Error medio de las pruebas con ese producto, en %: el del modelo y el de suponer que el precio no cambia",
+      },
+      prueba: {
+        ...oNulo(objeto({
+          error_pct: numero, sin_cambio_pct: numero, mejora_pct: nulo(numero),
+          dentro_del_rango_pct: { ...nulo(numero), description: "Veces que el precio real cayó entre low y high" }, n: entero,
+        })),
+        description: "Cómo le fue en las pruebas a lo que se publica de todos los productos, con sus días en que se repite el último precio, frente a repetirlo siempre",
       },
       dias: {
         ...lista(objeto({
@@ -372,7 +380,7 @@ const SPEC = {
           confianza: { ...texto, enum: ["alta", "media", "baja"], description: "Cuánto mejora el modelo frente a suponer que el precio no cambia" },
           sin_cambio: { ...booleano, description: "true si el modelo no mejora esa suposición: entonces precio no es un pronóstico, es el último reportado" },
         })),
-        description: "Los días que no han pasado; vacía si el pronóstico venció. low y high contienen el precio 8 de cada 10 veces",
+        description: "Los días que no han pasado; vacía si el pronóstico venció. low y high buscan contener el precio 8 de cada 10 veces; lo que lograron en las pruebas está en prueba",
       },
     }),
     Movimientos: objeto({ subidas: ref("ListaMovimientos"), bajadas: ref("ListaMovimientos") }),

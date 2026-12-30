@@ -281,9 +281,13 @@ test("precios: la serie trae la historia pedida y el pronóstico, y dice cuándo
   assert.ok(s.serie.length >= 20 && s.serie.length <= 23 && s.desde < s.serie[0].fecha);
   assert.deepEqual(s.serie.at(-1), { fecha: papa.fecha, precio: 2200, minimo: 1980, maximo: 2420 });
   assert.deepEqual(s.pronostico.error, { modelo_pct: 8.1, sin_cambio_pct: 10.4, n: 400 });
+  assert.deepEqual(s.pronostico.prueba, { error_pct: 11.6, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 });
   assert.deepEqual(s.pronostico.dias.map((d) => d.dia_habil), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(s.pronostico.dias[9], { fecha: s.pronostico.vence, dia_habil: 10, precio: 2300, low: 1840, high: 2760, confianza: "media", sin_cambio: false });
-  assert.ok((await serie(tomate)).pronostico.dias.every((d) => d.sin_cambio && d.confianza === "baja"));
+  assert.equal(s.pronostico.modelo_desde, 3);
+  assert.deepEqual(s.pronostico.dias.filter((d) => d.sin_cambio).map((d) => [d.dia_habil, d.precio, d.confianza]), [[1, 2200, "baja"], [2, 2200, "baja"]]);
+  const sinModelo = (await serie(tomate)).pronostico;
+  assert.ok(sinModelo.modelo_desde === null && sinModelo.dias.every((d) => d.sin_cambio && d.confianza === "baja"));
   assert.equal((await serie(name)).pronostico, null);
   assert.equal((await pedir("/api/precios/serie?producto=1&mercado=999999")).cuerpo.sin_datos, true);
 });
@@ -316,7 +320,7 @@ test("el CSV abre bien en Excel en español y trae toda la tabla, no solo lo que
 
   const { filas: [papa] } = await precios("?departamento=73&buscar=papa");
   const serie = await descargar(`/api/precios/serie?producto=${papa.producto.id}&mercado=${papa.mercado.id}&dias=7&formato=csv`);
-  assert.deepEqual([serie.filter((l) => l.includes(";Observado;")).length, serie.filter((l) => l.includes(";Pronóstico;")).length], [5, 10]);
+  assert.deepEqual([serie.filter((l) => l.includes(";Observado;")).length, serie.filter((l) => l.includes(";Pronóstico;")).length, serie.filter((l) => l.includes(";Repite el último precio;")).length], [5, 8, 2]);
 });
 
 test("un error en la consulta no se anuncia como una caída de la base", async () => {

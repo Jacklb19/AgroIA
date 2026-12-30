@@ -5,7 +5,7 @@ import { useState } from "react";
 import PrecioChart from "./charts/PrecioChart";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { diaCorto, fechaCorta, fechaDe, lecturaPronostico, numero, plural } from "./lecturas";
+import { diaCorto, fechaCorta, fechaDe, lecturaPronostico, lecturaPrueba, numero, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, rangoDelDia } from "./precios";
 import { Descarga, Estado, SectionHead, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
@@ -17,7 +17,7 @@ const RECORDAR = { recordar: true };
 const CONFIANZA = { alta: "Alta", media: "Media", baja: "Baja" };
 
 function Pronostico({ pronostico, precio }) {
-  const { dias = [], error } = pronostico ?? {};
+  const { dias = [], error, prueba, modelo_desde: desde } = pronostico ?? {};
   return (
     <div className="card">
       <div className="card-head"><div><h2>¿Qué se espera en los próximos días?</h2></div></div>
@@ -40,12 +40,14 @@ function Pronostico({ pronostico, precio }) {
                 </tbody>
               </table>
             </div>
-            <p className="panel-foot">
-              El rango está calculado para contener el precio 8 de cada 10 veces. La confianza dice cuánto mejora el modelo frente a
-              suponer que el precio no cambia. Con confianza baja no lo mejora: ahí no hay pronóstico propio y repetimos el último precio.
-              {error && ` En las pruebas con este producto, el modelo se equivocó en promedio ${numero(error.modelo_pct)} % y suponer que no cambia, ${numero(error.sin_cambio_pct)} %.`}
-              {" "}Los días van de lunes a viernes, sin descontar festivos.
-            </p>
+            <h3 className="mini-title spaced">Qué tanto confiar</h3>
+            <ul className="precio-notas">
+              <li>Con confianza baja, el modelo no acierta más que suponer que el precio no cambia: ahí no hay pronóstico propio y repetimos el último precio.</li>
+              {desde > 1 && <li>Con este producto usamos el modelo desde el día {desde}: para los días más cercanos no acierta más que el último precio.</li>}
+              {error && <li>Con este producto, el modelo se equivocó en promedio {numero(error.modelo_pct)} % y suponer que no cambia, {numero(error.sin_cambio_pct)} %.</li>}
+              {lecturaPrueba(prueba).map((frase) => <li key={frase}>{frase}</li>)}
+              <li>Son días de lunes a viernes. Solo se saltan el 1 de enero, el 25 de diciembre y el jueves y viernes santos.</li>
+            </ul>
           </>
         )}
       </div>

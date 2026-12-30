@@ -19,7 +19,7 @@ const SQL = `
     (SELECT json_agg(json_build_object('fecha', d.fecha_objetivo, 'dia_habil', d.horizonte_dias, 'precio', d.precio_pred_kg, 'bajo', d.p10_kg, 'alto', d.p90_kg,
                                        'metodo', d.metodo, 'confianza', d.confianza) ORDER BY d.fecha_objetivo)
      FROM pred_precio d WHERE d.id_producto = $1 AND d.id_central = $2 AND d.fecha_objetivo > u.fecha) AS pronostico,
-    (SELECT mv.metricas_json->'por_producto'->($1::int)::text FROM model_version mv
+    (SELECT json_build_object('producto', mv.metricas_json->'por_producto'->($1::int)::text, 'publicado', mv.metricas_json->'publicado') FROM model_version mv
      WHERE mv.nombre_modelo = 'xgboost_precio_diario' AND mv.activo ORDER BY mv.id_version DESC LIMIT 1) AS metricas
   FROM u JOIN dim_producto_precio p ON p.id_producto = u.id_producto JOIN dim_central_abastos c ON c.id_central = u.id_central`;
 
@@ -27,11 +27,17 @@ const SQL = `
 function pronosticoDe(dias, metricas) {
   if (!dias?.length) return null;
   const hoy = hoyEnColombia();
-  const pct = (v) => redondear(v * 100, 1);
+  const pct = (v) => (v == null ? null : redondear(v * 100, 1));
+  const { producto, publicado } = metricas ?? {};
   return {
     vence: dias.at(-1).fecha,
-    error: metricas?.mae_modelo == null || metricas.mae_naive == null ? null
-      : { modelo_pct: pct(metricas.mae_modelo), sin_cambio_pct: pct(metricas.mae_naive), n: metricas.n },
+    modelo_desde: producto?.desde ?? null,
+    error: producto?.mae_modelo == null || producto.mae_naive == null ? null
+      : { modelo_pct: pct(producto.mae_modelo), sin_cambio_pct: pct(producto.mae_naive), n: producto.n },
+    prueba: publicado?.mae_log_publicado == null || publicado.mae_log_naive == null ? null : {
+      error_pct: pct(publicado.mae_log_publicado), sin_cambio_pct: pct(publicado.mae_log_naive), mejora_pct: pct(publicado.mejora),
+      dentro_del_rango_pct: pct(publicado.cobertura_p10_p90), n: publicado.n,
+    },
     dias: dias.filter((d) => d.fecha >= hoy).map((d) => ({
       fecha: d.fecha, dia_habil: d.dia_habil, precio: pesos(d.precio), low: pesos(d.bajo), high: pesos(d.alto), confianza: d.confianza,
       sin_cambio: d.metodo !== "xgboost",     // ahí el modelo no le ganó a repetir el último precio, y eso es lo que se publica

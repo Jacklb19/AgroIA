@@ -68,6 +68,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [] }) {
     if (destino !== undefined) { e.preventDefault(); setActivo(Math.max(0, Math.min(puntos.length - 1, destino))); }
     if (e.key === "Escape") setActivo(null);
   };
+  const extremo = (q, i) => { const v = q.rango?.[i] ?? [q.minimo, q.maximo][i]; return v == null ? "Sin dato" : cop(v); };
   const p = puntos[Math.min(activo ?? -1, puntos.length - 1)];
   const actual = p ?? ultimo ?? puntos.at(-1);
 
@@ -111,7 +112,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [] }) {
         </div>
       )}
       <TablaDatos titulo={`Precio por kilo de ${titulo}`} columnas={["Fecha", "Precio", "Mínimo", "Máximo", "Tipo"]}
-        filas={puntos.toReversed().map((q) => [fechaCorta(q.fecha), cop(q.precio), cop(q.rango?.[0]), cop(q.rango?.[1]), q.sin_cambio ? "Repite el último precio" : q.pronostico ? "Pronóstico" : "Reportado"])} />
+        filas={puntos.toReversed().map((q) => [fechaCorta(q.fecha), cop(q.precio), extremo(q, 0), extremo(q, 1), q.sin_cambio ? "Repite el último precio" : q.pronostico ? "Pronóstico" : "Reportado"])} />
     </div>
   );
 }

@@ -144,6 +144,18 @@ export function lecturaPronostico(pronostico, precio) {
   return `Para el ${fechaDe(dia.fecha)} se espera cerca de ${cop(dia.precio)} por kilo, entre ${cop(dia.low)} y ${cop(dia.high)}.${duda}`;
 }
 
+/* Qué tan bien le fue en las pruebas a lo que se publica, sin exagerar: una frase por el rango y otra por el error. */
+export function lecturaPrueba(prueba) {
+  if (!prueba) return [];
+  const { error_pct: error, sin_cambio_pct: repetir, mejora_pct: mejora, dentro_del_rango_pct: dentro } = prueba;
+  const veces = dentro == null ? null : Math.round(dentro / 10);
+  const balance = mejora > 5 ? `mejora un ${numero(mejora)} %` : mejora > 0 ? `la mejora es pequeña, del ${numero(mejora)} %` : "no lo mejora";
+  return [
+    veces != null && `El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró ${veces === 8 ? "" : `${veces} de cada 10 `}(${numero(dentro)} %).`,
+    `En las pruebas con todos los productos, lo que publicamos se equivocó en promedio ${numero(error)} % y repetir siempre el último precio, ${numero(repetir)} %: ${balance}.`,
+  ].filter(Boolean);
+}
+
 const FASES = {
   "El Niño": { clase: "nino", texto: "El Niño suele traer menos lluvia a las regiones Andina y Caribe." },
   "La Niña": { clase: "nina", texto: "La Niña suele traer más lluvia a buena parte del país." },
