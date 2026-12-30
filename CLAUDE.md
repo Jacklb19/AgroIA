@@ -29,7 +29,7 @@ Principios que no se negocian:
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
 - **Web**: Next.js 16 en Vercel, con una copia incrustada de los datos o con una base en la nube. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
-- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL.
+- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Está en la cuenta de Steven, con enlace público en «Explorar datos» y actualización diaria a las 3:00 a. m.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
 
 ## 3. Mapa del repo
@@ -74,4 +74,5 @@ run_prices.py      precios diarios
 
 - 30 dic 2026: se trabaja en AgroIA y no en AgroH. Railway se abandona: página en Vercel y base en Supabase; mientras no haya cupo en Supabase, en Neon.
 - 30 dic 2026: los tableros de Power BI se rehacen desde cero, con filtros y búsquedas que funcionen y toda la información validada.
+- 30 dic 2026: el informe de Power BI se publica con «Publicar en la web»: cualquiera con el enlace ve el informe y sus datos, que son abiertos.
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.

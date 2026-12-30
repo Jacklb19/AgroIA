@@ -35,7 +35,9 @@ Después se abre `prueba/informe/Alpa.pbip`, se eligen credenciales anónimas y 
 1. Publicar la página con los archivos de datos recién generados.
 2. Abrir `powerbi/Alpa.pbip` en Desktop, pulsar **Actualizar** y guardar como `.pbix`.
 3. Subir el `.pbix` a «Mi área de trabajo» y programar la actualización diaria del modelo con credenciales anónimas.
-4. En el informe: **Archivo → Insertar informe → Publicar en la web**. La dirección va en la configuración de la página.
+4. En el informe: **Archivo → Insertar → Publicar en la web (público)**. La dirección va en `web/app/components/tableros.js`.
+
+Para cambiar un informe ya publicado se sube otra vez el `.pbix` con el mismo nombre y se elige **Reemplazar**: el enlace público y la programación se conservan. Un cambio puede tardar cerca de una hora en verse en el enlace público.
 
 ## Cambios de año
 
