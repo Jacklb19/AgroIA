@@ -302,9 +302,8 @@ export default function PageMetodologia() {
                 <h3><Icon.shield size={16} /> Transparencia</h3>
                 <p>
                   Al revisar los datos encontramos que el cargue original inflaba el rendimiento de parte de los registros:
-                  sumaba el de los dos semestres y, en algunos años, recortaba el área cosechada. El programa de cargue ya calcula
-                  el rendimiento como producción ÷ área cosechada, sin recortes. Los datos cargados antes de esa corrección
-                  pueden conservar cifras infladas hasta que se vuelvan a cargar.
+                  sumaba el de los dos semestres y, en algunos años, recortaba el área cosechada. Lo corregimos y volvimos a cargar
+                  los datos: el rendimiento es producción ÷ área cosechada, sin recortes.
                 </p>
                 {alertas?.exactitud != null && (
                   <p>
