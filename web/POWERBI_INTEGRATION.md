@@ -1,6 +1,8 @@
 # Tableros de Power BI
 
-Los tableros leen las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos, y ninguna columna sale vacía salvo el valor real de los años que todavía no ocurren.
+El informe que muestra la página está en [`powerbi/`](../powerbi/README.md): se escribe con código, lee los archivos que publica la propia página y no necesita la base ni una contraseña. Para cambiarlo, empieza por esa guía.
+
+Esta sirve para otra cosa: hacer **un tablero propio** conectado a la base. Lee las **vistas** de PostgreSQL, nunca las tablas. Las vistas ya traen los nombres, las unidades y los cruces hechos.
 
 ## 1. Conectar
 
@@ -20,7 +22,8 @@ Para los colores del proyecto: **Vista → Temas → Examinar temas** y elige `w
 | Clima y sequía | `v_clima_municipal`, `v_alertas_climaticas`, `v_enso_mensual` |
 | Lluvia medida por el IDEAM | `v_monitor_climatico` |
 | Mercado | `v_precios_mayoristas`, `v_abastecimiento` |
-| Insumos | `v_precios_insumos` |
+| Precios de cada día | `v_precios_diarios`, `v_pronostico_precios`, `v_metricas_precios` |
+| Insumos | `v_precios_insumos_departamento` (pesos), `v_precios_insumos` (índice) |
 | Suelo | `v_aptitud_suelo`, `v_censo_agropecuario` |
 
 Las columnas de cada una están en el [diccionario de datos](../docs/diccionario_datos.md).
@@ -69,6 +72,8 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | `v_pronosticos` | Trae tres filas por municipio, cultivo y año, una por escenario. Filtra siempre `escenario` |
 | `v_pronosticos` | No sumes ni compares t/ha de cultivos distintos: el tomate rinde muchas veces más que el café |
 | `v_precios_insumos` | Es un índice (enero de 2021 = 100), no pesos. Los `total_…` son índices de grupo: no los mezcles con los insumos |
+| `v_precios_insumos_departamento` | El precio es de la presentación completa: no promedies la urea de 50 kilogramos con la de uno. Cada tipo de insumo se publica cada uno, dos o tres meses |
+| `v_pronostico_precios` | Donde `metodo` es «Repetir el último precio», no es una predicción del modelo. El rango busca contener el precio 8 de cada 10 veces y en la prueba lo logró unas 7 |
 | `v_alertas_climaticas` | Trae todos los meses, también los normales (`nivel_riesgo = "BAJO"`). Describe lo que ya ocurrió: no es una alerta oficial |
 | `v_predicciones_modelo` | `rendimiento_real` y `error_absoluto` están vacíos en los años por venir. Para medir el error, filtra `tipo = "backtest"` |
 | `v_metricas_modelo` | Una fila por método, horizonte y grupo de casos. Filtra `anios_adelante` y `casos_evaluados`: los errores no se suman ni se promedian |
@@ -81,11 +86,9 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | Todas las que tienen región | Es la del departamento completo: Pasto aparece en Pacífico |
 | `v_censo_agropecuario` | Es de 2014 |
 
-## 6. Mostrarlos en la página
+## 6. Mostrar otro informe en la página
 
-El reporte actual está publicado con **Archivo → Insertar informe → Publicar en la web** desde la cuenta de Power BI del equipo, y su enlace está en `BASE_PBI`, en `app/components/PageDatos.jsx`.
+La dirección del informe y el nombre de sus páginas están en `app/components/tableros.js`.
 
-- Publicar en la web hace el reporte visible para cualquiera. Todos los datos son públicos, pero no incluyas nada más.
-- La copia pública se refresca sola al actualizar el modelo semántico en powerbi.com, con hasta una hora de retraso.
-- Si el reporte se publica de nuevo desde otra cuenta, cambia el enlace en `BASE_PBI` y el nombre de cada página en la misma lista.
-- El `.pbix` no está en el repositorio. Conviene agregarlo sin credenciales para que otra persona del equipo pueda mantenerlo.
+- Se obtiene en powerbi.com con **Archivo → Insertar informe → Publicar en la web**. Eso lo hace visible para cualquiera: no incluyas nada que no sea público.
+- La copia pública se actualiza sola después del modelo semántico, con hasta una hora de retraso.

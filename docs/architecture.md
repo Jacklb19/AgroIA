@@ -21,7 +21,7 @@ flowchart LR
   G -- exportar --> E -- paquete de la versión --> F -- publicar --> G
   G -- rol de solo lectura --> H --> I
   H <--> J
-  G -- vistas v_* --> K
+  G -- archivos de datos --> I -- /datos --> K
 ```
 
 ## Piezas
@@ -36,6 +36,7 @@ flowchart LR
 | API | `web/app/api/` | Lee la base con `web/lib/db.js`. La especificación está en `/api/openapi` |
 | Asistente | `web/lib/asistente/` | Consultas fijas de solo lectura que el modelo de lenguaje elige; nunca escribe SQL |
 | Página | `web/app/` | Inicio, predicción, datos, asistente y cómo funciona |
+| Informe de Power BI | `powerbi/` | Se genera con código y se comprueba contra SQL. Lee los archivos que publica la página ([guía](../powerbi/README.md)) |
 
 `run_pipeline.py` encadena extracción, limpieza, carga y modelo. `--mode` acepta `core`, `extended`, `models` y `all`.
 
@@ -64,8 +65,7 @@ Recibe la pregunta y elige entre unas pocas consultas preparadas: pronóstico, c
 |---|---|---|
 | Local | `npm run dev` | `docker compose up -d db` |
 | Integración continua | GitHub Actions: compila y prueba con PostgreSQL 15, 16 y 17 | contenedor por ejecución |
-| Demo del equipo | Vercel | Supabase |
-| Demo sin servidor de base | Vercel ([guía](alpa/vercel.md)) | Copia de solo lectura dentro de la web |
+| Demo | Vercel ([guía](alpa/vercel.md)) | Neon o Supabase, o una copia de solo lectura dentro de la web |
 | Objetivo para el concurso | Huawei Cloud: ECS con HTTPS | RDS privada, con TLS verificado |
 
 El entrenamiento corre en cualquier equipo con Python, o en [ModelArts](alpa/modelarts.md) a partir de archivos en OBS, sin tocar la base.

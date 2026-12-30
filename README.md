@@ -99,7 +99,7 @@ El asistente necesita una clave de Anthropic o de Groq en `web/.env.local`. Todo
 | [Despliegue en Huawei Cloud](docs/alpa/despliegue.md) | Servidor, base privada, publicación, vuelta atrás y cierre |
 | [Entrenar en ModelArts](docs/alpa/modelarts.md) | Imagen, trabajo, publicación y evidencia |
 | [Publicar en Vercel](docs/alpa/vercel.md) | Demo con una copia de los datos, sin servidor de base |
-| [Tableros de Power BI](web/POWERBI_INTEGRATION.md) | Vistas, relaciones y medidas |
+| [Informe de Power BI](powerbi/README.md) · [Tableros propios](web/POWERBI_INTEGRATION.md) | Cómo se genera y se comprueba el informe, y cómo hacer otro sobre la base |
 | [Guía de validación](docs/validation_guide.md) | Cómo comprobar cada afirmación de este README |
 | [Conclusiones](docs/conclusiones.md) | Hallazgos, límites y trabajo futuro |
 
