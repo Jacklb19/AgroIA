@@ -73,19 +73,25 @@ def registrar(engine, id_fuente: str, df: pd.DataFrame, periodo: str, llave: lis
     Anota la carga de una fuente. `df` son los datos como llegaron; `llave`, las columnas que no deberían repetirse, y
     `version`, la fecha que declara la fuente (en datos.gov.co se consulta sola).
     """
+    anotar(engine, id_fuente, periodo, len(df), hashlib.sha256(df.to_csv(index=False).encode()).hexdigest(), _calidad(df, llave),
+           version=version)
+
+
+def anotar(engine, id_fuente: str, periodo: str, filas: int, sha256: str, calidad: dict, version: date | None = None,
+           descarga: date | None = None):
+    """Lo mismo, con las cuentas ya hechas. `descarga`: cuándo llegaron los datos; si falta, hoy."""
     f = FUENTES[id_fuente]
     referencia, licencia = f.referencia, f.licencia
     if not referencia:
         referencia = DATOS_GOV + id_fuente
         version, licencia = ficha_socrata(id_fuente)
-    hoy = date.today()
+    descarga = descarga or date.today()
     upsert(engine, "fuente_dato", pd.DataFrame([{
         "id_fuente": id_fuente, "nombre": f.nombre, "entidad": f.entidad, "referencia": referencia, "licencia": licencia,
         "tabla": f.tabla, "nivel": f.nivel, "periodo": periodo, "unidad": f.unidad,
-        # Si la fuente no declara versión, lo único demostrable es que hoy estaba disponible.
-        "fecha_version": version or hoy, "fecha_disponible": version or hoy, "fecha_descarga": hoy,
-        "filas_origen": len(df), "sha256": hashlib.sha256(df.to_csv(index=False).encode()).hexdigest(),
-        "es_sintetico": False, "calidad": json.dumps(_calidad(df, llave), ensure_ascii=False),
+        # Si la fuente no declara versión, lo único demostrable es que ese día estaba disponible.
+        "fecha_version": version or descarga, "fecha_disponible": version or descarga, "fecha_descarga": descarga,
+        "filas_origen": filas, "sha256": sha256, "es_sintetico": False, "calidad": json.dumps(calidad, ensure_ascii=False),
     }]), ["id_fuente"])
 
 

@@ -9,6 +9,7 @@ python run_prices.py                      # lo que haya nuevo
 python run_prices.py --mode historial     # todo el historial, desde febrero de 2020: descarga unos 300 MB
 python run_prices.py --mode pronostico    # repite la validación del modelo y el pronóstico
 python run_prices.py --mode informe       # rehace el informe del último día
+python run_prices.py --mode catalogo      # pone al día el catálogo de fuentes con lo que ya está cargado
 ```
 
 Se puede repetir cuantas veces haga falta: si no hay nada nuevo, no cambia ninguna fila. Necesita cerca de 1,5 GB de memoria.
@@ -23,6 +24,7 @@ Se puede repetir cuantas veces haga falta: si no hay nada nuevo, no cambia ningu
 - El servicio web gana siempre. El boletín llena el día mientras tanto, y `fact_precio_diario.fuente` dice de cuál vino cada fila.
 - El servicio web solo entrega el historial entero. Se descarga cuando va por detrás del boletín y una vez por semana, para recoger las correcciones del DANE.
 - **Un mercado es una sola fila.** Los precios diarios y los mensuales comparten `dim_central_abastos`, y el boletín se traduce a esos nombres (`config/precios.py`). Barranquilla y Valledupar no se toman del boletín, porque ahí son el promedio de dos mercados.
+- Al terminar cada carga se anota en `fuente_dato` hasta qué día hay precios y cuántos son, contando la tabla: así el catálogo incluye también lo del boletín.
 - Cada producto apunta al cultivo de la EVA, igual que en los mensuales. Solo queda sin cultivo la manzana royal gala, que es importada.
 - Un mínimo o un máximo que el DANE no publicó queda vacío. Les pasa a las filas del boletín, hasta que llega el servicio web, y a 10.427 de 2021, que la fuente trae con el mínimo en cero. En `v_precios_diarios`, `rango_publicado` dice qué trajo cada fila.
 

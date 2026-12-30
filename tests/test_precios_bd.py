@@ -7,8 +7,7 @@ import pytest
 
 import models.train_precio_forecast as tf
 from load import ingest_log, semilla_prueba
-from load.fuentes import registrar
-from load.load_precios import cargar_precios, ultima_fecha
+from load.load_precios import actualizar_catalogo, cargar_precios, ultima_fecha
 from models.informe_precios import generar_informe
 from tests.test_migraciones import crudo, sql
 
@@ -60,6 +59,24 @@ def test_el_boletin_no_crea_mercados_ni_productos(base):
     assert sql(base, "SELECT COUNT(*) FROM dim_producto_precio") == [(1,)]
 
 
+def test_el_catalogo_cuenta_lo_que_hay_en_la_tabla_venga_de_donde_venga(base):
+    def catalogo():
+        actualizar_catalogo(base)
+        return tuple(sql(base, "SELECT periodo, filas_origen, calidad->'completitud_pct'->>'precio_min', sha256 FROM fuente_dato"
+                               " WHERE id_fuente = 'SIPSA-DIARIO'")[0])
+
+    crudo(base, "DELETE FROM fuente_dato WHERE id_fuente = 'SIPSA-DIARIO'")
+    actualizar_catalogo(base)                                                                   # sin precios no hay nada que anotar
+    assert sql(base, "SELECT COUNT(*) FROM fuente_dato WHERE id_fuente = 'SIPSA-DIARIO'") == [(0,)]
+    cargar_precios(base, _precios(1000), "soap")
+    assert catalogo()[:3] == ("2026-12-01 a 2026-12-01", 1, "100.0")
+    cargar_precios(base, _precios(1200, "2026-12-02", rango=SIN_RANGO), "excel")
+    con_boletin = catalogo()
+    assert con_boletin[:3] == ("2026-12-01 a 2026-12-02", 2, "50.0") and catalogo() == con_boletin
+    cargar_precios(base, _precios(1001), "soap")
+    assert catalogo()[:3] == con_boletin[:3] and catalogo()[3] != con_boletin[3]                  # la huella cambia con un solo precio
+
+
 def test_la_bitacora_guarda_el_error_y_la_vista_no_lo_muestra(base):
     with pytest.raises(ValueError), ingest_log.registrar_etapa(base, ingest_log.BOLETIN, "2026-12-01"):
         raise ValueError("detalle interno")
@@ -91,7 +108,7 @@ def test_de_los_precios_al_pronostico_y_al_informe(base, monkeypatch):
                                        "precio_max": 9000.0, "precio_promedio": np.round(2000 * np.exp(np.cumsum(azar.normal(0, 0.01, 320))))})
         for p in ("Papa parda", "Yuca criolla") for m in (MERCADO, "Ibagué, Otra plaza")], ignore_index=True)
     cargar_precios(base, precios, "soap")
-    registrar(base, "SIPSA-DIARIO", precios, "2026")
+    actualizar_catalogo(base)
 
     assert len(tf.pronosticar(base)) == sql(base, "SELECT COUNT(*) FROM v_pronostico_precios")[0][0] == 4 * tf.H
     tf.pronosticar(base)                                        # la validación reciente se reutiliza
