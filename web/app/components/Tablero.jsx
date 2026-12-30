@@ -22,7 +22,7 @@ function Informe({ url }) {
         {!abierto && <button type="button" className="btn-primary" onClick={() => setAbierto(true)}><Icon.play /> Cargar el informe aquí</button>}
         <a ref={enlace} href={url} target="_blank" rel="noopener noreferrer" className="btn-outline"><Icon.maximize /> Abrir en otra pestaña</a>
       </div>
-      <p className="tablero-telefono">En el teléfono se lee mejor en otra pestaña y con la pantalla horizontal.</p>
+      <p className="tablero-telefono">Gira el teléfono: el informe se lee mejor con la pantalla horizontal.</p>
       {abierto && (
         <div className="tablero-marco">
           {estado !== "listo" && (

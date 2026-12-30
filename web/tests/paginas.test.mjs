@@ -589,6 +589,20 @@ test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }
   await p.cerrar();
 });
 
+test("una dirección que no existe responde 404 con la página de Alpa, también en modo oscuro", { skip: omitir }, async () => {
+  assert.equal((await fetch(`${web.datos.url}/no-existe`)).status, 404);
+  for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
+    const p = await abrir("datos", "/no-existe", medidas);
+    await p.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+    assert.equal(await texto(p, "main h1"), "No encontramos esta página");
+    assert.equal(await p.evaluar(() => document.title), "Página no encontrada · Alpa");
+    await revisar(p, `404 a ${medidas.ancho} px`);
+    await pulsar(p, ".salidas a", "Ir al inicio");
+    await conDireccion(p, "/");
+    await p.cerrar();
+  }
+});
+
 test("el tablero se carga solo al pedirlo y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos?vista=tablero");
   const panel = "[role=tabpanel]:not([hidden])";
@@ -601,6 +615,10 @@ test("el tablero se carga solo al pedirlo y, sin dirección, la página dice que
     await pulsar(p, `${panel} button`, "Cargar el informe aquí");
     assert.deepEqual(await marcos(), [TABLERO.url]);
     assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en otra pestaña", "el foco no debe perderse con el botón");
+    const t = await abrir("datos", "/datos?vista=tablero", { ancho: 375, alto: 812 });
+    assert.deepEqual(await t.evaluar(() => [...document.querySelectorAll(".tablero-acciones > *")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim())),
+      ["Abrir en otra pestaña"], "en el teléfono no se ofrece incrustarlo: no se alcanza a leer");
+    await t.cerrar();
   } else {
     assert.match(await texto(p, panel), /Lo estamos preparando[\s\S]*Qué va a traer/);
     assert.equal(await p.evaluar((s) => document.querySelectorAll(`${s} :is(button, a)`).length, panel), 0, "sin dirección no hay nada que abrir");

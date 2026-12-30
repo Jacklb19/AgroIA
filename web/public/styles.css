@@ -215,6 +215,8 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
   transition: all 0.15s var(--ease);
 }
 .btn-outline:hover { border-color: var(--blue-700); color: var(--blue-700); background: var(--blue-50); }
+.salidas { display: flex; flex-wrap: wrap; gap: 10px; }
+.salidas > * { min-height: 44px; }
 
 .btn-link {
   display: inline-flex; align-items: center; gap: 5px;
@@ -1223,6 +1225,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .card-head > .link-arrow { margin: 0; }
   .tablero { padding: 18px; }
   .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
+  .tablero-acciones .btn-primary { display: none; }     /* a este ancho el informe incrustado no se alcanza a leer */
+  .tablero-acciones .btn-outline { background: var(--green-600); border-color: var(--green-600); color: white; }
   .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
   .precio-cambios { gap: 8px; }
   .precio-cambios > div { padding: 10px; }
