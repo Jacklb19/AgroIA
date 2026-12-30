@@ -1,6 +1,6 @@
 /* Convierte lo que responde la API en textos y años para mostrar. Si falta el dato, estas funciones devuelven null o una
    lista vacía: ninguna página escribe a mano una cifra que la API entrega. */
-import { cop, fmtNum } from "../../lib/format.js";
+import { cop, fmtNum, signed } from "../../lib/format.js";
 import { SIN_CONCLUIR, frenteANormal } from "../../lib/lluvia.js";
 
 const lista = new Intl.ListFormat("es", { type: "conjunction" });
@@ -61,7 +61,7 @@ export function supuestosEscenarios(metricas, enso) {
   const oni = enso?.oni;
   if (oni == null) return supuesto;
   const fuerte = oni > nino ? ", más que lo que supone el escenario El Niño" : oni < nina ? ", más que lo que supone el escenario La Niña" : "";
-  return `${supuesto} El último dato es ${oni < 0 ? "−" : "+"}${fmtNum(Math.abs(oni), 2)}, de ${mesDe(enso.anio, enso.mes)}${fuerte}.`;
+  return `${supuesto} El último dato es ${signed(oni, 2)}, de ${mesDe(enso.anio, enso.mes)}${fuerte}.`;
 }
 
 /* Años con los que se probó el modelo. El entrenador los guarda dentro de un texto: "…, años [2022, 2023]". */

@@ -16,7 +16,9 @@ export function fmtNum(n, dec = 1) {
 /* Pesos sin centavos: $2.200 */
 export const cop = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("es-CO")}`);
 
+/* Un cambio, con su signo. Lo que se redondea a cero no lleva: no subió ni bajó. */
 export function signed(n, dec = 1) {
   if (n == null) return "—";
-  return `${n >= 0 ? "+" : "−"}${fmtNum(Math.abs(n), dec)}`;
+  const texto = fmtNum(Math.abs(n), dec);
+  return /[1-9]/.test(texto) ? `${n > 0 ? "+" : "−"}${texto}` : texto;
 }
