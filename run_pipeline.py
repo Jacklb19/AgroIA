@@ -34,6 +34,8 @@ from extract.extract_elevacion import extract_elevacion
 from extract.extract_ideam_clima import extract_lluvia_estaciones
 from extract.extract_ideam_estaciones import extract_estaciones
 from extract.extract_insumos import extract_insumos
+from extract.extract_insumos_sipsa import LLAVE as LLAVE_INSUMO
+from extract.extract_insumos_sipsa import extract_insumos_departamento
 from extract.extract_nasa_power import extract_nasa_power
 from extract.extract_noaa_enso import extract_noaa_enso
 from extract.extract_normales import extract_normales
@@ -153,10 +155,17 @@ class Carga:
         registrar(self.engine, "SIPSA-A", abasto, _periodo(toneladas))
 
     def insumos(self):
-        """Precios de insumos (IPIA)"""
+        """Índice de precios de insumos (IPIA)"""
         insumos = extract_insumos()
         fact.load_fact_precios_insumos(self.engine, insumos, self.minimo)
         registrar(self.engine, "gwbi-fnzs", insumos, _periodo(insumos), ["nombre_insumo", *MES])
+
+    def insumos_en_pesos(self):
+        """Precios de insumos por departamento (SIPSA-I)"""
+        insumos = extract_insumos_departamento()
+        dim.load_dim_insumo(self.engine, insumos)
+        fact.load_fact_precio_insumo_departamento(self.engine, insumos, self.minimo)
+        registrar(self.engine, "SIPSA-I", insumos, _periodo(insumos), LLAVE_INSUMO)
 
     def suelo(self):
         """Aptitud del suelo (UPRA)"""
@@ -179,7 +188,8 @@ class Carga:
 
 PASOS = {
     "core": [Carga.municipios, Carga.produccion],
-    "extended": [Carga.clima, Carga.estaciones, Carga.precios, Carga.insumos, Carga.suelo, Carga.censo],
+    "extended": [Carga.clima, Carga.estaciones, Carga.precios, Carga.insumos, Carga.insumos_en_pesos,
+                 Carga.suelo, Carga.censo],
     "models": [Carga.pronostico],
 }
 

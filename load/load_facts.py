@@ -72,6 +72,14 @@ def load_fact_precios_insumos(engine, insumos: pd.DataFrame, minimo: float = MIN
         "fuente_origen", "es_sintetico"]], minimo=minimo)
 
 
+def load_fact_precio_insumo_departamento(engine, insumos: pd.DataFrame, minimo: float = MINIMO):
+    """`insumos`: resultado de extract_insumos_sipsa."""
+    llave = ["tipo_insumo", "nombre_insumo", "presentacion"]
+    df = _unir(_con_mes(engine, insumos), pd.read_sql("SELECT * FROM dim_insumo", engine), llave, "id_insumo")
+    reemplazar(engine, "fact_precio_insumo_departamento", df[[
+        "id_insumo", "id_departamento", "id_tiempo", "precio_cop", "numero_articulos"]], minimo=minimo)
+
+
 def _con_mercado_y_producto(engine, df: pd.DataFrame) -> pd.DataFrame:
     mercados = pd.read_sql("SELECT id_central, nombre_central AS mercado FROM dim_central_abastos", engine)
     productos = pd.read_sql("SELECT id_producto, id_cultivo, nombre_producto AS producto FROM dim_producto_mayorista", engine)
