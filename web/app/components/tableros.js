@@ -4,7 +4,7 @@
    Mientras esté vacía, la página dice que está en preparación y muestra qué va a traer. Es un solo informe con su propio
    menú, así que hay una sola dirección. */
 export const TABLERO = {
-  url: "",
+  url: "https://app.powerbi.com/view?r=eyJrIjoiYWE4M2FmNmEtYzJmZC00YWRmLWI5MmEtMWVjODBiOGUwZGI0IiwidCI6IjhkMzY4MzZlLTZiNzUtNGRlNi1iYWI5LTVmNGIxNzc1NDI3ZiIsImMiOjR9",
   paginas: [
     {
       nombre: "Resumen", pregunta: "¿Cómo está el agro del país y qué se espera?",
