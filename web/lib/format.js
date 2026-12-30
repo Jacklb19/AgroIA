@@ -13,6 +13,9 @@ export function fmtNum(n, dec = 1) {
   return Number(n).toLocaleString("es-CO", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
+/* Un rendimiento en t/ha, con los dos decimales que publica la API. Con uno se redondearía dos veces: 6,3465 → 6,35 → 6,4. */
+export const tHa = (v) => fmtNum(v, 2);
+
 /* Pesos sin centavos: $2.200 */
 export const cop = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("es-CO")}`);
 

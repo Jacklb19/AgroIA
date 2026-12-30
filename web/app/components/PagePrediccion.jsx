@@ -12,7 +12,7 @@ import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Fallo, SectionHead, RiskBadge } from "./ui";
 import useConsulta from "./useConsulta";
-import { fmtNum, signed } from "@/lib/format";
+import { fmtNum, signed, tHa } from "@/lib/format";
 import { labelFeature } from "@/lib/labels";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
 
@@ -63,7 +63,7 @@ function ResultPanel({ r, modelo }) {
 
       <div className="result-main">
         <div>
-          <div className="result-num">{fmtNum(r.yhat)}<small><Termino id="t_ha">t/ha</Termino></small></div>
+          <div className="result-num">{tHa(r.yhat)}<small><Termino id="t_ha">t/ha</Termino></small></div>
           <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El Niño ni La Niña</div>
         </div>
         <div className="ci-block">
@@ -73,14 +73,14 @@ function ResultPanel({ r, modelo }) {
       </div>
 
       <p className="result-summary">
-        Para {r.anio} se esperan unas <strong>{fmtNum(r.yhat)} toneladas por hectárea</strong> cosechada.
+        Para {r.anio} se esperan unas <strong>{tHa(r.yhat)} toneladas por hectárea</strong> cosechada.
         {cambio != null && (
-          <> En {anioReferencia} se registraron {fmtNum(referencia)} t/ha
+          <> En {anioReferencia} se registraron {tHa(referencia)} t/ha
             {Math.abs(cambio) <= CAMBIO_ESTABLE_PCT ? ", así que se espera un rendimiento similar." :
               <>, así que se espera un cambio de <strong className={cambio >= 0 ? "pos" : "neg"}>{signed(cambio, 0)} %</strong>.</>}
           </>
         )}
-        {" "}El rango estimado va de <strong>{fmtNum(r.low)}</strong> a <strong>{fmtNum(r.high)}</strong> t/ha.
+        {" "}El rango estimado va de <strong>{tHa(r.low)}</strong> a <strong>{tHa(r.high)}</strong> t/ha.
         {descartada && ` ${descartada}`}
       </p>
 
@@ -100,7 +100,7 @@ function ResultPanel({ r, modelo }) {
           </div>
         </div>
         <div className="metric-mini">
-          <div className="v">{referencia != null ? fmtNum(referencia) : "—"}</div>
+          <div className="v">{referencia != null ? tHa(referencia) : "—"}</div>
           <div className="l">{referencia != null ? `Última cifra que aceptó el modelo (${anioReferencia}), t/ha` : "No hay una cifra de referencia para comparar"}</div>
         </div>
       </div>
@@ -133,8 +133,8 @@ function Escenarios({ escenarios, anio, modelo }) {
         {lista.map((e) => (
           <li key={e.escenario} className={`scen ${e.escenario === "Neutral" ? "base" : ""}`}>
             <span>{e.escenario === "Neutral" ? "Año normal" : e.escenario}</span>
-            <strong>{fmtNum(e.yhat)} <small>t/ha</small></strong>
-            <span>entre {fmtNum(e.low)} y {fmtNum(e.high)}</span>
+            <strong>{tHa(e.yhat)} <small>t/ha</small></strong>
+            <span>entre {tHa(e.low)} y {tHa(e.high)}</span>
           </li>
         ))}
       </ul>
@@ -231,10 +231,10 @@ function Comparativo({ r }) {
             {data.filas.map((f) => (
               <tr key={f.id} className={f.actual ? "current" : ""}>
                 <th scope="row">{f.municipio}{f.actual && <span className="tag-current">Tu consulta</span>}</th>
-                <td className="num">{fmtNum(f.rendimiento)} <span className="muted">t/ha</span></td>
+                <td className="num">{tHa(f.rendimiento)} <span className="muted">t/ha</span></td>
                 <td className={`num ${f.cambio_pct == null ? "" : f.cambio_pct >= 0 ? "pos" : "neg"}`}>
                   {f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)} %`}
-                  {f.referencia_anio != null && <small>{fmtNum(f.referencia_t_ha)} t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
+                  {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)} t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
                 </td>
               </tr>
             ))}
@@ -450,7 +450,7 @@ export default function PagePrediccion() {
 
             <div className="result-card" ref={tourRefs.result}>
               <p className="solo-lector" role="status">
-                {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${fmtNum(r.yhat)} toneladas por hectárea en ${r.anio}.`}
+                {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${tHa(r.yhat)} toneladas por hectárea en ${r.anio}.`}
               </p>
               {!enviada && !comprobando && (
                 <div className="result-empty">

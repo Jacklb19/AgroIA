@@ -2,7 +2,7 @@ import { Icon } from "./icons";
 import { fechaDe } from "./lecturas";
 import Termino from "./Termino";
 import { antiguedad, revisionDe } from "./revision";
-import { fmtNum } from "@/lib/format";
+import { tHa } from "@/lib/format";
 
 /* Cada estado se distingue por texto, icono y borde, no solo por color. */
 export const STATES = {
@@ -35,7 +35,7 @@ function Evidence({ evidence, priority }) {
       <dl className="forecast-review-details">
         <div>
           <dt><Termino id="referencia" /></dt>
-          <dd>{fmtNum(priority.referencia_t_ha, 2)} {evidence.unidad} en {priority.referencia_anio}</dd>
+          <dd>{tHa(priority.referencia_t_ha)} {evidence.unidad} en {priority.referencia_anio}</dd>
         </div>
         <div>
           <dt><Termino id="corte" /></dt>

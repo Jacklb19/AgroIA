@@ -698,9 +698,24 @@ test("un pronóstico y un último dato en cero no rompen la página", { skip: om
   };
   const p = await abrir("datos", "/prediccion", { respuestas: { "/api/prediccion": cero } });
   await pulsar(p, "form button[type=submit]");
-  assert.match(await texto(p, ".result-num"), /^0,0\s*t\/ha$/);
+  assert.match(await texto(p, ".result-num"), /^0,00\s*t\/ha$/);
   assert.equal(await texto(p, ".forecast-review-status"), "Sin evidencia suficiente");
   await revisar(p, "pronóstico en cero");
+  await p.cerrar();
+});
+
+test("el rendimiento se ve con los mismos decimales que publica la API", { skip: omitir }, async () => {
+  const escenario = { yhat: 5.09, low: 4.36, high: 6.35 };
+  const real = {
+    municipio: { id: "73268", nombre: "Espinal", departamento: "Tolima" }, cultivo: { id: 1, nombre: "Maíz" }, anio: 2026, ...escenario,
+    shap: [], historia: [{ anio: 2024, real: 4.65, backtest: null }, { anio: 2025, real: 5.13, backtest: null }], ultimo_real: { anio: 2025, valor: 5.13 },
+    escenarios: [{ escenario: "Neutral", ...escenario }], variabilidad: null, precision_cultivo: null, evidencia: null, prioridad_revision: null,
+  };
+  const p = await abrir("datos", "/prediccion", { respuestas: { "/api/prediccion": real } });
+  await pulsar(p, "form button[type=submit]");
+  const vista = await texto(p, "main");
+  assert.match(vista, /5,09\s*t\/ha[\s\S]*El rango estimado va de 4,36 a 6,35 t\/ha/);
+  assert.doesNotMatch(vista, /6,4/, "6,3465 no puede acabar en 6,4 por redondearlo dos veces");
   await p.cerrar();
 });
 

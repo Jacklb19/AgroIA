@@ -8,11 +8,10 @@ import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
-import { fmtNum, signed } from "@/lib/format";
+import { fmtNum, signed, tHa } from "@/lib/format";
 
 const PRIMERAS = 20, MAXIMO = 100;
 
-const tHa = (v) => fmtNum(v, 2);     // con un decimal, el rango y la referencia podrían verse iguales sin serlo
 const porNombre = (a, b) => a[1].localeCompare(b[1], "es");
 
 /* Lo que hay con ese filtro, sin adornos: cuántos cumplen la regla y qué se muestra si no hay ninguno. */
