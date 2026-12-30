@@ -5,7 +5,7 @@ import { useRef } from "react";
 export function Tabs({ grupo, etiqueta, opciones, activa, onCambio }) {
   const botones = useRef({});
   const onKeyDown = (e) => {
-    const i = opciones.findIndex((o) => o.id === activa);
+    const i = opciones.findIndex((o) => botones.current[o.id] === e.target);     // `activa` puede llegar tarde si vive en la dirección
     const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: opciones.length - 1 }[e.key];
     if (destino === undefined) return;
     e.preventDefault();

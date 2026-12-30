@@ -224,6 +224,19 @@ test("el catálogo usa lo que registró el ETL y no cuenta filas sintéticas", a
   assert.equal(new Set(cuerpo.map((f) => f.id)).size, cuerpo.length);
 });
 
+test("el estado dice de cuándo es cada fuente, sin contar las sintéticas, y cuándo se consultó", async () => {
+  const { cuerpo } = await pedir("/api/estado");
+  const fuente = Object.fromEntries(cuerpo.fuentes.map((f) => [f.id, f]));
+  assert.deepEqual(Object.keys(fuente).sort(), ["SIPSA-DIARIO", "uejq-wxrr"]);
+  assert.deepEqual([fuente["uejq-wxrr"].dato_hasta, fuente["uejq-wxrr"].consultada, fuente["uejq-wxrr"].frecuencia], ["2025-12-31", "2026-12-01", "anual"]);
+  /* Los precios de cada día se cargan aparte: mandan sus tablas, no el periodo que quedó registrado. */
+  const { fecha } = (await precios()).actualizacion;
+  assert.deepEqual([fuente["SIPSA-DIARIO"].dato_hasta, fuente["SIPSA-DIARIO"].estado], [fecha, "al_dia"]);
+  assert.ok(fuente["SIPSA-DIARIO"].consultada >= fecha);
+  assert.equal(cuerpo.atrasadas, cuerpo.fuentes.filter((f) => f.estado === "atrasada").length);
+  assert.doesNotMatch(JSON.stringify(cuerpo), /Texto interno/);
+});
+
 test("los precios mayoristas salen por producto, con el cultivo al que corresponden", async () => {
   const { mayoristas } = (await pedir("/api/economia")).cuerpo;
   assert.equal(mayoristas.periodo, "Noviembre de 2026");
@@ -341,7 +354,7 @@ test("si PostgreSQL cae responde 503 y se recupera sin reiniciar la web", async 
   bd.cortar();
   try {
     await cumpleEjemplo("prediccion-falla-bd.json");
-    for (const ruta of ["/api/prioridades", "/api/precios", "/api/precios/serie?producto=1&mercado=1", "/api/precios?formato=csv"]) {
+    for (const ruta of ["/api/prioridades", "/api/estado", "/api/precios", "/api/precios/serie?producto=1&mercado=1", "/api/precios?formato=csv", "/api/prioridades?formato=csv"]) {
       assert.equal((await pedir(ruta)).estado, 503, ruta);
     }
     const catalogo = await pedir("/api/catalogo");

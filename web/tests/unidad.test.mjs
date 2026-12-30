@@ -5,6 +5,7 @@ import { motivoDeLimite } from "../lib/asistente/limite.js";
 import { fueraDeTema } from "../lib/asistente/prompt.js";
 import { aCsv } from "../lib/csv.js";
 import { opcionesTls } from "../lib/db.js";
+import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
@@ -50,6 +51,17 @@ test("un boletín está atrasado cuando pasan más de tres días hábiles", () =
   assert.equal(actualizacion("2026-12-31", "2026-12-30").dias_habiles, 0);
   assert.equal(actualizacion(null), null);
   assert.equal(sinTildes("Ñame Hartón"), "NAME HARTON");
+});
+
+test("una fuente está atrasada cuando ya debería haber un dato más nuevo", () => {
+  assert.deepEqual(["2020-02 a 2026-11", "2024-02", "2019-2025", "2020-02-01 a 2026-12-29", "Mapas vigentes", null].map(hastaDe),
+    ["2026-11-30", "2024-02-29", "2025-12-31", "2026-12-29", null, null]);
+  const estado = (id, hasta, hoy) => estadoDe(id, hasta, hoy).estado;
+  assert.deepEqual(["2026-12-24", "2026-12-23"].map((d) => estado("SIPSA-DIARIO", d, "2026-12-29")), ["al_dia", "atrasada"]);
+  assert.deepEqual(["2027-02-28", "2027-03-01"].map((hoy) => estado("CHIRPS", "2026-11-30", hoy)), ["al_dia", "atrasada"]);
+  assert.deepEqual(["2027-09-27", "2027-09-28"].map((hoy) => estado("uejq-wxrr", "2025-12-31", hoy)), ["al_dia", "atrasada"]);
+  assert.deepEqual(estadoDe("CNA-2014", "2014-12-31"), { frecuencia: "unica", estado: null });
+  assert.deepEqual(estadoDe("SIPRA", null), { frecuencia: null, estado: null });
 });
 
 test("redondear no convierte un dato ausente en cero", () => {

@@ -272,6 +272,20 @@ const SPEC = {
       }))),
       "500": ERROR["500"],
     } } },
+    "/estado": { get: { tags: ["Datos"], summary: "De cuándo es el último dato de cada fuente y si está atrasada", responses: {
+      "200": con("Fuentes registradas por el ETL; vacío si la base no las registra", objeto({
+        fromDB: booleano,
+        atrasadas: { ...entero, description: "Cuántas fuentes ya deberían tener un dato más nuevo" },
+        fuentes: lista(objeto({
+          id: texto, titulo: texto, entidad: texto, uri: texto, periodo: nulo(texto),
+          dato_hasta: { ...nulo(FECHA), description: "Último día que cubren los datos; null si la fuente no lo dice" },
+          consultada: { ...nulo(FECHA), description: "Última vez que Alpa consultó la fuente" },
+          frecuencia: { enum: ["diaria", "mensual", "anual", "unica", null], description: "Cada cuánto llega un dato nuevo; «unica» no se repite y null cambia sin fecha fija" },
+          estado: { enum: ["al_dia", "atrasada", null], description: "null si no hay una fecha contra la cual compararla" },
+        })),
+      })),
+      ...errores(),
+    } } },
     "/calidad": { get: { tags: ["Datos"], summary: "Completitud y duplicados de la última extracción de cada fuente", responses: {
       "200": con("Un reporte por fuente", objeto({
         mensaje: { ...texto, description: "Solo si aún no hay reportes" },

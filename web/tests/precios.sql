@@ -121,6 +121,11 @@ BEGIN
             json_build_object('producto', 'Papa parda', 'mercado', 'Central sintética', 'departamento', 'TOLIMA', 'precio', 2200, 'z', 3.4, 'promedio_30d', 1850)))
     FROM (VALUES (ultimo), (antes)) AS d(fecha);
 
+    INSERT INTO fuente_dato (id_fuente, nombre, entidad, referencia, tabla, periodo, fecha_disponible, fecha_descarga, filas_origen, es_sintetico)
+    VALUES ('SIPSA-DIARIO', 'Precios sintéticos de cada día', 'Equipo del proyecto', 'web/tests/precios.sql', 'fact_precio_diario',
+            '2024-01-01 a 2024-12-31', '2025-01-01', '2025-01-01', 1, FALSE)
+    ON CONFLICT (id_fuente) DO UPDATE SET nombre = EXCLUDED.nombre, periodo = EXCLUDED.periodo, fecha_descarga = EXCLUDED.fecha_descarga;
+
     INSERT INTO ingest_run (fuente, started_at, finished_at, status, filas_nuevas, fecha_dato_max, error)
     VALUES ('sipsa_soap', NOW() - INTERVAL '2 hours', NOW() - INTERVAL '2 hours', 'ok', 7, ultimo, NULL),
            ('sipsa_excel', NOW() - INTERVAL '1 hour', NOW() - INTERVAL '1 hour', 'sin_cambios', 0, ultimo, NULL),

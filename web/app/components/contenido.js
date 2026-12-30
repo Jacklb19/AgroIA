@@ -81,7 +81,6 @@ export const TRABAJO_FUTURO = [
   "Validar con técnicos del campo la regla que decide qué pronósticos revisar primero.",
   "Cargar cosechas de años anteriores para medir mejor el efecto de El Niño y La Niña.",
   "Pronosticar por semestre para los cultivos transitorios.",
-  "Actualizar los tableros de Power BI con la misma base que usa esta página.",
   "Avisar por WhatsApp o SMS a los productores antes de cada temporada.",
 ];
 

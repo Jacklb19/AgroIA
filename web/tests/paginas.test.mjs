@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
+import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
 import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
@@ -116,7 +117,7 @@ for (const [caso, titulo] of [["datos", "con datos"], ["vacia", "con la base vac
         const avisos = await p.evaluar(() => document.querySelectorAll("[role=alert]").length);
         assert.equal(avisos > 0, caso === "caida" && ruta !== "/asistente", `${nombre}: ${avisos} avisos de fallo`);
         if (ruta === "/datos") {
-          for (const pestana of ["Precios", "Panorama"]) {
+          for (const pestana of ["Precios", "Tablero", "De cuándo son"]) {
             await pulsar(p, "[role=tab]", pestana);
             await revisar(p, `${nombre}, ${pestana}`);
           }
@@ -452,17 +453,47 @@ test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }
   await p.cerrar();
 });
 
-test("un tablero anterior no se carga hasta leer el aviso y pedirlo", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/datos");
-  await pulsar(p, "[role=tab]", "Panorama");
+test("el tablero se carga solo al pedirlo y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos?vista=tablero");
   const panel = "[role=tabpanel]:not([hidden])";
-  assert.match(await texto(p, panel), /versión anterior[\s\S]*hasta 2024[\s\S]*inflados[\s\S]*No son avisos oficiales/);
-  const marcos = () => p.evaluar(() => document.querySelectorAll("iframe").length);
-  assert.equal(await marcos(), 0);
-  await pulsar(p, `${panel} button`, "Abrir el tablero anterior");
-  assert.equal(await marcos(), 1);
-  assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en pantalla completa", "el foco no debe perderse con el botón");
+  const marcos = () => p.evaluar(() => [...document.querySelectorAll("iframe")].map((m) => m.src));
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".tablero-paginas h3")].map((h) => h.innerText)), TABLERO.paginas.map((x) => x.nombre));
+  assert.deepEqual(await marcos(), []);
+  if (TABLERO.url) {
+    assert.ok(TABLERO.url.startsWith("https://app.powerbi.com/"), "la política de contenido solo deja incrustar páginas de Power BI");
+    assert.equal(await p.evaluar(() => document.querySelector(".tablero-acciones a").href), TABLERO.url);
+    await pulsar(p, `${panel} button`, "Cargar el informe aquí");
+    assert.deepEqual(await marcos(), [TABLERO.url]);
+    assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en otra pestaña", "el foco no debe perderse con el botón");
+  } else {
+    assert.match(await texto(p, panel), /Lo estamos preparando[\s\S]*Qué va a traer/);
+    assert.equal(await p.evaluar((s) => document.querySelectorAll(`${s} :is(button, a)`).length, panel), 0, "sin dirección no hay nada que abrir");
+  }
   await p.cerrar();
+});
+
+test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos");
+  await pulsar(p, "[role=tab]", "De cuándo son");
+  await conDireccion(p, "/datos?vista=actualizacion");
+  assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /Precios sintéticos de cada día[\s\S]*Cada día hábil[\s\S]*Al día/);
+  await p.cerrar();
+
+  const fuente = (id, titulo, frecuencia, estado, dato_hasta, periodo) =>
+    ({ id, titulo, entidad: "Entidad", uri: "https://ejemplo.gov.co", periodo, dato_hasta, consultada: "2026-12-30", frecuencia, estado });
+  const respuestas = { "/api/estado": { fromDB: true, atrasadas: 1, fuentes: [
+    fuente("SIPRA", "Mapas de suelo", null, null, null, "Mapas vigentes"), fuente("uejq-wxrr", "Cosechas", "anual", "al_dia", "2025-12-31", "2019-2025"),
+    fuente("CHIRPS", "Lluvia", "mensual", "atrasada", "2026-08-31", "1991-01 a 2026-08"), fuente("CNA-2014", "Censo", "unica", null, "2014-12-31", "2014"),
+  ] } };
+  const q = await abrir("datos", "/datos?vista=actualizacion", { respuestas });
+  assert.match(await texto(q, "[role=tabpanel]:not([hidden])"), /^1 fuente está atrasada: Lluvia\./);
+  const filas = await q.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.deepEqual(filas, [
+    "Lluvia Entidad agosto de 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
+    "Censo Entidad 2014 No se repite 30 dic 2026 No aplica", "Mapas de suelo Entidad Mapas vigentes Sin fecha fija 30 dic 2026 No aplica",
+  ]);
+  await revisar(q, "una fuente atrasada");
+  await q.cerrar();
 });
 
 test("Explorar datos busca entre todos los cultivos, sin importar las tildes", { skip: omitir }, async () => {
@@ -552,8 +583,9 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
     const visibles = [...document.querySelectorAll("[role=tabpanel]")].filter((x) => x.checkVisibility());
     return [t.innerText.trim(), t.ariaSelected, visibles.length === 1 && visibles[0].id === t.getAttribute("aria-controls")];
   });
-  for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "Clima"], ["ArrowRight", "Resumen"], ["ArrowLeft", "Clima"], ["Home", "Resumen"]]) {
+  for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "De cuándo son"], ["ArrowRight", "Resumen"], ["ArrowLeft", "De cuándo son"], ["Home", "Resumen"]]) {
     await p.tecla(tecla);
+    for (let i = 0; i < 40 && (await estado())[1] !== "true"; i++) await new Promise((listo) => setTimeout(listo, 25));     // la vista viaja por la dirección
     assert.deepEqual(await estado(), [pestana, "true", true], tecla);
   }
   await p.cerrar();

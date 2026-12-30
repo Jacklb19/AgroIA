@@ -33,7 +33,7 @@ const USOS = [
   {
     href: "/datos", icon: "barChart", tono: "violet",
     titulo: "Explora los datos",
-    texto: "Qué tan bien predice el modelo, qué se espera por cultivo, precios de insumos y los tableros de la versión anterior.",
+    texto: "Qué tan bien predice el modelo, qué se espera por cultivo, precios de los insumos y de cuándo es cada dato.",
     cta: "Explorar datos",
   },
 ];

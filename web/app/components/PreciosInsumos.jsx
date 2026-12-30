@@ -1,6 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import useAncho from "./charts/useAncho";
+import { Icon } from "./icons";
 import { mesDe, plural } from "./lecturas";
 import { Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
@@ -96,6 +98,7 @@ function Mayoristas({ periodo, ciudades, productos }) {
               : "Todavía no hay precios mayoristas cargados."}
           </p>
         </div>
+        <Link href="/precios" className="link-arrow small">Ver los de cada día <Icon.arrow className="arrow" /></Link>
       </div>
       {productos.length > 0 && (
         <>

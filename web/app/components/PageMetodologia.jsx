@@ -301,8 +301,8 @@ export default function PageMetodologia() {
                 <p>
                   Al revisar los datos encontramos que el cargue original inflaba el rendimiento de parte de los registros:
                   sumaba el de los dos semestres y, en algunos años, recortaba el área cosechada. El programa de cargue ya calcula
-                  el rendimiento como producción ÷ área cosechada, sin recortes. Los datos cargados antes de esa corrección, como
-                  los de los tableros de Power BI, pueden conservar cifras infladas hasta que se vuelvan a cargar.
+                  el rendimiento como producción ÷ área cosechada, sin recortes. Los datos cargados antes de esa corrección
+                  pueden conservar cifras infladas hasta que se vuelvan a cargar.
                 </p>
                 {alertas?.exactitud != null && (
                   <p>
