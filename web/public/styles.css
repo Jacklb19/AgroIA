@@ -1150,6 +1150,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
 .movimiento { flex-shrink: 0; text-align: right; font-weight: 600; }
 .movimiento small { font-weight: 400; }
 
+.secciones { margin-bottom: 20px; }
+.secciones .chip { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 16px; }
+.insumo-depto { align-items: end; }
+.insumo-depto .field-hint { margin: 0 0 12px; }
+.insumo-depto .field-hint:empty { display: none; }
+.precio-cambios.uno { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
 .link-arrow.volver { display: flex; width: fit-content; margin: 0 0 22px; }
 .atras { transform: rotate(180deg); }
 .precio-hoy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px 32px; align-items: center; padding: 22px; }
@@ -1194,12 +1200,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
 }
 @media (max-width: 640px) {
   .precio-grande { font-size: 36px; }
+  .precios-semana .card-head { flex-direction: column; align-items: flex-start; }
+  .precios-semana .link-arrow { margin: 0; }
   .tablero { padding: 18px; }
   .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
   .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
   .precio-cambios { gap: 8px; }
-  .precios-semana .card-head { flex-direction: column; align-items: flex-start; }
-  .precios-semana .link-arrow { margin: 0; }
   .precio-cambios > div { padding: 10px; }
   .precio-cambios dd { font-size: 16px; }
   .informe-head .field { width: 100%; }

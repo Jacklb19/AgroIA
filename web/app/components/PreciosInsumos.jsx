@@ -157,6 +157,7 @@ export default function PreciosInsumos() {
               Índice de precios de insumos agrícolas: muestra cuánto cambia el precio frente a enero de 2021, que vale 100. No es el precio en pesos.
             </p>
           </div>
+          <Link href="/precios/insumos" className="link-arrow small">Ver precios en pesos <Icon.arrow className="arrow" /></Link>
         </div>
         <div className="card-body">
           {resumen && (

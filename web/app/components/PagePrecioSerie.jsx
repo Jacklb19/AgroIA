@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import PrecioChart from "./charts/PrecioChart";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { diaCorto, fechaCorta, fechaDe, lecturaPronostico, lecturaPrueba, numero, plural } from "./lecturas";
-import { Boletin, Cambio, EnlaceSerie, rangoDelDia } from "./precios";
+import { Boletin, Cambio, Comparacion, Recorte, rangoDelDia, rutaSerie } from "./precios";
 import { Descarga, Estado, SectionHead, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import { cop } from "@/lib/format";
@@ -57,13 +56,8 @@ function Pronostico({ pronostico, precio }) {
   );
 }
 
-const A_LA_VISTA = 8;
-
 function OtrosMercados({ ultimo }) {
-  const [todos, setTodos] = useState(false);
   const consulta = useConsulta(`/api/precios?producto=${ultimo.producto.id}&orden=precio&limite=200`, undefined, RECORDAR);
-  const filas = consulta.datos?.filas ?? [];
-  const otros = filas.filter((f) => f.mercado.id !== ultimo.mercado.id);
   return (
     <div className="card">
       <div className="card-head">
@@ -72,28 +66,11 @@ function OtrosMercados({ ultimo }) {
           <p className="panel-sub">Del más barato al más caro. No incluye el transporte ni las diferencias de calidad.</p>
         </div>
       </div>
-      {!consulta.datos && <div className="card-body"><Estado consulta={consulta} cargando="Buscando otros mercados…" fallo="No pudimos cargar los otros mercados." /></div>}
-      {consulta.datos && !otros.length && <p className="panel-empty">Ningún otro mercado reportó este producto en los últimos 30 días.</p>}
-      {otros.length > 0 && (
-        <div className="card-body">
-          <ol className="movimientos">
-            {(todos ? otros : otros.slice(0, A_LA_VISTA)).map((f) => (
-              <li key={f.mercado.id}>
-                <span><EnlaceSerie {...f}>{f.mercado.nombre}</EnlaceSerie><small>{f.mercado.departamento} · {fechaCorta(f.fecha)}</small></span>
-                <span className="movimiento">
-                  <strong className="precio">{cop(f.precio)}</strong>
-                  <small>{f.precio === ultimo.precio ? "igual que aquí" : `${cop(Math.abs(f.precio - ultimo.precio))} ${f.precio > ultimo.precio ? "más" : "menos"} que aquí`}</small>
-                </span>
-              </li>
-            ))}
-          </ol>
-          {otros.length > A_LA_VISTA && (
-            <button type="button" className="btn-link ver-otros" aria-expanded={todos} onClick={() => setTodos(!todos)}>
-              {todos ? "Ver menos" : `Ver los ${otros.length} mercados`}
-            </button>
-          )}
-        </div>
-      )}
+      {consulta.datos
+        ? <Comparacion aqui={{ id: ultimo.mercado.id, precio: ultimo.precio }} cosas="mercados" vacio="Ningún otro mercado reportó este producto en los últimos 30 días."
+            lugares={consulta.datos.filas.map(({ mercado: m, precio, fecha }) => (
+              { id: m.id, nombre: m.nombre, href: rutaSerie(ultimo.producto.id, m.id), detalle: `${m.departamento} · ${fechaCorta(fecha)}`, precio }))} />
+        : <div className="card-body"><Estado consulta={consulta} cargando="Buscando otros mercados…" fallo="No pudimos cargar los otros mercados." /></div>}
     </div>
   );
 }
@@ -166,7 +143,7 @@ function Serie({ producto, mercado, dias }) {
         <div className="card-body" aria-busy={!consulta.datos}>
           <PrecioChart titulo={titulo} serie={serie} pronostico={pronostico?.dias} />
           <div className="precio-pie">
-            <p className="panel-foot">{plural(serie.length, "precio reportado", "precios reportados")} en este periodo.</p>
+            <p className="panel-foot">{plural(serie.length, "precio reportado", "precios reportados")} en este periodo. <Recorte meses={datos.recorte_meses} /></p>
             <Descarga href={`${ruta}&formato=csv`} />
           </div>
         </div>

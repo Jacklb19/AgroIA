@@ -1,13 +1,13 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 import InformePrecios from "./InformePrecios";
 import { leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { fechaCorta, fechaDe, plural } from "./lecturas";
-import { Boletin, Cambio, EnlaceSerie, rangoDelDia } from "./precios";
+import { Boletin, Cambio, EnlaceSerie, SeccionesPrecios, rangoDelDia } from "./precios";
 import { Panel, Tabs } from "./Tabs";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
 import { cop } from "@/lib/format";
@@ -18,26 +18,7 @@ const VISTAS = [
 ];
 const ORDENES = [["sube", "Lo que más subió en la semana"], ["baja", "Lo que más bajó en la semana"], ["precio", "Precio más bajo primero"]];
 const PRIMERAS = 30, MAXIMO = 200;
-const ESPERA_MS = 300;     // para consultar cuando se deja de escribir, no con cada letra
 const RECORDAR = { recordar: true };
-
-/* Lo escrito pasa a la dirección tras una pausa. Si la dirección cambia por otro lado, el campo la sigue. */
-function useBusqueda(enDireccion = "", filtrar) {
-  const [texto, setTexto] = useState(enDireccion);
-  const enviado = useRef(enDireccion), espera = useRef(null);
-  useEffect(() => {
-    if (enDireccion === enviado.current) return;
-    enviado.current = enDireccion;
-    setTexto(enDireccion);
-  }, [enDireccion]);
-  useEffect(() => () => clearTimeout(espera.current), []);
-  const escribir = (valor) => {
-    setTexto(valor);
-    clearTimeout(espera.current);
-    espera.current = setTimeout(() => { enviado.current = valor.trim(); filtrar({ buscar: enviado.current }); }, ESPERA_MS);
-  };
-  return [texto, escribir];
-}
 
 function Fila({ f }) {
   return (
@@ -152,6 +133,7 @@ export default function PagePrecios() {
           Precio por kilo al que se vende cada producto en las centrales de abastos del país. <strong>No es el que recibe quien
           produce</strong>: falta descontar el transporte, las pérdidas y los intermediarios.
         </SectionHead>
+        <SeccionesPrecios />
         <Tabs grupo="precios" etiqueta="Vistas de precios" opciones={VISTAS} activa={vista} onCambio={cambiar} />
         <Panel grupo="precios" id="buscar" activa={vista}>{vista === "buscar" && <Buscador />}</Panel>
         <Panel grupo="precios" id="informe" activa={vista}>{vista === "informe" && <InformePrecios />}</Panel>

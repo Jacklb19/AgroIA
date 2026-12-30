@@ -43,7 +43,7 @@ const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
 
 async function conBaseCaida() {
   for (const [ruta, cuerpo] of [
-    ["/api/health"], ["/api/modelo"], ["/api/municipios"], ["/api/prioridades"], ["/api/precios"], ["/api/estado"], [`/api/cultivos?muni=${MUNICIPIO}`],
+    ["/api/health"], ["/api/modelo"], ["/api/municipios"], ["/api/prioridades"], ["/api/precios"], ["/api/insumos"], ["/api/estado"], [`/api/cultivos?muni=${MUNICIPIO}`],
     ["/api/prediccion", { id_municipio: MUNICIPIO, id_cultivo: 1, anio: 2027 }],
   ]) {
     await probar(`${ruta} responde 503 sin detalles internos`, async () => {
@@ -135,6 +135,9 @@ async function conBaseDisponible() {
   await forma(`/api/mapa?anio=${anio}`, (d) => d.puntos.length > 0 && d.resumen.total === d.puntos.length);
   await forma("/api/recomendacion", (d) => d.recomendaciones.length > 0, { cuerpo: { id_municipio: MUNICIPIO, id_cultivo: idCultivo } });
   await forma("/api/economia", (d) => d.indice.length > 0 && d.insumos.length > 0);
+  await forma("/api/precios", (d) => Array.isArray(d.filas) && d.filas.every((f) => f.precio > 0 && esFecha(f.fecha)));
+  await forma("/api/insumos", (d) => Array.isArray(d.filas) && d.filas.every((f) => f.minimo > 0 && f.minimo <= f.maximo));
+  await forma("/api/estado", (d) => Array.isArray(d.fuentes));
   await forma("/api/catalogo", (d) => d.some((f) => f.filas > 0));
   await forma("/api/calidad", (d) => Array.isArray(d.reportes));
   await forma("/api/openapi", (d) => d.paths["/prediccion"] && d.components.schemas.PrioridadRevision);

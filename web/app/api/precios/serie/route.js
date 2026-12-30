@@ -1,4 +1,5 @@
 import { CACHE_5_MIN, entero, parametros, quiereCsv, redondear, ruta } from "@/lib/api";
+import { recorte } from "@/lib/copia";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
 import { HACE_UNA_SEMANA, HACE_UN_DIA, HACE_UN_MES, actualizacion, hoyEnColombia, pesos, precioDe } from "@/lib/precios";
@@ -66,5 +67,5 @@ export const GET = ruta("precios_serie", async (request) => {
       ...(pronostico?.dias ?? []).map((d) => [...quien, d.fecha, d.sin_cambio ? "Repite el último precio" : "Pronóstico", d.precio, d.low, d.high, "Alpa"]),
     ]);
   }
-  return { fromDB: true, ultimo, actualizacion: actualizacion(ultimo.fecha), desde: r.desde, serie, pronostico };
+  return { fromDB: true, ultimo, actualizacion: actualizacion(ultimo.fecha), desde: r.desde, recorte_meses: recorte("precios"), serie, pronostico };
 }, { cache: CACHE_5_MIN });

@@ -104,9 +104,30 @@ Una serie que lleva más de 30 días sin reportarse no sale en la lista, pero su
 
 Con la base sin precios, o sin la migración que crea sus tablas, estas rutas responden 200 con listas vacías.
 
+## Insumos en pesos: `/api/insumos`
+
+Precio promedio mensual de insumos, jornales, arriendos y servicios agrícolas en cada departamento (SIPSA-I, DANE), desde 2018. No es el índice de la UPRA que trae `/api/economia`: ese dice cuánto cambia el precio, no cuánto vale.
+
+| Ruta | Qué trae |
+|---|---|
+| `GET /api/insumos` | último precio de cada insumo. Filtros opcionales: `buscar`, `tipo`, `departamento` (dos dígitos) y `limite` (1 a 200; 30 si falta) |
+| `GET /api/insumos/filtros` | tipos y departamentos con precios recientes |
+| `GET /api/insumos/serie?insumo=&departamento=` | historia mensual en ese departamento y último precio en cada uno; `sin_datos: true` si no existe |
+
+| Campo | Contenido |
+|---|---|
+| `minimo`, `maximo` | el más bajo y el más alto entre los departamentos que lo reportaron en `mes`; con `departamento`, los dos son su precio |
+| `cambio_anual` | `{ pct, mes }` frente al mismo mes del año anterior; `null` sin ese dato o si no se pide un departamento |
+| `marcas` | cuántas marcas promedia el precio. Si cambian, cambia el promedio aunque ninguna haya subido |
+| `comparacion[]` | de más barato a más caro. Cada uno lleva su `mes`: no todos reportan a la vez |
+
+Son pesos de cada mes, sin descontar la inflación, y la interfaz lo dice. Un insumo que lleva más de doce meses sin precio no sale en la lista, pero su historia se puede pedir.
+
+`recorte_meses`, en `/api/insumos/serie` y `/api/precios/serie`, dice cuántos meses de historia lleva la copia incluida en el despliegue (`docs/alpa/vercel.md`); es `null` si se lee una base completa.
+
 ## Tablas para Excel: `?formato=csv`
 
-`/api/precios` y `/api/precios/serie` entregan con `formato=csv` la misma tabla en un archivo, con el mismo filtro y sin límite de filas. Lleva punto y coma entre columnas, coma decimal y marca BOM: así Excel en español la abre bien. Un texto que empieza por `=`, `+`, `-` o `@` sale con un apóstrofo delante para que no se ejecute como fórmula.
+`/api/prioridades`, `/api/precios`, `/api/precios/serie`, `/api/insumos` y `/api/insumos/serie` entregan con `formato=csv` la misma tabla en un archivo, con el mismo filtro y sin límite de filas. Lleva punto y coma entre columnas, coma decimal y marca BOM: así Excel en español la abre bien. Un texto que empieza por `=`, `+`, `-` o `@` sale con un apóstrofo delante para que no se ejecute como fórmula.
 
 ## Otras rutas
 

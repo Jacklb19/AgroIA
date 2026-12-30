@@ -1,6 +1,6 @@
--- Precios diarios SINTÉTICOS para las pruebas de la web: las cifras están inventadas y las fechas se cuentan desde hoy, para
+-- Precios diarios y de insumos SINTÉTICOS para las pruebas de la web: las cifras están inventadas y las fechas se cuentan desde hoy, para
 -- probar lo que depende de la fecha. Reemplaza los precios que haya: sembrarPrecios (apoyo.mjs) la carga solo en la base
--- sintética. Se puede repetir. Las tablas son las de la migración de precios diarios; aquí se crean si todavía no están.
+-- sintética. Se puede repetir. Las tablas son las de las migraciones de precios; aquí se crean si todavía no están.
 SELECT pg_advisory_xact_lock(7300125);     -- los archivos de prueba corren a la vez sobre la misma base
 
 ALTER TABLE dim_central_abastos ADD COLUMN IF NOT EXISTS id_departamento CHAR(2), ADD COLUMN IF NOT EXISTS nombre_departamento VARCHAR(100);
@@ -25,6 +25,13 @@ CREATE TABLE IF NOT EXISTS ingest_run (
     id SERIAL PRIMARY KEY, fuente VARCHAR(30) NOT NULL, started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), finished_at TIMESTAMPTZ,
     status VARCHAR(20) NOT NULL DEFAULT 'running', filas_nuevas INT, fecha_dato_max DATE, source_last_modified TIMESTAMPTZ,
     source_ref VARCHAR(200), error TEXT);
+CREATE TABLE IF NOT EXISTS dim_insumo (
+    id_insumo SERIAL PRIMARY KEY, tipo_insumo VARCHAR(40) NOT NULL, nombre_insumo VARCHAR(200) NOT NULL, presentacion VARCHAR(80) NOT NULL,
+    UNIQUE (tipo_insumo, nombre_insumo, presentacion));
+CREATE TABLE IF NOT EXISTS fact_precio_insumo_departamento (
+    id_insumo INT NOT NULL REFERENCES dim_insumo(id_insumo), id_departamento CHAR(2) NOT NULL, id_tiempo INT NOT NULL REFERENCES dim_tiempo(id_tiempo),
+    precio_cop DOUBLE PRECISION NOT NULL CHECK (precio_cop > 0), numero_articulos SMALLINT NOT NULL CHECK (numero_articulos > 0),
+    PRIMARY KEY (id_insumo, id_departamento, id_tiempo));
 
 DO $carga$
 DECLARE
@@ -120,6 +127,23 @@ BEGIN
         'atipicos', json_build_array(
             json_build_object('producto', 'Papa parda', 'mercado', 'Central sintética', 'departamento', 'TOLIMA', 'precio', 2200, 'z', 3.4, 'promedio_30d', 1850)))
     FROM (VALUES (ultimo), (antes)) AS d(fecha);
+
+    -- Insumos. Urea: en Tolima sube mil pesos cada mes, en Valle se reporta cada tres y en Antioquia dejó de reportarse. Jornal: un
+    -- solo precio. Fumigadora: meses sueltos. Fungicida: ya no se vende.
+    DELETE FROM fact_precio_insumo_departamento; DELETE FROM dim_insumo;
+    INSERT INTO dim_insumo (tipo_insumo, nombre_insumo, presentacion) VALUES
+        ('fertilizante', 'Urea sintética', 'bulto por 50 kilogramos'), ('jornal', 'Jornal agrícola, sin alimentación', 'No aplica'),
+        ('elemento agropecuario', 'Fumigadora plástica manual de veinte litros con lanza telescópica, boquilla doble y correas acolchadas', 'unidad'),
+        ('fungicida', 'Fungicida retirado', '1 litro');
+    INSERT INTO fact_precio_insumo_departamento (id_insumo, id_departamento, id_tiempo, precio_cop, numero_articulos)
+    SELECT i.id_insumo, v.departamento, t.id_tiempo, v.precio + v.mensual * (12 * (t.anio - 2024) + t.mes - 1), v.articulos
+    FROM (VALUES ('Urea%', '73', 100000, 1000, 8, 1, DATE '2024-01-01', DATE '2026-11-01'), ('Urea%', '63', 128000, 0, 3, 1, '2026-11-01', '2026-11-01'),
+                 ('Urea%', '76', 140000, 0, 5, 3, '2025-03-01', '2026-09-01'), ('Urea%', '05', 90000, 0, 2, 1, '2024-01-01', '2024-06-01'),
+                 ('Jornal%', '73', 60000, 0, 1, 1, '2026-09-01', '2026-09-01'), ('Fumigadora%', '76', 400000, 0, 2, 1, '2025-03-01', '2025-03-01'),
+                 ('Fumigadora%', '76', 420000, 0, 2, 1, '2026-01-01', '2026-02-01'), ('Fumigadora%', '76', 450000, 0, 2, 1, '2026-11-01', '2026-11-01'),
+                 ('Fungicida%', '73', 30000, 0, 1, 1, '2025-01-01', '2025-05-01')) AS v(nombre, departamento, precio, mensual, articulos, cada, desde, hasta)
+    JOIN dim_insumo i ON i.nombre_insumo LIKE v.nombre
+    JOIN dim_tiempo t ON t.fecha BETWEEN v.desde AND v.hasta AND t.mes % v.cada = 0;
 
     INSERT INTO fuente_dato (id_fuente, nombre, entidad, referencia, tabla, periodo, fecha_disponible, fecha_descarga, filas_origen, es_sintetico)
     VALUES ('SIPSA-DIARIO', 'Precios sintéticos de cada día', 'Equipo del proyecto', 'web/tests/precios.sql', 'fact_precio_diario',

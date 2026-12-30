@@ -1,0 +1,118 @@
+"use client";
+import Link from "next/link";
+import { ponerDireccion } from "./direccion";
+import { mesDeIso, plural } from "./lecturas";
+import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
+import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import useBusqueda from "./useBusqueda";
+import useConsulta, { useAnterior } from "./useConsulta";
+import useFiltros from "./useFiltros";
+import { cop } from "@/lib/format";
+
+const PRIMEROS = 30, MAXIMO = 200;
+const RECORDAR = { recordar: true };
+
+/* Con un departamento elegido sale su precio; sin él, el más bajo y el más alto entre los que lo reportan. */
+function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: cambio }, departamento }) {
+  return (
+    <tr role="row">
+      <th role="rowheader" scope="row">
+        <Link href={rutaInsumo(insumo.id, departamento)} className="enlace-serie">{insumo.nombre}</Link>
+        <small>{insumo.tipo}</small>
+      </th>
+      <td role="cell" className="ancha">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
+      <td role="cell" className="doble" data-th={departamento ? "Precio" : "Precio según el departamento"}>
+        <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small>hasta {cop(maximo)}</small>}
+      </td>
+      <td role="cell" data-th="Mes">{mesDeIso(mes)}</td>
+      {departamento
+        ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
+        : <td role="cell" data-th="Departamentos">{departamentos}</td>}
+    </tr>
+  );
+}
+
+/* Los filtros viven en la dirección: recargar, compartir o volver los conserva. */
+export default function PageInsumos() {
+  const listas = useConsulta("/api/insumos/filtros", undefined, RECORDAR);
+  const { tipos = [], departamentos = [] } = listas.datos ?? {};
+  const { direccion, filtros, aviso, listo, filtrar } = useFiltros({
+    tipo: { consulta: listas, cosa: "un tipo de insumo", opciones: tipos.map((t) => [t, t]) },
+    departamento: { consulta: listas, cosa: "un departamento", opciones: departamentos.map((d) => [d.id, d.nombre]) },
+  }, "precios recientes", ["buscar"]);
+  const [texto, escribir] = useBusqueda(filtros.buscar, filtrar);
+
+  const limite = direccion.get("limite") === String(MAXIMO) ? MAXIMO : PRIMEROS;
+  const consulta = useConsulta(listo && `/api/insumos?${new URLSearchParams({ ...filtros, limite })}`, undefined, RECORDAR);
+  /* Las columnas son las del filtro con que se pidieron los datos, no las del que se acaba de elegir. */
+  const visto = useAnterior({ datos: consulta.datos && { ...consulta.datos, departamento: filtros.departamento }, error: consulta.error });
+  const { conteo, filas, ultimo_mes: ultimoMes, departamento } = visto ?? {};
+  const filtrado = Object.keys(filtros).length > 0;
+  const quitar = () => { escribir(""); filtrar({ buscar: "", tipo: "", departamento: "" }); };
+
+  return (
+    <section className="section page-top">
+      <div className="container">
+        <SectionHead principal eyebrow="Precios" title="¿Cuánto cuestan los insumos?">
+          Fertilizantes, agroquímicos, herramientas, jornales y arriendos: el precio promedio en pesos que se reporta en cada
+          departamento. Abre uno para ver cómo ha cambiado mes a mes.
+        </SectionHead>
+        <SeccionesPrecios />
+
+        <div className="card prior-filtros precios-filtros" role="search" aria-label="Buscar insumos">
+          <div className="field">
+            <label htmlFor="in-buscar">Insumo</label>
+            <input id="in-buscar" type="search" autoComplete="off" maxLength={100} placeholder="Por ejemplo, urea"
+              value={texto} onChange={(e) => escribir(e.target.value)} />
+          </div>
+          <Filtro id="in-tipo" etiqueta="Tipo" todos="Todos los tipos" valor={filtros.tipo} opciones={tipos.map((t) => [t, t])}
+            onCambio={(tipo) => filtrar({ tipo })} />
+          <Filtro id="in-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
+            onCambio={(id) => filtrar({ departamento: id })} />
+          {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
+        </div>
+
+        {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
+        {!visto && <Estado consulta={consulta} cargando="Buscando insumos…" fallo="No pudimos cargar los insumos." />}
+        <div className="precios-resumen">
+          <p className="prior-balance" role="status">
+            {visto && (conteo > 0
+              ? <><strong>{plural(conteo, "insumo", "insumos")}</strong> con precio en el último año. El dato más reciente es de {mesDeIso(ultimoMes)}.</>
+              : filtrado ? "Ningún insumo con precio reciente cumple esos filtros. Prueba con otro nombre o quita alguno."
+                : "Todavía no hay precios de insumos cargados.")}
+          </p>
+          {conteo > 0 && <Descarga href={`/api/insumos?${new URLSearchParams({ ...filtros, formato: "csv" })}`} />}
+        </div>
+        {filas?.length > 0 && (
+          <>
+            <div className="card table-scroll" aria-busy={!consulta.datos}>
+              <table role="table" className="data-table compact al-borde fichas">
+                <caption className="solo-lector">Último precio en pesos de cada insumo</caption>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    {["Insumo", "Presentación", "Precio", "Mes del precio", departamento ? "En un año" : "Departamentos"]
+                      .map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">{filas.map((f) => <Fila key={f.insumo.id} f={f} departamento={departamento} />)}</tbody>
+              </table>
+            </div>
+            {conteo > filas.length && (
+              <p className="precios-mas">
+                <span>Se muestran {filas.length} de {plural(conteo, "insumo", "insumos")}.</span>
+                {limite < MAXIMO
+                  ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
+                  : <span>Usa los filtros o descarga la tabla completa.</span>}
+              </p>
+            )}
+            <p className="fine-print">
+              Son pesos de cada mes, sin descontar la inflación. Muchos insumos no se reportan todos los meses: de cada uno sale el
+              último dato, y no aparecen los que llevan más de un año sin precio.
+            </p>
+          </>
+        )}
+        <Source>Precios de insumos y factores de producción (SIPSA-I), DANE</Source>
+      </div>
+    </section>
+  );
+}

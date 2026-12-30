@@ -10,8 +10,8 @@ import { consultar } from "../lib/db.js";
 import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
-const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1", "/datos",
-  "/asistente", "/metodologia"];
+const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1",
+  "/precios/insumos", "/precios/insumos/serie?insumo=1", "/datos", "/asistente", "/metodologia"];
 /* Base migrada y sin datos. Sin DB_VACIA se crea con load.migrate, que necesita Python con requirements.txt, y se borra
    al terminar. */
 const PROPIA = !process.env.DB_VACIA;
@@ -400,6 +400,63 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
   await p.ir(web.datos.url + ruta("Ñame espino"));
   assert.match(await texto(p, "main"), /Solo hay un precio en este periodo[\s\S]*No hay pronóstico de este producto en este mercado/);
   await revisar(p, "serie de un solo precio");
+  await p.cerrar();
+});
+
+test("Insumos busca, filtra por departamento y abre la historia de cada uno", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  await pulsar(p, ".secciones a", "Insumos, jornales y arriendos");
+  await conDireccion(p, "/precios/insumos");
+  const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
+  assert.match(await texto(p, ".precios-resumen"), /^3 insumos con precio en el último año\. El dato más reciente es de noviembre de 2026\./);
+  assert.equal((await filas())[0], "Urea sintética Fertilizante bulto por 50 kilogramos $128.000 hasta $134.000 noviembre de 2026 2");
+  assert.match(await texto(p, "main"), /sin descontar la inflación/);
+  await revisar(p, "insumos");
+
+  await escribir(p, "#in-depto", "73");
+  await escribir(p, "#in-buscar", "sintetica");
+  await conDireccion(p, "/precios/insumos?buscar=sintetica&departamento=73");
+  assert.deepEqual(await filas(), ["Urea sintética Fertilizante bulto por 50 kilogramos $134.000 noviembre de 2026 ▲ Subió 9,8 %"]);
+  assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/insumos?buscar=sintetica&departamento=73&formato=csv");
+
+  await pulsar(p, ".enlace-serie", "Urea sintética");
+  assert.equal(await texto(p, "h1"), "Urea sintética");
+  assert.match((await texto(p, ".precio-hoy")).replace(/\s+/g, " "),
+    /^\$134\.000 Promedio de 8 precios en Tolima, noviembre de 2026 En un año ▲ Subió 9,8 % desde noviembre de 2025$/);
+  await p.evaluar(() => document.querySelector("[role=slider]").focus());
+  await p.tecla("Home");
+  assert.equal(await p.evaluar(() => document.querySelector("[role=slider]").getAttribute("aria-valuetext")), "enero de 2024: $100.000");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".movimientos li")].map((l) => l.innerText.replace(/\s+/g, " "))),
+    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000 $6.000 más que aquí"]);
+  await pulsar(p, ".movimientos a", "Quindío");
+  assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
+  await revisar(p, "un insumo con un solo precio");
+  await escribir(p, "#is-depto", "05");
+  assert.match(await texto(p, ".precio-hoy"), /Antioquia, junio de 2024[\s\S]*No hay precio del mismo mes del año anterior/);
+  await p.cerrar();
+});
+
+test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { skip: omitir }, async () => {
+  const lista = await fetch(`${web.datos.url}/api/insumos`).then((r) => r.json());
+  const id = lista.filas.find((f) => f.insumo.nombre.startsWith("Fumigadora")).insumo.id;
+  const p = await abrir("datos", `/precios/insumos/serie?insumo=${id}`, { ancho: 375, alto: 812 });
+  assert.match(await texto(p, "main"), /Hay precios de 1 departamento\. Elige uno para ver su historia\./);
+  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart")), null, "sin departamento no se elige uno por la persona");
+  await escribir(p, "#is-depto", "76");
+  await conDireccion(p, `/precios/insumos/serie?insumo=${id}&departamento=76`);
+  assert.equal(await p.evaluar(() => document.querySelector(".precio-chart path").getAttribute("d").match(/M/g).length), 3, "no une meses separados por más de medio año");
+  assert.match(await texto(p, "main"), /Ningún otro departamento reportó este insumo en el último año/);
+  await revisar(p, "insumo con nombre largo");
+  await p.ir(`${web.datos.url}/precios/insumos/serie?insumo=${id}&departamento=05`);
+  assert.match(await texto(p, "main"), /Ese departamento no ha reportado este insumo\. Elige otro de la lista\./);
+
+  for (const ruta of ["/precios/insumos/serie?insumo=999999", "/precios/insumos/serie", "/precios/insumos/serie?insumo=x"]) {
+    await p.ir(web.datos.url + ruta);
+    assert.equal(await texto(p, "h1"), "Precio de un insumo", ruta);
+    assert.equal(await p.evaluar(() => document.querySelector("main .btn-primary").getAttribute("href")), "/precios/insumos");
+  }
+  await p.ir(`${web.datos.url}/precios/insumos?tipo=Nada`);
+  assert.match(await texto(p, "[role=alert]"), /^El enlace no corresponde a un tipo de insumo con precios recientes\. Quitamos ese filtro\.$/);
   await p.cerrar();
 });
 

@@ -118,7 +118,8 @@ test("la entrada inválida es 400 y explica el motivo", async () => {
     "/api/prioridades?departamento=5", "/api/prioridades?departamento=73268", "/api/prioridades?cultivo=x", "/api/prioridades?anio=1999",
     "/api/prioridades?limite=0", "/api/prioridades?limite=101", "/api/precios?departamento=5", "/api/precios?orden=x", "/api/precios?limite=201",
     "/api/precios?mercado=x", `/api/precios?buscar=${"a".repeat(101)}`, "/api/precios?formato=xls", "/api/precios/serie?producto=1",
-    "/api/precios/serie?producto=1&mercado=1&dias=1", "/api/precios/informe?fecha=2026-02-30", "/api/precios/informe?fecha=ayer"]) {
+    "/api/precios/serie?producto=1&mercado=1&dias=1", "/api/precios/informe?fecha=2026-02-30", "/api/precios/informe?fecha=ayer",
+    "/api/insumos?departamento=5", "/api/insumos?limite=201", `/api/insumos?buscar=${"a".repeat(101)}`, "/api/insumos/serie", "/api/insumos/serie?insumo=x", "/api/insumos/serie?insumo=1&departamento=733"]) {
     assert.equal((await pedir(ruta)).estado, 400, ruta);
   }
 });
@@ -316,6 +317,45 @@ test("precios: el informe del día enlaza cada serie y el de otra fecha se puede
   assert.equal((await pedir("/api/precios/informe?fecha=2020-01-01")).cuerpo.informe, null);
 });
 
+const insumos = async (consulta = "") => (await pedir(`/api/insumos${consulta}`)).cuerpo;
+
+test("insumos: la lista trae el último precio en pesos de cada uno y se filtra por departamento", async () => {
+  const todos = await insumos();
+  assert.deepEqual([todos.ultimo_mes, todos.conteo], ["2026-11", 3], "el que lleva más de un año sin precio no sale");
+  assert.deepEqual(todos.filas.map((f) => [f.insumo.nombre.split(" ")[0], f.mes, f.departamentos, f.minimo, f.maximo, f.cambio_anual]), [
+    ["Urea", "2026-11", 2, 128000, 134000, null], ["Fumigadora", "2026-11", 1, 450000, 450000, null], ["Jornal", "2026-09", 1, 60000, 60000, null],
+  ]);
+  assert.deepEqual(todos.filas.map((f) => f.insumo.presentacion), ["bulto por 50 kilogramos", "unidad", null]);
+
+  const enTolima = await insumos("?departamento=73");
+  assert.deepEqual(enTolima.filas.map((f) => [f.insumo.tipo, f.minimo, f.maximo, f.cambio_anual]),
+    [["Fertilizante", 134000, 134000, { pct: 9.8, mes: "2025-11" }], ["Jornal", 60000, 60000, null]]);
+  assert.equal((await insumos("?buscar=SINTETICA%20bulto")).conteo, 1, "busca por palabras, sin tildes, en el nombre y la presentación");
+  assert.deepEqual([(await insumos("?tipo=jornal")).conteo, (await insumos("?tipo=Jornal")).conteo, (await insumos("?buscar=no%20existe")).conteo], [1, 1, 0]);
+  const pocos = await insumos("?limite=1");
+  assert.deepEqual([pocos.filas.length, pocos.conteo], [1, 3]);
+
+  const { tipos, departamentos } = (await pedir("/api/insumos/filtros")).cuerpo;
+  assert.deepEqual(tipos, ["Elemento agropecuario", "Fertilizante", "Jornal"]);
+  assert.deepEqual(departamentos.map((d) => d.nombre), ["Quindío", "Tolima", "Valle del Cauca"]);
+});
+
+test("insumos: la serie trae la historia de un departamento y lo compara con los demás", async () => {
+  const [{ insumo: { id } }] = (await insumos("?buscar=urea")).filas;
+  const serie = async (departamento) => (await pedir(`/api/insumos/serie?insumo=${id}&departamento=${departamento}`)).cuerpo;
+  const tolima = await serie("73");
+  assert.deepEqual([tolima.serie.length, tolima.serie[0], tolima.recorte_meses], [35, { mes: "2024-01", precio: 100000, marcas: 8 }, null]);
+  assert.deepEqual(tolima.ultimo, { departamento: { id: "73", nombre: "Tolima" }, mes: "2026-11", precio: 134000, marcas: 8, cambio_anual: { pct: 9.8, mes: "2025-11" } });
+  assert.deepEqual(tolima.comparacion.map((c) => [c.departamento.nombre, c.mes, c.precio]),
+    [["Quindío", "2026-11", 128000], ["Tolima", "2026-11", 134000], ["Valle del Cauca", "2026-09", 140000]]);
+  assert.deepEqual(tolima.departamentos.map((d) => d.nombre), ["Antioquia", "Quindío", "Tolima", "Valle del Cauca"]);
+
+  const sinElegir = await serie("");
+  assert.deepEqual([sinElegir.ultimo, sinElegir.serie, sinElegir.comparacion.length], [null, [], 3]);
+  assert.equal((await serie("08")).ultimo, null);
+  assert.equal((await pedir("/api/insumos/serie?insumo=999999")).cuerpo.sin_datos, true);
+});
+
 test("el CSV abre bien en Excel en español y trae toda la tabla, no solo lo que se ve", async () => {
   const descargar = async (ruta) => {
     const r = await fetch(web.url + ruta);
@@ -335,6 +375,13 @@ test("el CSV abre bien en Excel en español y trae toda la tabla, no solo lo que
   assert.equal(lista.length, 1 + 8);
   assert.match(lista[0], /^Producto;Grupo;Mercado;Departamento;Fecha del precio;Precio mayorista \(COP\/kg\);/);
   assert.match(lista[5], /^Papa parda;Tubérculos, raíces y plátanos;Central sintética;Tolima;\d{4}-\d\d-\d\d;2200;1980;2420;10;/);
+
+  const deInsumos = await descargar("/api/insumos?limite=1&departamento=73&formato=csv");
+  assert.deepEqual(deInsumos.slice(1), ["Urea sintética;bulto por 50 kilogramos;Fertilizante;2026-11;Tolima;1;134000;134000;9,8;SIPSA-I, DANE",
+    "Jornal agrícola, sin alimentación;;Jornal;2026-09;Tolima;1;60000;60000;;SIPSA-I, DANE"]);
+  const [{ insumo: { id } }] = (await insumos("?buscar=urea")).filas;
+  assert.equal((await descargar(`/api/insumos/serie?insumo=${id}&formato=csv`)).length, 1 + 35 + 1 + 7 + 6, "sin departamento trae la historia de todos");
+  assert.equal((await descargar(`/api/insumos/serie?insumo=${id}&departamento=63&formato=csv`)).length, 1 + 1);
 
   const { filas: [papa] } = await precios("?departamento=73&buscar=papa");
   const serie = await descargar(`/api/precios/serie?producto=${papa.producto.id}&mercado=${papa.mercado.id}&dias=7&formato=csv`);
@@ -359,7 +406,8 @@ test("si PostgreSQL cae responde 503 y se recupera sin reiniciar la web", async 
   bd.cortar();
   try {
     await cumpleEjemplo("prediccion-falla-bd.json");
-    for (const ruta of ["/api/prioridades", "/api/estado", "/api/precios", "/api/precios/serie?producto=1&mercado=1", "/api/precios?formato=csv", "/api/prioridades?formato=csv"]) {
+    for (const ruta of ["/api/prioridades", "/api/estado", "/api/precios", "/api/precios/serie?producto=1&mercado=1", "/api/precios?formato=csv", "/api/prioridades?formato=csv",
+      "/api/insumos", "/api/insumos/filtros", "/api/insumos/serie?insumo=1"]) {
       assert.equal((await pedir(ruta)).estado, 503, ruta);
     }
     const catalogo = await pedir("/api/catalogo");

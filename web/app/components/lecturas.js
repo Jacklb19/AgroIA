@@ -17,6 +17,9 @@ export const numero = (v) => (v == null ? "—" : Number(v).toLocaleString("es-C
 /* (2026, 10) → "octubre de 2026" */
 export const mesDe = (anio, mes) => mesLargo.format(new Date(Date.UTC(anio, mes - 1)));
 
+/* "2026-10" o "2026-10-01" → "octubre de 2026" */
+export const mesDeIso = (iso) => mesDe(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)));
+
 /* "2026-08-28" → "28 de agosto de 2026"; null si no es una fecha real. */
 export function fechaDe(iso) {
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso) : null;

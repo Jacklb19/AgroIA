@@ -4,6 +4,11 @@ import { dirname, join, relative, sep } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { types } from "pg";
 
+/* Meses de historia que lleva la copia de las tablas más grandes, contados desde su último dato: con todo, no cabría en el
+   despliegue. `recorte` dice cuántos son, para avisarlo en la página, o null si se lee la base completa. */
+export const MESES_EN_COPIA = { precios: 13, insumos: 36 };
+export const recorte = (tabla) => (process.env.DB_COPIA ? MESES_EN_COPIA[tabla] : null);
+
 /* Copia de la base dentro de la propia web, para publicar la demo sin un servidor PostgreSQL: DB_COPIA es la ruta del
    archivo que crea scripts/crear-copia.mjs. Formato: una línea JSON con [ruta, tamaño] de cada archivo y, después, los
    archivos seguidos; todo en gzip. Una carpeta vacía tiene tamaño -1. */
