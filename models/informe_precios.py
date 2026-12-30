@@ -12,7 +12,9 @@ from sqlalchemy import text
 logger = logging.getLogger(__name__)
 
 HISTORIA = 45               # días que se consultan
-DIAS_ANTERIOR = 5           # el precio anterior puede ser de antes de un puente, pero no más viejo
+# Con qué precio se compara el del día, en días hacia atrás. Son los mismos de HACE_UN_DIA y HACE_UNA_SEMANA en web/lib/precios.js:
+# hay mercados que reportan una vez por semana.
+ANTERIOR, SEMANA = (1, 7), (7, 14)
 SERIE_ACTIVA = 30           # días sin reportar para dejar de contar una serie
 MAYORES = 8
 MERCADOS_BRECHA = 3
@@ -80,7 +82,7 @@ def calcular_informe(df: pd.DataFrame, fecha: date) -> dict:
     if hoy.empty:
         return informe | {lista: [] for lista in LISTAS}
 
-    hoy = hoy.join(_ultimo(df, dia, 1, DIAS_ANTERIOR, "anterior"), on=SERIE).join(_ultimo(df, dia, 7, 14, "hace_7d"), on=SERIE)
+    hoy = hoy.join(_ultimo(df, dia, *ANTERIOR, "anterior"), on=SERIE).join(_ultimo(df, dia, *SEMANA, "hace_7d"), on=SERIE)
     hoy = hoy.assign(dia_pct=(hoy["precio_prom_kg"] / hoy["anterior"] - 1) * 100, semana_pct=(hoy["precio_prom_kg"] / hoy["hace_7d"] - 1) * 100)
     return informe | {
         "mayores_subidas_dia": _mayores(hoy, "dia_pct", "anterior", True), "mayores_bajadas_dia": _mayores(hoy, "dia_pct", "anterior", False),
