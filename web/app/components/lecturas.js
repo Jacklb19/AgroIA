@@ -135,7 +135,7 @@ export function sobreRepetidas(metricas) {
 
 /* Qué dice el pronóstico de precios, sin prometer más de lo que sabe el modelo. `precio` es el último reportado. */
 export function lecturaPronostico(pronostico, precio) {
-  if (!pronostico) return "No hay pronóstico de este producto en este mercado: hacen falta más días con precio.";
+  if (!pronostico) return "No hay pronóstico de este producto en este mercado: hacen falta más días con precio, o precios más recientes.";
   const { dias, vence } = pronostico;
   if (!dias.length) return `El último pronóstico llegaba hasta el ${fechaDe(vence)}, que ya pasó. El siguiente sale con el próximo boletín.`;
   const dia = dias.findLast((d) => !d.sin_cambio);

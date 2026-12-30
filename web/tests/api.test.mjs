@@ -306,6 +306,12 @@ test("precios: la serie trae la historia pedida y el pronóstico, y dice cuándo
   const sinModelo = (await serie(tomate)).pronostico;
   assert.ok(sinModelo.modelo_desde === null && sinModelo.dias.every((d) => d.sin_cambio && d.confianza === "baja"));
   assert.equal((await serie(name)).pronostico, null);
+
+  /* Una serie que se dejó de reportar no vuelve viejo el boletín. */
+  const [{ id_producto: uchuva }] = await consultar("SELECT id_producto FROM dim_producto_precio WHERE nombre = 'Uchuva'");
+  const parada = await serie({ producto: { id: uchuva }, mercado: papa.mercado });
+  assert.deepEqual([parada.dias_sin_reportar, parada.actualizacion], [60, s.actualizacion]);
+  assert.deepEqual([s.dias_sin_reportar, s.actualizacion.fecha, s.actualizacion.atrasado], [0, papa.fecha, false]);
   assert.equal((await pedir("/api/precios/serie?producto=1&mercado=999999")).cuerpo.sin_datos, true);
 });
 

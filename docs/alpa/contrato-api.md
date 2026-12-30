@@ -94,7 +94,8 @@ Precio por kilo en pesos en las centrales de abastos (SIPSA, DANE). **Es el prec
 | `fecha`, `precio`, `minimo`, `maximo` | el día del dato, su promedio y su rango; `minimo` y `maximo` son `null` si el DANE no los publicó |
 | `cambio_dia`, `cambio_semana`, `cambio_mes` | `{ pct, fecha }` frente al último precio de los 7 días anteriores, de hace 7 a 14 días y de hace 30 a 45. Fuera de esos plazos es `null`: ya no sería un cambio del día, la semana o el mes |
 | `informe.por_confirmar[]` | todos los precios muy alejados de `promedio_45d`, el promedio de los 45 días anteriores en ese mercado, del más alejado al menos. La página muestra diez y dice cuántos son |
-| `actualizacion` | `{ fecha, dias_habiles, atrasado }`: día del último precio y si pasaron más de tres días hábiles. No descuenta festivos, y por eso admite tres |
+| `actualizacion` | `{ fecha, dias_habiles, atrasado }`: día del último boletín, de cualquier producto y mercado, y si pasaron más de tres días hábiles. No descuenta festivos, y por eso admite tres |
+| `dias_sin_reportar` | en la serie, cuántos días van desde su último precio hasta el último boletín. Con más de 7, la página dice que ese mercado dejó de reportar ese producto |
 | `pronostico.dias[]` | hasta diez días de lunes a viernes, sin el 1 de enero, el 25 de diciembre ni el jueves y viernes santos: `precio`, `low` y `high`, `confianza` y `sin_cambio` |
 | `pronostico.modelo_desde` | desde qué día hábil se usa el modelo con ese producto; `null` si nunca. Los días anteriores repiten el último precio |
 | `pronostico.prueba` | cómo le fue en las pruebas a lo que se publica: `error_pct` frente a `sin_cambio_pct`, que es el de repetir siempre el último precio, y `dentro_del_rango_pct`. El rango busca contener el precio 8 de cada 10 veces; cuántas lo logró sale de aquí, nunca de un texto fijo |

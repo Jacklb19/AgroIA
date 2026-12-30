@@ -413,6 +413,14 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
   await p.ir(web.datos.url + ruta("Ñame espino"));
   assert.match(await texto(p, "main"), /Solo hay un precio en este periodo[\s\S]*No hay pronóstico de este producto en este mercado/);
   await revisar(p, "serie de un solo precio");
+
+  /* La uchuva dejó de reportarse hace dos meses: se dice de ese mercado, no del boletín. */
+  const [{ id_producto: uchuva }] = await consultar("SELECT id_producto FROM dim_producto_precio WHERE nombre = 'Uchuva'");
+  await p.ir(`${web.datos.url}/precios/serie?producto=${uchuva}&mercado=${filas[0].mercado.id}`);
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".notice-bar").length), 1);
+  assert.match(await texto(p, ".notice-bar"),
+    /^Este mercado no reporta este producto desde el \d+ de \w+ de \d{4}\. El último boletín es del \d+ de \w+ de \d{4}\.$/);
+  await revisar(p, "serie que se dejó de reportar");
   await p.cerrar();
 });
 

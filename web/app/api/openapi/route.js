@@ -233,9 +233,10 @@ const SPEC = {
         "200": conCsv("La serie, o sin_datos: true si ese mercado no reporta ese producto", uno(
           objeto({
             fromDB: DE_BD, ultimo: ref("Precio"), actualizacion: ref("Actualizacion"),
+            dias_sin_reportar: { ...entero, minimum: 0, description: "Días entre el último precio de esta serie y el último boletín; 0 si salió en él" },
             desde: { ...DIA_PRECIO, description: "Primer precio que hay de esa serie" }, recorte_meses: RECORTE,
             serie: lista(objeto({ fecha: DIA_PRECIO, precio: numero, minimo: nulo(numero), maximo: nulo(numero) })),
-            pronostico: { ...oNulo(ref("PronosticoPrecio")), description: "null si a la serie le faltan días con precio para pronosticarla" },
+            pronostico: { ...oNulo(ref("PronosticoPrecio")), description: "null si a la serie le faltan días con precio, o precios recientes, para pronosticarla" },
           }),
           objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
         )),
@@ -403,7 +404,7 @@ const SPEC = {
     CambioAnual: { ...oNulo(objeto({ pct: numero, mes: MES })), description: "Frente al mismo mes del año anterior; null sin ese dato o sin departamento" },
     Actualizacion: {
       ...oNulo(objeto({
-        fecha: { ...DIA_PRECIO, description: "Día del último precio" }, dias_habiles: { ...entero, description: "Días de lunes a viernes desde entonces, sin descontar festivos" },
+        fecha: { ...DIA_PRECIO, description: "Día del último boletín cargado, de cualquier producto y mercado" }, dias_habiles: { ...entero, description: "Días de lunes a viernes desde entonces, sin descontar festivos" },
         atrasado: { ...booleano, description: "true si pasaron más de tres" },
       })),
       description: "De cuándo son los precios; null si no hay",

@@ -87,13 +87,12 @@ export function Recorte({ meses }) {
   return meses ? <>Esta versión de la página solo guarda los últimos {meses} meses.</> : null;
 }
 
+export function Aviso({ children }) {
+  return <p className="notice-bar info"><Icon.alert size={16} /><span>{children}</span></p>;
+}
+
 /* De cuándo son los precios; si el boletín está atrasado, también qué hacer. */
 export function Boletin({ actualizacion }) {
   if (!actualizacion?.atrasado) return null;
-  return (
-    <p className="notice-bar info">
-      <Icon.alert size={16} />
-      <span>El último boletín cargado es del {fechaDe(actualizacion.fecha)} y ya pasaron {actualizacion.dias_habiles} días hábiles. Confirma el precio antes de decidir.</span>
-    </p>
-  );
+  return <Aviso>El último boletín cargado es del {fechaDe(actualizacion.fecha)} y ya pasaron {actualizacion.dias_habiles} días hábiles. Confirma el precio antes de decidir.</Aviso>;
 }

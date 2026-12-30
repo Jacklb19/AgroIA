@@ -81,10 +81,12 @@ BEGIN
     -- El boletín en Excel no trae mínimo ni máximo.
     UPDATE fact_precio_diario f SET fuente = 'excel', precio_min_kg = NULL, precio_max_kg = NULL
     FROM dim_producto_precio p WHERE p.id_producto = f.id_producto AND p.nombre_normalizado = 'TOMATE CHONTO' AND f.fecha = ultimo;
-    -- Ñame: un solo dato, sin con qué compararlo. Uchuva: dejó de reportarse hace dos meses.
+    -- Ñame: un solo dato, sin con qué compararlo. Uchuva: se reportaba cada semana, estuvo 26 días sin precio y dejó de reportarse hace dos meses.
     INSERT INTO fact_precio_diario (id_central, id_producto, fecha, precio_prom_kg, precio_min_kg, precio_max_kg)
-    SELECT c.id_central, p.id_producto, CASE p.nombre_normalizado WHEN 'UCHUVA' THEN ultimo - 60 ELSE antes END, 3000, 2800, 3100
-    FROM dim_central_abastos c, dim_producto_precio p WHERE c.id_departamento = '73' AND p.nombre_normalizado IN ('NAME ESPINO', 'UCHUVA');
+    SELECT c.id_central, p.id_producto, v.fecha, 3000, 2800, 3100
+    FROM (VALUES ('NAME ESPINO', antes), ('UCHUVA', ultimo - 60), ('UCHUVA', ultimo - 67), ('UCHUVA', ultimo - 74), ('UCHUVA', ultimo - 100),
+                 ('UCHUVA', ultimo - 107)) AS v(clave, fecha)
+    JOIN dim_producto_precio p ON p.nombre_normalizado = v.clave CROSS JOIN dim_central_abastos c WHERE c.id_departamento = '73';
 
     INSERT INTO model_version (nombre_modelo, fecha_entrenamiento, activo, ejecucion, metricas_json)
     SELECT 'xgboost_precio_diario', NOW(), TRUE, 'precios_prueba',
