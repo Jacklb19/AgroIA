@@ -34,11 +34,11 @@ test("el pronóstico del precio no promete más de lo que sabe el modelo", () =>
   assert.match(lee([dia("2027-01-13", 2000, true)]), /^No pronosticamos un cambio: .*entre \$1\.800 y \$2\.200\.$/);
   assert.equal(fechaCorta("2026-12-05"), "5 dic 2026");
 
-  const prueba = { error_pct: 11.6, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 };
+  const prueba = { error_pct: 11.63, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 };
   const [rango, error] = lecturaPrueba(prueba);
-  assert.equal(rango, "El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró 7 de cada 10 (68,4 %).");
-  assert.match(error, /se equivocó en promedio 11,6 % y repetir siempre el último precio, 12 %: la mejora es pequeña, del 3,1 %\.$/);
-  assert.match(lecturaPrueba({ ...prueba, dentro_del_rango_pct: 79 })[0], /lo logró \(79 %\)/);
+  assert.equal(rango, "El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró 7 de cada 10 (68,4\u00a0%).");
+  assert.match(error, /se equivocó en promedio 11,63\s% y repetir siempre el último precio, 12,00\s%: la mejora es pequeña, del 3,1\s%\.$/);
+  assert.match(lecturaPrueba({ ...prueba, dentro_del_rango_pct: 79 })[0], /lo logró \(79\s%\)/);
   assert.match(lecturaPrueba({ ...prueba, mejora_pct: -1 })[1], /no lo mejora\.$/);
   assert.equal(lecturaPrueba({ ...prueba, dentro_del_rango_pct: null }).length, 1);
   assert.deepEqual(lecturaPrueba(null), []);

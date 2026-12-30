@@ -374,8 +374,8 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
   const p = await abrir("datos", ruta("Papa parda"), { ancho: 375, alto: 812 });
   assert.match(await texto(p, ".precio-hoy"), /^\$2\.200 por kilo[\s\S]*entre \$1\.980 y \$2\.420 ese día/);
   assert.match(await texto(p, ".precio-detalle"), /se espera cerca de \$2\.300 por kilo, entre \$1\.840 y \$2\.760\. Ese rango incluye el último precio/);
-  assert.match(await texto(p, ".precio-notas"), /usamos el modelo desde el día 3[\s\S]*lo logró 7 de cada 10 \(68,4 %\)[\s\S]*la mejora es pequeña, del 3,1 %/);
-  assert.match(await texto(p, ".precio-detalle"), /Con este producto, el modelo se equivocó en promedio 8,1 % y suponer que no cambia, 10,4 %/);
+  assert.match(await texto(p, ".precio-notas"), /usamos el modelo desde el día 3[\s\S]*lo logró 7 de cada 10 \(68,4\s%\)[\s\S]*la mejora es pequeña, del 3,1\s%/);
+  assert.match(await texto(p, ".precio-detalle"), /Con este producto, el modelo se equivocó en promedio 8,1\s% y suponer que no cambia, 10,4\s%/);
 
   await p.evaluar(() => document.querySelector("[role=slider]").focus());
   const leido = () => p.evaluar(() => [document.querySelector("[role=slider]").getAttribute("aria-valuetext"), document.querySelector(".precio-lectura")?.innerText ?? ""]);

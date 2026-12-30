@@ -281,7 +281,7 @@ test("precios: la serie trae la historia pedida y el pronóstico, y dice cuándo
   assert.ok(s.serie.length >= 20 && s.serie.length <= 23 && s.desde < s.serie[0].fecha);
   assert.deepEqual(s.serie.at(-1), { fecha: papa.fecha, precio: 2200, minimo: 1980, maximo: 2420 });
   assert.deepEqual(s.pronostico.error, { modelo_pct: 8.1, sin_cambio_pct: 10.4, n: 400 });
-  assert.deepEqual(s.pronostico.prueba, { error_pct: 11.6, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 });
+  assert.deepEqual(s.pronostico.prueba, { error_pct: 11.63, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 });
   assert.deepEqual(s.pronostico.dias.map((d) => d.dia_habil), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(s.pronostico.dias[9], { fecha: s.pronostico.vence, dia_habil: 10, precio: 2300, low: 1840, high: 2760, confianza: "media", sin_cambio: false });
   assert.equal(s.pronostico.modelo_desde, 3);

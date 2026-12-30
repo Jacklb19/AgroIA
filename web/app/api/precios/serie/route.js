@@ -27,7 +27,7 @@ const SQL = `
 function pronosticoDe(dias, metricas) {
   if (!dias?.length) return null;
   const hoy = hoyEnColombia();
-  const pct = (v) => (v == null ? null : redondear(v * 100, 1));
+  const pct = (v, decimales = 1) => (v == null ? null : redondear(v * 100, decimales));
   const { producto, publicado } = metricas ?? {};
   return {
     vence: dias.at(-1).fecha,
@@ -35,7 +35,7 @@ function pronosticoDe(dias, metricas) {
     error: producto?.mae_modelo == null || producto.mae_naive == null ? null
       : { modelo_pct: pct(producto.mae_modelo), sin_cambio_pct: pct(producto.mae_naive), n: producto.n },
     prueba: publicado?.mae_log_publicado == null || publicado.mae_log_naive == null ? null : {
-      error_pct: pct(publicado.mae_log_publicado), sin_cambio_pct: pct(publicado.mae_log_naive), mejora_pct: pct(publicado.mejora),
+      error_pct: pct(publicado.mae_log_publicado, 2), sin_cambio_pct: pct(publicado.mae_log_naive, 2), mejora_pct: pct(publicado.mejora),
       dentro_del_rango_pct: pct(publicado.cobertura_p10_p90), n: publicado.n,
     },
     dias: dias.filter((d) => d.fecha >= hoy).map((d) => ({

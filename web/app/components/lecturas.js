@@ -149,10 +149,10 @@ export function lecturaPrueba(prueba) {
   if (!prueba) return [];
   const { error_pct: error, sin_cambio_pct: repetir, mejora_pct: mejora, dentro_del_rango_pct: dentro } = prueba;
   const veces = dentro == null ? null : Math.round(dentro / 10);
-  const balance = mejora > 5 ? `mejora un ${numero(mejora)} %` : mejora > 0 ? `la mejora es pequeña, del ${numero(mejora)} %` : "no lo mejora";
+  const balance = mejora > 5 ? `mejora un ${numero(mejora)}\u00a0%` : mejora > 0 ? `la mejora es pequeña, del ${numero(mejora)}\u00a0%` : "no lo mejora";
   return [
-    veces != null && `El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró ${veces === 8 ? "" : `${veces} de cada 10 `}(${numero(dentro)} %).`,
-    `En las pruebas con todos los productos, lo que publicamos se equivocó en promedio ${numero(error)} % y repetir siempre el último precio, ${numero(repetir)} %: ${balance}.`,
+    veces != null && `El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró ${veces === 8 ? "" : `${veces} de cada 10 `}(${numero(dentro)}\u00a0%).`,
+    `En las pruebas con todos los productos, lo que publicamos se equivocó en promedio ${fmtNum(error, 2)}\u00a0% y repetir siempre el último precio, ${fmtNum(repetir, 2)}\u00a0%: ${balance}.`,
   ].filter(Boolean);
 }
 

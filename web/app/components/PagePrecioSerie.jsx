@@ -42,9 +42,11 @@ function Pronostico({ pronostico, precio }) {
             </div>
             <h3 className="mini-title spaced">Qué tanto confiar</h3>
             <ul className="precio-notas">
-              <li>Con confianza baja, el modelo no acierta más que suponer que el precio no cambia: ahí no hay pronóstico propio y repetimos el último precio.</li>
-              {desde > 1 && <li>Con este producto usamos el modelo desde el día {desde}: para los días más cercanos no acierta más que el último precio.</li>}
-              {error && <li>Con este producto, el modelo se equivocó en promedio {numero(error.modelo_pct)} % y suponer que no cambia, {numero(error.sin_cambio_pct)} %.</li>}
+              <li>
+                Con confianza baja, el modelo no acierta más que suponer que el precio no cambia: ahí no hay pronóstico propio y repetimos el último precio.
+                {desde > 1 && ` Con este producto pasa en los días más cercanos, y usamos el modelo desde el día ${desde}.`}
+              </li>
+              {error && <li>Con este producto, el modelo se equivocó en promedio {numero(error.modelo_pct)}&nbsp;% y suponer que no cambia, {numero(error.sin_cambio_pct)}&nbsp;%.</li>}
               {lecturaPrueba(prueba).map((frase) => <li key={frase}>{frase}</li>)}
               <li>Son días de lunes a viernes. Solo se saltan el 1 de enero, el 25 de diciembre y el jueves y viernes santos.</li>
             </ul>
