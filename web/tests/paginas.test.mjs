@@ -475,6 +475,14 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await p.cerrar();
 });
 
+test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
+    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos", "1"],
+  ]);
+  await p.cerrar();
+});
+
 test("un insumo pide elegir departamento, y un enlace equivocado lo dice", { skip: omitir }, async () => {
   const lista = await fetch(`${web.datos.url}/api/insumos`).then((r) => r.json());
   const id = lista.filas.find((f) => f.insumo.nombre.startsWith("Fumigadora")).insumo.id;

@@ -20,7 +20,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
         <Link href={rutaInsumo(insumo.id, departamento)} className="enlace-serie">{insumo.nombre}</Link>
         <small>{insumo.tipo}</small>
       </th>
-      <td role="cell" className="ancha">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
+      <td role="cell" className="ancha" data-th="Presentación">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
       <td role="cell" className="doble" data-th={departamento ? "Precio" : "Precio según el departamento"}>
         <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small>hasta {cop(maximo)}</small>}
       </td>
