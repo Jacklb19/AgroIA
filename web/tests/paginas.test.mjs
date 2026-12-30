@@ -84,11 +84,15 @@ const escribir = async (p, selector, valor) => {
 };
 
 /* Reglas WCAG 2.2 A y AA que axe puede comprobar solo: contraste, nombres, roles, tablas, idioma… Se carga por el protocolo
-   del navegador, porque la CSP de la web no deja insertar scripts. */
+   del navegador, porque la CSP de la web no deja insertar scripts. Mide desde arriba: a media página la barra fija tapa parte
+   de un enlace y axe lo toma por uno demasiado pequeño, según la letra de cada sistema. */
 async function accesibilidad(p) {
   await p.cdp("Runtime.evaluate", { expression: axe.source });
   return p.evaluar(async () => {
+    const lugar = window.scrollY;
+    window.scrollTo({ top: 0, behavior: "instant" });
     const { violations } = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"], resultTypes: ["violations"] });
+    window.scrollTo({ top: lugar, behavior: "instant" });
     return violations.map((v) => `${v.id}: ${v.help} → ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} (${n.any[0]?.message ?? n.failureSummary})`).join(" | ")}`);
   });
 }
