@@ -208,13 +208,14 @@ def probar_lo_publicado(casos: pd.DataFrame) -> dict | None:
         corte = casos[casos["corte"] == k].reset_index(drop=True)
         d = decidir(_aprender(casos[casos["corte"] < k]), corte)
         error = corte["error"].where(d["con_modelo"], corte["cambio"])
-        partes.append(pd.DataFrame({"error": error, "cambio": corte["cambio"], "dentro": error.between(d["p10"], d["p90"]), **d[["con_modelo"]]}))
+        partes.append(pd.DataFrame({"h": corte["h"], "mae_log_publicado": error.abs(), "mae_log_naive": corte["cambio"].abs(),
+                                    "cobertura_p10_p90": error.between(d["p10"], d["p90"]), "parte_con_modelo": d["con_modelo"]}))
     if not partes:
         return None
     t = pd.concat(partes)
-    publicado, naive = t["error"].abs().mean(), t["cambio"].abs().mean()
-    return {"n": len(t), "mae_log_publicado": float(publicado), "mae_log_naive": float(naive), "mejora": float(1 - publicado / naive),
-            "parte_con_modelo": float(t["con_modelo"].mean()), "cobertura_p10_p90": float(t["dentro"].mean())}
+    total = t.drop(columns="h").mean().to_dict()
+    return {"n": len(t), **total, "mejora": 1 - total["mae_log_publicado"] / total["mae_log_naive"],
+            "por_horizonte": t.groupby("h").mean().reset_index().to_dict("records")}
 
 
 def decidir(aprendido: dict, casos: pd.DataFrame) -> pd.DataFrame:

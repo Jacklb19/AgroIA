@@ -85,6 +85,8 @@ def test_lo_publicado_se_prueba_con_casos_que_no_sirvieron_para_decidir(monkeypa
     monkeypatch.setattr(tf, "MIN_CASOS", 1)
     casos = pd.DataFrame({"h": 1, "id_producto": 10, "corte": [0, 1, 2], "cambio": 0.1, "error": [0.01, -0.01, 0.3]})
     prueba = tf.probar_lo_publicado(casos)
+    dia, = prueba.pop("por_horizonte")
+    assert dia.pop("h") == 1 and dia == pytest.approx({c: prueba[c] for c in dia}) and len(dia) == 4
     assert prueba == pytest.approx({"n": 2, "mae_log_publicado": 0.155, "mae_log_naive": 0.1, "mejora": -0.55, "parte_con_modelo": 1,
                                     "cobertura_p10_p90": 0.0})
     assert tf.probar_lo_publicado(casos.head(1)) is None
