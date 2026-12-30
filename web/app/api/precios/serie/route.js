@@ -2,6 +2,7 @@ import { CACHE_5_MIN, entero, parametros, quiereCsv, redondear, ruta } from "@/l
 import { recorte } from "@/lib/copia";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
+import { ErrorEntrada } from "@/lib/errores";
 import { HACE_UNA_SEMANA, HACE_UN_DIA, HACE_UN_MES, ULTIMO_BOLETIN, actualizacion, hoyEnColombia, pesos, precioDe } from "@/lib/precios";
 
 /* $1 = producto, $2 = mercado, $3 = días de historia, contados desde el último precio. Las métricas son las del modelo de
@@ -57,7 +58,11 @@ export const GET = ruta("precios_serie", async (request) => {
   const enCsv = quiereCsv(q);
 
   const [r] = await consultarSiExiste(SQL, [producto, mercado, dias]);
-  if (!r) return { fromDB: true, sin_datos: true, motivo: "No hay precios de ese producto en ese mercado." };
+  if (!r) {
+    const motivo = "No hay precios de ese producto en ese mercado.";
+    if (enCsv) throw new ErrorEntrada(motivo, 404);     // no hay archivo que entregar
+    return { fromDB: true, sin_datos: true, motivo };
+  }
   const ultimo = precioDe(r.ultimo);
   const serie = r.serie.map((s) => ({ fecha: s.fecha, precio: pesos(s.precio), minimo: pesos(s.minimo), maximo: pesos(s.maximo) }));
   const pronostico = pronosticoDe(r.pronostico, r.metricas);

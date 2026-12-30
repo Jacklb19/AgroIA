@@ -2,6 +2,7 @@ import { CACHE_5_MIN, codigoDepartamento, entero, parametros, quiereCsv, ruta } 
 import { recorte } from "@/lib/copia";
 import { descargaCsv } from "@/lib/csv";
 import { consultarSiExiste } from "@/lib/db";
+import { ErrorEntrada } from "@/lib/errores";
 import { DEPARTAMENTOS, MESES_ACTIVO, cambioAnual, departamentoDe, insumoDe } from "@/lib/insumos";
 import { SIN_TILDES, pesos } from "@/lib/precios";
 
@@ -36,9 +37,10 @@ export const GET = ruta("insumos_serie", async (request) => {
   const enCsv = quiereCsv(q);
 
   const [r] = await consultarSiExiste(SQL, [id, departamento, enCsv && !departamento]);
+  const serie = r?.serie ?? [];
+  if (enCsv && !serie.length) throw new ErrorEntrada(`No hay precios de ese insumo${r ? " en ese departamento" : ""}.`, 404);     // no hay archivo que entregar
   if (!r) return { fromDB: true, sin_datos: true, motivo: "No hay precios de ese insumo." };
   const insumo = insumoDe(r.insumo);
-  const serie = r.serie ?? [];
   if (enCsv) {
     return descargaCsv(`alpa-insumo-${id}${departamento ? `-${departamento}` : ""}`, COLUMNAS, serie.map((s) => [
       insumo.nombre, insumo.presentacion, insumo.tipo, departamentoDe(s).nombre, s.mes, pesos(s.precio), s.marcas, "SIPSA-I, DANE",

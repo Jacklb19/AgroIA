@@ -36,6 +36,7 @@ const conCsv = (description, schema) => ({ description, content: { ...json(schem
 const FORMATO = q("formato", "csv: descarga la tabla en un archivo que Excel abre en español", { ...texto, enum: ["json", "csv"], default: "json" });
 const ERROR = {
   "400": con("Entrada inválida: el mensaje dice qué corregir", ref("Error")),
+  "404": con("Con formato=csv, no hay precios con los que hacer el archivo", ref("Error")),
   "413": con("El cuerpo de la petición es demasiado grande", ref("Error")),
   "500": con("Fallo interno", ref("Error")),
   "503": con("PostgreSQL no disponible", ref("Error")),
@@ -240,7 +241,7 @@ const SPEC = {
           }),
           objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
         )),
-        ...errores("400"),
+        ...errores("400", "404"),
       },
     } },
     "/insumos": { get: {
@@ -279,7 +280,7 @@ const SPEC = {
           }),
           objeto({ fromDB: DE_BD, sin_datos: cierto, motivo: texto }),
         )),
-        ...errores("400"),
+        ...errores("400", "404"),
       },
     } },
     "/precios/informe": { get: {

@@ -129,7 +129,7 @@ Son pesos de cada mes, sin descontar la inflación, y la interfaz lo dice. Un in
 
 ## Tablas para Excel: `?formato=csv`
 
-`/api/prioridades`, `/api/precios`, `/api/precios/serie`, `/api/insumos` y `/api/insumos/serie` entregan con `formato=csv` la misma tabla en un archivo, con el mismo filtro y sin límite de filas. Lleva punto y coma entre columnas, coma decimal y marca BOM: así Excel en español la abre bien. Un texto que empieza por `=`, `+`, `-` o `@` sale con un apóstrofo delante para que no se ejecute como fórmula.
+`/api/prioridades`, `/api/precios`, `/api/precios/serie`, `/api/insumos` y `/api/insumos/serie` entregan con `formato=csv` la misma tabla en un archivo, con el mismo filtro y sin límite de filas. Lleva punto y coma entre columnas, coma decimal y marca BOM: así Excel en español la abre bien. Un texto que empieza por `=`, `+`, `-` o `@` sale con un apóstrofo delante para que no se ejecute como fórmula. Si se pide el archivo de una serie que no existe, la respuesta es 404 con `{ error }`.
 
 ## Otras rutas
 

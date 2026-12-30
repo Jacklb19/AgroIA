@@ -333,6 +333,18 @@ test("precios: el informe del día enlaza cada serie y el de otra fecha se puede
   assert.equal((await pedir("/api/precios/informe?fecha=2020-01-01")).cuerpo.informe, null);
 });
 
+test("el archivo de una serie que no existe es 404 con el motivo, no un JSON con cara de éxito", async () => {
+  for (const [ruta, motivo] of [
+    ["/api/precios/serie?producto=1&mercado=999999", "No hay precios de ese producto en ese mercado."],
+    ["/api/insumos/serie?insumo=999999", "No hay precios de ese insumo."],
+    ["/api/insumos/serie?insumo=1&departamento=99", "No hay precios de ese insumo en ese departamento."],
+  ]) {
+    const r = await pedir(`${ruta}&formato=csv`);
+    assert.deepEqual([r.estado, r.cuerpo.error], [404, motivo], ruta);
+    assert.equal((await pedir(ruta)).estado, 200, "sin pedir el archivo, sigue siendo una respuesta sin datos");
+  }
+});
+
 const insumos = async (consulta = "") => (await pedir(`/api/insumos${consulta}`)).cuerpo;
 
 test("insumos: la lista trae el último precio en pesos de cada uno y se filtra por departamento", async () => {
