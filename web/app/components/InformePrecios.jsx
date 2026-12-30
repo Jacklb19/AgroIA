@@ -37,7 +37,7 @@ function Diferencias({ filas }) {
           <p className="panel-sub">El mismo producto, el mismo día, en distintas centrales. No incluye el transporte ni las diferencias de calidad.</p>
         </div>
       </div>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de mercados">
         <table role="table" className="data-table compact al-borde fichas">
           <caption className="solo-lector">Mercado más barato y más caro de cada producto</caption>
           <thead role="rowgroup">

@@ -72,7 +72,7 @@ export function TablaDatos({ titulo, columnas, filas }) {
   return (
     <details className="datos-tabla">
       <summary>Ver los datos en una tabla</summary>
-      <div className="table-scroll">
+      <div className="table-scroll" tabIndex={0} role="group" aria-label={`Tabla de datos: ${titulo}`}>
         <table className="data-table compact">
           <caption className="solo-lector">{titulo}</caption>
           <thead><tr>{columnas.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>

@@ -77,7 +77,7 @@ function Fila({ f }) {
         </Dato>
       </dl>
       {descartada && <p className="prior-nota">{descartada}</p>}
-      <Link href={`/prediccion?${destino}`} className="link-arrow small" aria-label={`Ver el pronóstico de ${f.cultivo.nombre} en ${f.municipio.nombre}, ${f.anio}`}>
+      <Link href={`/prediccion?${destino}`} className="link-arrow small" aria-label={`Ver pronóstico de ${f.cultivo.nombre} en ${f.municipio.nombre}, ${f.anio}`}>
         Ver pronóstico <Icon.arrow className="arrow" />
       </Link>
     </li>

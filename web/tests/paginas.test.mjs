@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
+import axe from "axe-core";
 import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
 import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
@@ -82,6 +83,16 @@ const escribir = async (p, selector, valor) => {
   await p.reposo();
 };
 
+/* Reglas WCAG 2.2 A y AA que axe puede comprobar solo: contraste, nombres, roles, tablas, idioma… Se carga por el protocolo
+   del navegador, porque la CSP de la web no deja insertar scripts. */
+async function accesibilidad(p) {
+  await p.cdp("Runtime.evaluate", { expression: axe.source });
+  return p.evaluar(async () => {
+    const { violations } = await window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"], resultTypes: ["violations"] });
+    return violations.map((v) => `${v.id}: ${v.help} → ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} (${n.any[0]?.message ?? n.failureSummary})`).join(" | ")}`);
+  });
+}
+
 /* Lo que debe cumplir cualquier página, haya datos o no. */
 async function revisar(p, nombre) {
   const r = await p.evaluar(() => {
@@ -105,6 +116,7 @@ async function revisar(p, nombre) {
   assert.deepEqual(
     { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde) },
     { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0 }, nombre);
+  assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }
 
