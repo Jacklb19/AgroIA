@@ -55,6 +55,18 @@ def revisar(version: dict) -> list[str]:
 
 
 # ── Base de datos ───────────────────────────────────────────────────────
+def insertar(conn, nombre: str, version: dict) -> int:
+    """Guarda la ficha de una versión y la deja activa en lugar de la anterior. Devuelve su número."""
+    id_version = conn.execute(text("""
+        INSERT INTO model_version (nombre_modelo, metricas_json, activo, fecha_corte, fuentes, commit_codigo, ejecucion)
+        VALUES (:nombre, CAST(:metricas AS JSONB), FALSE, :corte, CAST(:fuentes AS JSONB), :commit, :ejecucion) RETURNING id_version
+    """), {"nombre": nombre, "metricas": json.dumps(version["metricas"], ensure_ascii=False), "corte": version["fecha_corte"],
+           "fuentes": json.dumps(version["fuentes"], ensure_ascii=False), "commit": version["commit_codigo"],
+           "ejecucion": version["ejecucion"]}).scalar()
+    _activar(conn, id_version)
+    return id_version
+
+
 def publicar(engine, version: dict) -> int:
     """Guarda la versión y la deja activa. Devuelve su número."""
     if problemas := revisar(version):
@@ -66,22 +78,17 @@ def publicar(engine, version: dict) -> int:
     filas = filas.drop(columns="nombre_normalizado").astype({"referencia_anio": "Int64", "id_cultivo": int})
 
     with engine.begin() as conn:
-        id_version = conn.execute(text("""
-            INSERT INTO model_version (nombre_modelo, metricas_json, activo, fecha_corte, fuentes, commit_codigo, ejecucion)
-            VALUES (:nombre, CAST(:metricas AS JSONB), FALSE, :corte, CAST(:fuentes AS JSONB), :commit, :ejecucion) RETURNING id_version
-        """), {"nombre": NOMBRE, "metricas": json.dumps(version["metricas"], ensure_ascii=False), "corte": version["fecha_corte"],
-               "fuentes": json.dumps(version["fuentes"], ensure_ascii=False), "commit": version["commit_codigo"],
-               "ejecucion": version["ejecucion"]}).scalar()
+        id_version = insertar(conn, NOMBRE, version)
         filas.insert(0, "id_version", id_version)
         with conn.connection.driver_connection.cursor() as cur:
             execute_values(cur, f"INSERT INTO pred_pronostico ({', '.join(filas.columns)}) VALUES %s", _filas(filas), page_size=5000)
-        _activar(conn, id_version)
     return id_version
 
 
 def _activar(conn, id_version: int):
     # Primero se desactiva la anterior: la base solo admite una versión activa por modelo.
-    conn.execute(text("UPDATE model_version SET activo = FALSE WHERE nombre_modelo = :n AND activo"), {"n": NOMBRE})
+    conn.execute(text("""UPDATE model_version SET activo = FALSE WHERE activo
+        AND nombre_modelo = (SELECT nombre_modelo FROM model_version WHERE id_version = :v)"""), {"v": id_version})
     conn.execute(text("UPDATE model_version SET activo = TRUE WHERE id_version = :v"), {"v": id_version})
 
 
