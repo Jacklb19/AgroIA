@@ -288,7 +288,7 @@ def mercado():
     p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
                                                     "Y": [proy("Precio mayorista ($/kg)", "Promedio"), proy("Precio máximo ($/kg)", "Máximo"), proy("Precio mínimo ($/kg)", "Mínimo")]},
             {**series(("Precio mayorista ($/kg)", VERDE, dict(w=3)), ("Precio máximo ($/kg)", SUAVE, dict(w=1)), ("Precio mínimo ($/kg)", SUAVE, dict(w=1, t="dashed"))), "valueAxis": [props(labelDisplayUnits=1.0)]},
-            p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Detalle del precio mensual"), [f_mayor("Mercados con precio")])
+            p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Detalle del precio mensual"))  # sin filtro propio: si no hay filas, Power BI lo juntaría con el del año y el texto perdería el año
     p.poner("mercados", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio del último mes ($/kg)", "Precio ($/kg)")],
                                                               "Tooltips": [proy("Último mes con precio", "Mes"), proy("Precio frente a hace un año", "En un año")]},
             {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
