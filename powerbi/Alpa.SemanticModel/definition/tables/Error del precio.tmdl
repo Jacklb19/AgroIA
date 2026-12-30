@@ -41,6 +41,16 @@ table 'Error del precio'
 
 		annotation SummarizationSetBy = User
 
+	column 'Cobertura del rango'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: bcfc30b3-aa5f-55db-a0d0-18b7bbabf3bc
+		summarizeBy: none
+		sourceColumn: Cobertura del rango
+
+		annotation SummarizationSetBy = User
+
 	partition 'Error del precio' = m
 		mode: import
 		source =

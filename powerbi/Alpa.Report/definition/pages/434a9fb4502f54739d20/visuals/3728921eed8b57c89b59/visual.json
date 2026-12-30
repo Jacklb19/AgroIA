@@ -190,8 +190,13 @@
             },
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Pesos por kilo. De cada diez veces, ocho el precio queda en el rango.'"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Medidas"
+                    }
+                  },
+                  "Property": "Detalle del rango de precios"
                 }
               }
             }

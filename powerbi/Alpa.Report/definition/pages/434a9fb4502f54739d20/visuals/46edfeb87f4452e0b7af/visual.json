@@ -287,6 +287,19 @@
             "metadata": "Medidas.Precio esperado, máximo ($/kg)"
           }
         }
+      ],
+      "valueAxis": [
+        {
+          "properties": {
+            "labelDisplayUnits": {
+              "expr": {
+                "Literal": {
+                  "Value": "1.0D"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "visualContainerObjects": {

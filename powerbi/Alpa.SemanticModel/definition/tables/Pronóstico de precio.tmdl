@@ -1,4 +1,4 @@
-/// Precio esperado para los próximos diez días hábiles, con su rango del 80 %.
+/// Precio esperado para los próximos diez días hábiles, con su rango.
 table 'Pronóstico de precio'
 	lineageTag: a6f8ae71-71c9-5883-9e9e-bfb3a74c38a6
 

@@ -19,6 +19,8 @@ from .informe import PRIMERO, ULTIMO
 ESPINAL = "Municipio[Lugar] = \"Espinal, Tolima\""
 MAIZ = "Cultivo[Cultivo] = \"Maíz\""
 P_ESPINAL = "codigo_divipola = '73268' AND nombre_cultivo = 'Maíz'"
+UREA = "Insumo[Insumo] = \"Urea 46% (50 kilogramos)\""
+S_UREA = "nombre_insumo = 'Urea 46%' AND presentacion = '50 kilogramos'"
 P_DIARIO = "nombre_producto = 'Chócolo mazorca' AND nombre_central = 'Bogotá, D.C., Corabastos'"
 RECIENTES = f"fecha > (SELECT max(fecha) FROM v_precios_diarios) - interval '{MESES_DIARIOS} months'"
 ULT_CLIMA = "(SELECT max(fecha) FROM v_clima_municipal)"
@@ -66,6 +68,19 @@ CASOS = [
     ("Toneladas de plátano hartón verde, 2024", "Abastecimiento (t)", ["Producto[Producto] = \"Plátano hartón verde\"", "Calendario[Año] = 2024"],
      "SELECT sum(toneladas) FROM v_abastecimiento WHERE nombre_producto = 'Plátano hartón verde' AND fecha BETWEEN '2024-01-01' AND '2024-12-31'"),
     ("Toneladas que entraron, todas", "Abastecimiento (t)", [], "SELECT sum(toneladas) FROM v_abastecimiento"),
+    ("Precio de la urea, último mes", "Precio más reciente del insumo ($)", [UREA],
+     f"SELECT avg(precio_cop) FROM v_precios_insumos_departamento WHERE {S_UREA} AND fecha = (SELECT max(fecha) FROM v_precios_insumos_departamento WHERE {S_UREA})"),
+    ("Urea frente a hace un año", "Insumo frente a hace un año", [UREA],
+     f"SELECT round((avg(a.precio_cop) / avg(b.precio_cop) - 1)::numeric, 3) FROM v_precios_insumos_departamento a JOIN v_precios_insumos_departamento b "
+     f"USING (tipo_insumo, nombre_insumo, presentacion, nombre_departamento) WHERE nombre_insumo = 'Urea 46%' AND presentacion = '50 kilogramos' "
+     f"AND a.fecha = (SELECT max(fecha) FROM v_precios_insumos_departamento WHERE {S_UREA}) AND b.fecha = a.fecha - interval '1 year'"),
+    ("Precio de la urea en Tolima, junio de 2022", "Precio del insumo ($)", [UREA, "'Precio de insumo'[Departamento] = \"Tolima\"", "Calendario[Fecha] = DATE ( 2022, 6, 1 )"],
+     f"SELECT precio_cop FROM v_precios_insumos_departamento WHERE {S_UREA} AND nombre_departamento = 'TOLIMA' AND fecha = '2022-06-01'"),
+    ("Todos los insumos en un año", "Todos los insumos en un año", [],
+     "SELECT a.indice / b.indice - 1 FROM v_precios_insumos a JOIN v_precios_insumos b USING (nombre_insumo) WHERE nombre_insumo = 'indice_total' "
+     "AND a.fecha = (SELECT max(fecha) FROM v_precios_insumos) AND b.fecha = a.fecha - interval '1 year'"),
+    ("Cobertura del rango de precios", "Cobertura del rango de precios", [],
+     "SELECT (metricas_json -> 'publicado' ->> 'cobertura_p10_p90')::float FROM model_version WHERE activo AND nombre_modelo = 'xgboost_precio_diario'"),
     ("Índice de la urea, 2025", "Índice del insumo", ["'Índice de insumos'[Insumo] = \"Urea 46 %\"", "Calendario[Año] = 2025"],
      "SELECT avg(indice) FROM v_precios_insumos WHERE nombre_insumo = 'urea_46' AND fecha BETWEEN '2025-01-01' AND '2025-12-31'"),
     ("Toneladas de maíz (todas sus variedades), 2024", "Abastecimiento del cultivo (t)", ["Producto[Producto] = \"Maíz amarillo trillado\"", "Calendario[Año] = 2024"],
@@ -93,7 +108,7 @@ CASOS = [
 
 # Filas de cada tabla del modelo frente a su origen
 FILAS = {"Municipio": "v_municipio", "Cultivo": "dim_cultivo", "Producción": "v_dashboard_agro", "Pronóstico": "v_pronosticos", "Clima": "v_clima_municipal",
-         "Lluvia medida": "v_monitor_climatico", "Precio mensual": "v_precios_mayoristas", "Abastecimiento": "v_abastecimiento", "Índice de insumos": "v_precios_insumos",
+         "Lluvia medida": "v_monitor_climatico", "Precio mensual": "v_precios_mayoristas", "Abastecimiento": "v_abastecimiento", "Índice de insumos": "v_precios_insumos", "Precio de insumo": "v_precios_insumos_departamento",
          "Aptitud del suelo": "v_aptitud_suelo", "Precio diario": f"v_precios_diarios WHERE {RECIENTES}", "Pronóstico de precio": "v_pronostico_precios"}
 
 
@@ -106,7 +121,7 @@ def dax() -> dict:
         ("Producción", "Municipio", "Código"), ("Producción", "Cultivo", "Cultivo"), ("Pronóstico", "Municipio", "Código"), ("Pronóstico", "Cultivo", "Cultivo"),
         ("Clima", "Municipio", "Código"), ("Precio mensual", "Producto", "Producto"), ("Abastecimiento", "Mercado", "Mercado"),
         ("Precio diario", "Producto", "Producto"), ("Precio diario", "Mercado", "Mercado"), ("Pronóstico de precio", "Producto", "Producto"), ("Mercado", "Municipio", "Código"),
-        ("Aptitud del suelo", "Cultivo", "Cultivo"), ("Clima", "Calendario", "Fecha"))) + " + 0"
+        ("Aptitud del suelo", "Cultivo", "Cultivo"), ("Clima", "Calendario", "Fecha"), ("Precio de insumo", "Insumo", "Clave"), ("Precio de insumo", "Calendario", "Fecha"))) + " + 0"
     r = subprocess.run([*ps, "-Json"], input=f"EVALUATE ROW ( {medidas}, {filas}, {huerfanas} )".encode(), capture_output=True, timeout=110)
     if r.returncode:
         raise SystemExit((r.stdout + r.stderr).decode("utf-8", "replace"))

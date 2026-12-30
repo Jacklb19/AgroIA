@@ -427,6 +427,13 @@ table Medidas
 		displayFolder: Mercado
 		lineageTag: 54c75aa9-578a-5ff3-b126-02c48bc17bae
 
+	/// Meses entre el último precio del producto y el más reciente de todos.
+	measure 'Meses sin precio' =
+			DATEDIFF ( [Último mes con precio], CALCULATE ( MAX ( 'Precio mensual'[Fecha] ), ALL () ), MONTH )
+		formatString: 0
+		displayFolder: Mercado
+		lineageTag: 34bf64a4-4551-5a1a-b7b9-d99229aef6d3
+
 	measure 'Mercados con precio' =
 			DISTINCTCOUNT ( 'Precio mensual'[Mercado] ) + 0
 		formatString: #,0
@@ -443,7 +450,7 @@ table Medidas
 	measure 'Índice del insumo' =
 			IF ( HASONEVALUE ( 'Índice de insumos'[Insumo] ), AVERAGE ( 'Índice de insumos'[Índice] ) )
 		formatString: 0.0
-		displayFolder: Mercado
+		displayFolder: Insumos
 		lineageTag: a7b7f979-da6f-57b0-a8bf-71b42fb4dc4a
 
 	/// Suma todas las variedades del cultivo al que pertenece el producto: el DANE usa otros nombres en abastecimiento que en precios.
@@ -456,6 +463,88 @@ table Medidas
 		formatString: #,0
 		displayFolder: Mercado
 		lineageTag: 637b1ba0-08ab-57ec-ac25-56a342284896
+
+	measure 'Último mes del insumo' =
+			CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), REMOVEFILTERS ( Calendario ) )
+		formatString: mmm yyyy
+		displayFolder: Insumos
+		lineageTag: 35a93dad-a805-5346-88c6-e5d4ec8fa322
+
+	/// Promedio de los departamentos, por la presentación completa. Solo con un insumo.
+	measure 'Precio del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), AVERAGE ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 664a24fb-b09c-5ca9-9a8a-33b927df4e40
+
+	/// El departamento más barato.
+	measure 'Precio mínimo del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), MIN ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 9985876f-60f0-5b56-a318-1b4484f4958d
+
+	/// El departamento más caro.
+	measure 'Precio máximo del insumo ($)' =
+			IF ( HASONEVALUE ( Insumo[Insumo] ), MAX ( 'Precio de insumo'[Precio] ) )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 776f7ba0-0a38-5658-8eee-0b8611041ac8
+
+	measure 'Precio más reciente del insumo ($)' =
+			VAR m = [Último mes del insumo]
+			RETURN
+				CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+		formatString: $ #,0
+		displayFolder: Insumos
+		lineageTag: 4a1fe38d-479e-5094-aa4b-20d106919787
+
+	/// Compara solo los departamentos con precio en los dos meses: así no cambia porque entró o salió uno más caro.
+	measure 'Insumo frente a hace un año' =
+			VAR m = [Último mes del insumo]
+			VAR ahora = CALCULATETABLE ( VALUES ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m )
+			VAR antes = CALCULATETABLE ( VALUES ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ) )
+			VAR iguales = INTERSECT ( ahora, antes )
+			VAR a = CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m, iguales )
+			VAR b = CALCULATE ( [Precio del insumo ($)], REMOVEFILTERS ( Calendario ), Calendario[Fecha] = EDATE ( m, -12 ), iguales )
+			RETURN
+				IF ( NOT ISEMPTY ( iguales ), ROUND ( DIVIDE ( a - b, b ), 3 ) )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Insumos
+		lineageTag: 2304717a-6522-5195-9106-7c1e2d386fb1
+
+	/// En el último mes con dato.
+	measure 'Departamentos con precio reciente' =
+			VAR m = [Último mes del insumo]
+			RETURN
+				CALCULATE ( DISTINCTCOUNT ( 'Precio de insumo'[Departamento] ), REMOVEFILTERS ( Calendario ), Calendario[Fecha] = m ) + 0
+		formatString: #,0
+		displayFolder: Insumos
+		lineageTag: 16cfdc80-da6b-545f-bf18-2ca1450434ec
+
+	measure 'Precios de insumos' =
+			COUNTROWS ( 'Precio de insumo' ) + 0
+		formatString: #,0
+		displayFolder: Insumos
+		lineageTag: 95f7824c-72cf-5064-bb54-3200c0cd2e9b
+
+	/// Meses entre el último precio del insumo y el más reciente de todos.
+	measure 'Meses sin precio del insumo' =
+			DATEDIFF ( [Último mes del insumo], CALCULATE ( MAX ( 'Precio de insumo'[Fecha] ), ALL () ), MONTH )
+		formatString: 0
+		displayFolder: Insumos
+		lineageTag: a1629bcd-d766-51b2-bc10-e2ca33d8c34a
+
+	/// Índice general de la UPRA, último mes frente al mismo mes del año anterior.
+	measure 'Todos los insumos en un año' =
+			VAR m = CALCULATE ( MAX ( 'Índice de insumos'[Fecha] ), ALL () )
+			VAR a = CALCULATE ( AVERAGE ( 'Índice de insumos'[Índice] ), ALL (), 'Índice de insumos'[Insumo] = "Todos los insumos", 'Índice de insumos'[Fecha] = m )
+			VAR b = CALCULATE ( AVERAGE ( 'Índice de insumos'[Índice] ), ALL (), 'Índice de insumos'[Insumo] = "Todos los insumos", 'Índice de insumos'[Fecha] = EDATE ( m, -12 ) )
+			RETURN
+				DIVIDE ( a - b, b )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Insumos
+		lineageTag: 0788e23c-7cfb-580d-883b-92f60631feca
 
 	/// Un producto y un mercado a la vez.
 	measure 'Precio diario ($/kg)' =
@@ -530,7 +619,7 @@ table Medidas
 		displayFolder: Precios diarios
 		lineageTag: bc803cfc-e03d-5afd-ad8a-25d2d6bedc99
 
-	/// De cada diez veces, ocho queda entre el mínimo y el máximo.
+	/// El rango busca contener el precio 8 de cada 10 veces. Lo que logró está en «Cobertura del rango de precios».
 	measure 'Precio esperado, mínimo ($/kg)' =
 			IF ( HASONEVALUE ( Producto[Producto] ) && HASONEVALUE ( Mercado[Mercado] ), AVERAGE ( 'Pronóstico de precio'[Mínimo] ) )
 		formatString: $ #,0
@@ -563,13 +652,27 @@ table Medidas
 		displayFolder: Precios diarios
 		lineageTag: 747e6b3d-5aa4-582e-8f8e-a984e077399a
 
-	/// De cada diez veces, ocho el precio queda en este rango.
+	/// El rango busca contener el precio 8 de cada 10 veces. Lo que logró está en «Cobertura del rango de precios».
 	measure 'Rango esperado del precio' =
 			VAR a = [Precio esperado, mínimo ($/kg)]
 			RETURN
 				IF ( NOT ISBLANK ( a ), FORMAT ( a, "$ #,0", "es-CO" ) & " a " & FORMAT ( [Precio esperado, máximo ($/kg)], "#,0", "es-CO" ) )
 		displayFolder: Precios diarios
 		lineageTag: 9df806b6-5d9b-552e-89a6-4e162d8d5054
+
+	/// Parte de los precios de la prueba que cayó dentro del rango.
+	measure 'Cobertura del rango de precios' =
+			CALCULATE ( MAX ( 'Error del precio'[Cobertura del rango] ), ALL () )
+		formatString: 0.0%
+		displayFolder: Precios diarios
+		lineageTag: 087ddde4-6d2f-5c6d-97e1-f8063a86b713
+
+	/// Días del pronóstico que se calcularon con el modelo.
+	measure 'Días con modelo' =
+			CALCULATE ( COUNTROWS ( 'Pronóstico de precio' ), 'Pronóstico de precio'[Método] = "Modelo Alpa" ) + 0
+		formatString: 0
+		displayFolder: Precios diarios
+		lineageTag: 27a10607-51a0-5687-8321-5348d3cc1cac
 
 	/// Error medio en la validación.
 	measure 'Error del modelo de precios' =
@@ -814,9 +917,21 @@ table Medidas
 			VAR r = [Error de repetir el último precio]
 			RETURN
 				"Pesos por kilo. Último precio: " & FORMAT ( [Último día con precio], "d \d\e mmmm", "es-CO" ) & "."
-					& IF ( NOT ISBLANK ( a ), " Error medio en la validación: " & FORMAT ( a, "0.0%", "es-CO" ) & " con el modelo y " & FORMAT ( r, "0.0%", "es-CO" ) & " repitiendo el último precio." )
+					& SWITCH ( TRUE (), ISBLANK ( a ), "",
+						[Días con modelo] = 0, " Se espera el último precio: en la prueba, el modelo no lo superó con este producto.",
+						" Error medio en la prueba: " & FORMAT ( a, "0.0%", "es-CO" ) & " con el modelo y " & FORMAT ( r, "0.0%", "es-CO" ) & " repitiendo el último precio." )
 		displayFolder: Textos
 		lineageTag: 8a966d5d-84da-563c-ba36-174ef7f66dde
+
+	measure 'Detalle del rango de precios' =
+			"Pesos por kilo. El rango busca contener el precio 8 de cada 10 veces; en la prueba lo logró " & FORMAT ( [Cobertura del rango de precios] * 10, "0" ) & "."
+		displayFolder: Textos
+		lineageTag: 5d947f58-811e-5afd-ba73-4aa72ea02ff8
+
+	measure 'Título del insumo' =
+			SELECTEDVALUE ( Insumo[Insumo], "Elige un insumo" )
+		displayFolder: Textos
+		lineageTag: fb0d1774-a162-54e3-8cac-cebde6fea546
 
 	measure 'Último rendimiento con año' =
 			IF ( NOT ISBLANK ( [Último rendimiento (t/ha)] ), FORMAT ( [Último rendimiento (t/ha)], "#,0.00", "es-CO" ) & " (" & [Año del último rendimiento] & ")", "Sin dato" )

@@ -1,0 +1,48 @@
+/// Insumos y servicios del campo. Cada presentación es un insumo distinto.
+table Insumo
+	lineageTag: 10809c29-5c26-5a49-982b-ede6ea8ca083
+
+	column Clave
+		dataType: int64
+		isKey
+		isHidden
+		formatString: 0
+		lineageTag: 729f625d-7d2a-5ea9-ab6e-ae3ccc38bb2f
+		summarizeBy: none
+		sourceColumn: Clave
+
+		annotation SummarizationSetBy = User
+
+	column Insumo
+		dataType: string
+		lineageTag: fdeac971-f503-5d15-80b8-0132a98ce26b
+		summarizeBy: none
+		sourceColumn: Insumo
+
+		annotation SummarizationSetBy = User
+
+	column Tipo
+		dataType: string
+		lineageTag: 5b0a9cb9-b1cc-564e-88a7-11aa6593a2f4
+		summarizeBy: none
+		sourceColumn: Tipo
+
+		annotation SummarizationSetBy = User
+
+	column 'Presentación'
+		dataType: string
+		lineageTag: c2d0055e-12c2-5414-b1ed-04f6f74f43dd
+		summarizeBy: none
+		sourceColumn: Presentación
+
+		annotation SummarizationSetBy = User
+
+	partition Insumo = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/insumo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

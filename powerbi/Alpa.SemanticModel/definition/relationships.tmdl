@@ -118,6 +118,14 @@ relationship 728e28fa-50f4-58fe-847e-04f691ebb50a
 	fromColumn: 'Índice de insumos'.Fecha
 	toColumn: Calendario.Fecha
 
+relationship 7c9fcae2-abdc-5a90-a736-c538b82eaee9
+	fromColumn: 'Precio de insumo'.Clave
+	toColumn: Insumo.Clave
+
+relationship f331ec2e-8adb-5dc7-b607-772b35fec605
+	fromColumn: 'Precio de insumo'.Fecha
+	toColumn: Calendario.Fecha
+
 relationship 7fb7741e-0a6f-5f37-986e-204763103fe7
 	fromColumn: 'Aptitud del suelo'.'Código'
 	toColumn: Municipio.'Código'

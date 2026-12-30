@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from powerbi import exportar_datos, informe, medir, modelo
@@ -63,7 +64,7 @@ def test_relaciones_apuntan_a_la_llave_de_una_dimension():
 
 def test_cada_tabla_tiene_consulta():
     archivos = {archivo for archivo, *_ in modelo.TABLAS.values()}
-    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario", "periodo"}
+    assert archivos == set(exportar_datos.CONSULTAS) | {"calendario", "periodo", "insumo"}
 
 
 def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):
@@ -134,3 +135,17 @@ def test_los_rotulos_de_las_tarjetas_caben():
                 rotulo, ancho = v["visual"]["query"]["queryState"]["Data"]["projections"][0]["displayName"], v["position"]["width"]
                 lineas = 2 if "label" in v["visual"]["objects"] else 1
                 assert len(rotulo) <= caracteres_que_caben(ancho) * lineas, (p.nombre, rotulo, ancho)
+
+
+def test_cada_presentacion_es_un_insumo_distinto():
+    t = pd.DataFrame([
+        ("fertilizante", "Urea 46%", "50 kilogramos", "TOLIMA", 160000), ("fertilizante", "Urea 46%", "1 kilogramo", "NORTE DE SANTANDER", 4000),
+        ("fertilizante", "Azufre", "1 litro", "TOLIMA", 30000), ("fungicida", "Azufre", "1 litro", "TOLIMA", 31000),
+        ("jornal", "Jornal con alimentación", "No aplica", "BOGOTÁ, D.C.", 70000), ("fertilizante", "Urea 46%", "50 kilogramos", "META", 150000),
+    ], columns=["Tipo", "Nombre", "Presentación", "Departamento", "Precio"]).assign(Fecha="2026-11-01")
+    insumos, precios = exportar_datos.separar_insumos(t)
+    assert sorted(insumos["Insumo"]) == ["Azufre (1 litro), fertilizante", "Azufre (1 litro), fungicida", "Jornal con alimentación", "Urea 46% (1 kilogramo)", "Urea 46% (50 kilogramos)"]
+    assert len(precios) == len(t) and precios["Clave"].notna().all()
+    unido = precios.merge(insumos, on="Clave").set_index("Precio")
+    assert unido.loc[4000, "Insumo"] == "Urea 46% (1 kilogramo)" and unido.loc[4000, "Departamento"] == "Norte de Santander"
+    assert unido.loc[31000, "Tipo"] == "Fungicida" and unido.loc[70000, "Departamento"] == "Bogotá, D.C."

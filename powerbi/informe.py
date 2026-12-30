@@ -233,8 +233,8 @@ def precios():
     p.poner("precio", "lineChart", X, Y_C, w, h, {"Category": [proy("Calendario[Fecha]", "Día", True)],
             "Y": [proy("Precio en el periodo ($/kg)", "Precio"), proy("Precio esperado ($/kg)", "Esperado"),
                   proy("Precio esperado, mínimo ($/kg)", "Mínimo esperado"), proy("Precio esperado, máximo ($/kg)", "Máximo esperado")]},
-            series(("Precio en el periodo ($/kg)", VERDE, dict(w=2)), ("Precio esperado ($/kg)", AMBAR, dict(w=2)),
-                   ("Precio esperado, mínimo ($/kg)", CLARO, dict(w=1, t="dashed")), ("Precio esperado, máximo ($/kg)", CLARO, dict(w=1, t="dashed"))),
+            {**series(("Precio en el periodo ($/kg)", VERDE, dict(w=2)), ("Precio esperado ($/kg)", AMBAR, dict(w=2)),
+                   ("Precio esperado, mínimo ($/kg)", CLARO, dict(w=1, t="dashed")), ("Precio esperado, máximo ($/kg)", CLARO, dict(w=1, t="dashed"))), "valueAxis": [props(labelDisplayUnits=1.0)]},
             p._marco("Título del precio diario", "Precio diario del producto en el mercado elegido y pronóstico a diez días hábiles", "Detalle del precio diario"))
     p.poner("mercados", "clusteredBarChart", x2, Y_C, w2, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio más reciente ($/kg)", "Precio ($/kg)")],
                                                              "Tooltips": [proy("Último día con precio", "Día"), proy("Cambio en 7 días", "En 7 días")]},
@@ -249,7 +249,7 @@ def precios():
     tabla(p, "proximos", x2, y2, w2, h2,
           [("Calendario[Fecha]", "Día"), ("Precio esperado ($/kg)", "Esperado"), ("Rango esperado del precio", "Rango"), ("Método del pronóstico", "Método")],
           "Próximos diez días hábiles", "Tabla con el precio esperado de cada día y su rango", [f_mayor("Precio esperado ($/kg)")], ("Calendario[Fecha]", "Ascending"),
-          "Pesos por kilo. De cada diez veces, ocho el precio queda en el rango.", [76, 70, 110, 90])
+          "Detalle del rango de precios", [76, 70, 110, 90])
     p.no_filtra("producto", "cambios")
     p.no_filtra("mercado", "mercados")
     p.no_filtra("periodo", "mercados", "cambios", "proximos")
@@ -260,17 +260,13 @@ def precios():
     return p
 
 
-INSUMOS_INICIO = ["Fertilizantes (todos)", "Fungicidas (todos)", "Herbicidas (todos)", "Insecticidas (todos)"]
-
-
 def mercado():
-    p = Pagina("Mercado e insumos", "Precios mayoristas e insumos", "Precio mensual, toneladas que entran a los mercados y costo de los insumos.",
-               "SIPSA (DANE) e índice de insumos de la UPRA. El precio mayorista no es el que recibe quien produce.")
+    p = Pagina("Mercado", "Precios mayoristas y abastecimiento", "Precio de cada mes y toneladas que entran a los mercados.",
+               "SIPSA (DANE). El precio mayorista no es el que recibe quien produce.")
     p.base()
-    p.filtro("producto", "Producto[Producto]", X, Y_F, 300, "Producto (escribe para buscar)", "Maíz amarillo trillado", True, True, filtros=[f_mayor("Mercados con precio")])
-    p.filtro("mercado", "Mercado[Mercado]", X + 312, Y_F, 300, "Mercado", filtros=[f_mayor("Mercados con precio")])
-    p.filtro("anio", "Calendario[Año]", X + 624, Y_F, 150, "Año", buscar=False, filtros=[f_mayor("Mercados con precio")], descendente=True)
-    p.filtro("insumo", "Índice de insumos[Insumo]", X + 786, Y_F, 302, "Insumos (elige hasta cuatro)", INSUMOS_INICIO)
+    p.filtro("producto", "Producto[Producto]", X, Y_F, 380, "Producto (escribe para buscar)", "Maíz amarillo trillado", True, True, filtros=[f_mayor("Mercados con precio")])
+    p.filtro("mercado", "Mercado[Mercado]", X + 392, Y_F, 380, "Mercado (escribe para buscar)", filtros=[f_mayor("Mercados con precio")])
+    p.filtro("anio", "Calendario[Año]", X + 784, Y_F, 160, "Año", buscar=False, filtros=[f_mayor("Mercados con precio")], descendente=True)
     cifras(p, ("k1", "Precio del último mes ($/kg)", "Precio promedio ($/kg)"), ("k2", "Precio frente a hace un año", "Frente a hace un año", dict(tono=GRIS)),
            ("k3", "Último mes con precio", "Último mes con dato", dict(tono=GRIS)), ("k4", "Mercados con precio", "Mercados con precio", dict(tono=GRIS)),
            ("k5", "Abastecimiento del cultivo (t)", "Toneladas que entraron", dict(tono=AZUL)))
@@ -278,7 +274,7 @@ def mercado():
     h = (Y_FIN - Y_C - GAP) / 2
     p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
                                                     "Y": [proy("Precio mayorista ($/kg)", "Promedio"), proy("Precio máximo ($/kg)", "Máximo"), proy("Precio mínimo ($/kg)", "Mínimo")]},
-            series(("Precio mayorista ($/kg)", VERDE, dict(w=3)), ("Precio máximo ($/kg)", CLARO, dict(w=1)), ("Precio mínimo ($/kg)", CLARO, dict(w=1))),
+            {**series(("Precio mayorista ($/kg)", VERDE, dict(w=3)), ("Precio máximo ($/kg)", CLARO, dict(w=1)), ("Precio mínimo ($/kg)", CLARO, dict(w=1))), "valueAxis": [props(labelDisplayUnits=1.0)]},
             p._marco("Título del precio", "Precio mayorista mensual del producto elegido", "Pesos por kilo, promedio de los mercados."), [f_mayor("Mercados con precio")])
     p.poner("mercados", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Mercado[Mercado]", activo=True)], "Y": [proy("Precio del último mes ($/kg)", "Precio ($/kg)")]},
             {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
@@ -288,12 +284,58 @@ def mercado():
             {"dataPoint": [props(defaultColor=AZUL), props(de_medida("Abastecimiento del cultivo (t)"), fill=AZUL)], "legend": [props(show=False)]},
             p._marco("Título del abastecimiento", "Toneladas mensuales del cultivo elegido", "Suma todas sus variedades. El DANE no publica 2021 ni algunos meses de 2022 a 2025."),
             [f_mayor("Abastecimiento del cultivo (t)")])
-    p.poner("insumos", "lineChart", xb, Y_C + h + GAP, wb, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Índice del insumo", "Índice")],
+    tabla(p, "cambios", xb, Y_C + h + GAP, wb, h,
+          [("Producto[Producto]", "Producto"), ("Precio del último mes ($/kg)", "Precio ($/kg)"), ("Último mes con precio", "Mes"), ("Precio frente a hace un año", "En un año"),
+           ("Mercados con precio", "Mercados")],
+          "Qué subió y qué bajó en un año", "Tabla de productos con el cambio de su precio en un año", [f_mayor("Meses sin precio", 3, 3), f_mayor("Mercados con precio")],
+          ("Precio frente a hace un año", "Descending"), "Todos los productos. Pulsa un encabezado para ordenar.", [196, 86, 74, 74, 70])
+    p.no_filtra("producto", "cambios")
+    p.no_filtra("mercado", "mercados")
+    p.no_filtra("mercados", "precio", "abasto", "cambios", "k1", "k2", "k3", "k4", "k5")
+    p.no_filtra("cambios", "precio", "mercados", "abasto", "k1", "k2", "k3", "k4", "k5")
+    p.no_filtra("precio", "mercados", "abasto", "cambios", "k1", "k2", "k3", "k4", "k5")
+    p.no_filtra("abasto", "precio", "mercados", "cambios", "k1", "k2", "k3", "k4", "k5")
+    return p
+
+
+INDICES_INICIO = ["Fertilizantes (todos)", "Fungicidas (todos)", "Herbicidas (todos)", "Insecticidas (todos)"]
+
+
+def insumos():
+    p = Pagina("Insumos", "Cuánto cuesta producir", "Precio de fertilizantes, plaguicidas, jornales, arriendos y otros insumos, por departamento.",
+               "SIPSA, componente de insumos (DANE), e índice de precios de insumos de la UPRA.")
+    p.base()
+    p.filtro("insumo", "Insumo[Insumo]", X, Y_F, 400, "Insumo (escribe para buscar)", "Urea 46% (50 kilogramos)", True, True)
+    p.filtro("depto", "Precio de insumo[Departamento]", X + 412, Y_F, 214, "Departamento")
+    p.filtro("tipo", "Insumo[Tipo]", X + 638, Y_F, 219, "Tipo (solo la tabla)", "Fertilizante", buscar=False)
+    p.filtro("indice", "Índice de insumos[Insumo]", X + 869, Y_F, 219, "Índice (hasta cuatro)", INDICES_INICIO)
+    cifras(p, ("k1", "Precio más reciente del insumo ($)", "Precio promedio ($)"), ("k2", "Insumo frente a hace un año", "Frente a hace un año", dict(tono=GRIS)),
+           ("k3", "Último mes del insumo", "Último mes con dato", dict(tono=GRIS)), ("k4", "Departamentos con precio reciente", "Departamentos con dato", dict(tono=GRIS)),
+           ("k5", "Todos los insumos en un año", "Todos los insumos, en un año", dict(tono=AZUL)))
+    (xa, wa), (xb, wb) = columnas(2, X, ANCHO)
+    h = (Y_FIN - Y_C - GAP) / 2
+    p.poner("precio", "lineChart", xa, Y_C, wa, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)],
+                                                    "Y": [proy("Precio del insumo ($)", "Promedio"), proy("Precio máximo del insumo ($)", "Máximo"), proy("Precio mínimo del insumo ($)", "Mínimo")]},
+            {**series(("Precio del insumo ($)", VERDE, dict(w=3)), ("Precio máximo del insumo ($)", CLARO, dict(w=1)), ("Precio mínimo del insumo ($)", CLARO, dict(w=1))), "valueAxis": [props(labelDisplayUnits=1.0)]},
+            p._marco("Título del insumo", "Precio mensual del insumo elegido", "Pesos por la presentación completa. Máximo y mínimo entre departamentos."), [f_mayor("Precios de insumos")])
+    p.poner("deptos", "clusteredBarChart", xb, Y_C, wb, h, {"Category": [proy("Precio de insumo[Departamento]", activo=True)], "Y": [proy("Precio más reciente del insumo ($)", "Precio ($)")],
+                                                            "Tooltips": [proy("Último mes del insumo", "Mes"), proy("Insumo frente a hace un año", "En un año")]},
+            {"labels": [props(show=True, fontSize=9, labelDisplayUnits=1.0)], "valueAxis": [props(show=False, start=0.0)], "legend": [props(show=False)], "categoryAxis": [props(maxMarginFactor=48)]},
+            p._marco("Dónde cuesta menos", "Precio más reciente del insumo en cada departamento", "Departamentos con precio en los últimos tres meses."),
+            [f_mayor("Meses sin precio del insumo", 4, 3), f_mayor("Precios de insumos")], ("Precio más reciente del insumo ($)", "Ascending"))
+    tabla(p, "cambios", xa, Y_C + h + GAP, wa, h,
+          [("Insumo[Insumo]", "Insumo"), ("Precio más reciente del insumo ($)", "Precio ($)"), ("Último mes del insumo", "Mes"), ("Insumo frente a hace un año", "En un año")],
+          "Qué subió y qué bajó en un año", "Tabla de insumos del tipo elegido con el cambio de su precio", [f_mayor("Meses sin precio del insumo", 4, 3), f_mayor("Departamentos con precio reciente", 2)],
+          ("Insumo frente a hace un año", "Descending"), "Insumos con precio reciente en al menos tres departamentos.", [270, 84, 72, 76])
+    p.poner("indices", "lineChart", xb, Y_C + h + GAP, wb, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Índice del insumo", "Índice")],
                                                                "Series": [proy("Índice de insumos[Insumo]")]},
-            None, p._marco("Precio de los insumos", "Índice de precios de los insumos elegidos", "Índice de la UPRA, enero de 2021 = 100."), [f_mayor("Índice del insumo")])
-    p.no_filtra("producto", "insumos")
-    p.no_filtra("mercado", "insumos")
-    p.no_filtra("mercados", "precio", "abasto", "insumos")
+            None, p._marco("Cómo ha cambiado cada grupo", "Índice de precios de los grupos elegidos", "Índice de la UPRA, enero de 2021 = 100."), [f_mayor("Índice del insumo")])
+    p.no_filtra("insumo", "cambios", "indices", "tipo", "k5")
+    p.no_filtra("depto", "deptos", "indices", "k5")
+    p.no_filtra("tipo", "insumo", "precio", "deptos", "indices", "k1", "k2", "k3", "k4", "k5")
+    p.no_filtra("indice", "precio", "deptos", "cambios", "k1", "k2", "k3", "k4", "k5")
+    for origen in ("precio", "deptos", "cambios", "indices"):
+        p.no_filtra(origen, *(d for d in ("precio", "deptos", "cambios", "indices", "k1", "k2", "k3", "k4", "k5") if d != origen))
     return p
 
 
@@ -403,7 +445,7 @@ def fuentes():
     return p
 
 
-PAGINAS = [resumen, pronostico, produccion, clima, precios, mercado, suelo, calidad, ficha, fuentes]
+PAGINAS = [resumen, pronostico, produccion, clima, precios, mercado, insumos, suelo, calidad, ficha, fuentes]
 
 
 def escribir(destino: Path, servidor: str):

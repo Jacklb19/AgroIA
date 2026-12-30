@@ -107,8 +107,9 @@ CONSULTAS = {
         FROM v_pronostico_precios ORDER BY 2, 1, 3""",
     "error_precio": """
         SELECT nombre_producto AS "Producto", numero_casos AS "Casos", error_modelo_pct / 100 AS "Error del modelo",
-               error_ultimo_precio_pct / 100 AS "Error del último precio"
-        FROM v_metricas_precios ORDER BY 1""",
+               error_ultimo_precio_pct / 100 AS "Error del último precio",
+               (SELECT (v.metricas_json -> 'publicado' ->> 'cobertura_p10_p90')::float FROM model_version v WHERE v.id_version = m.id_version) AS "Cobertura del rango"
+        FROM v_metricas_precios m ORDER BY 1""",
     "abastecimiento": """
         SELECT nombre_central AS "Mercado", nombre_producto AS "Producto", fecha AS "Fecha", toneladas AS "Toneladas"
         FROM v_abastecimiento ORDER BY 2, 1, 3""",
@@ -123,6 +124,10 @@ CONSULTAS = {
     "indice_insumos": """
         SELECT fecha AS "Fecha", tipo_insumo AS "Tipo", nombre_insumo AS "Insumo", indice AS "Índice"
         FROM v_precios_insumos ORDER BY 2, 3, 1""",
+    "precio_insumo": """
+        SELECT tipo_insumo AS "Tipo", nombre_insumo AS "Nombre", presentacion AS "Presentación", nombre_departamento AS "Departamento",
+               fecha AS "Fecha", precio_cop AS "Precio"
+        FROM v_precios_insumos_departamento ORDER BY 1, 2, 3, 4, 5""",
     "aptitud_suelo": """
         SELECT codigo_divipola AS "Código", nombre_cultivo AS "Cultivo", alcance AS "Alcance",
                CASE clase_aptitud WHEN 'alta' THEN 'Alta' WHEN 'moderada' THEN 'Media' WHEN 'marginal' THEN 'Baja'
@@ -175,6 +180,22 @@ def calendario(anio_ini: int, anio_fin: int) -> pd.DataFrame:
     })
 
 
+def separar_insumos(t: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(insumos, precios). El mismo insumo se vende en varias presentaciones, con precios que no se pueden promediar: cada una es un insumo."""
+    llave = ["Tipo", "Nombre", "Presentación"]
+    insumos = t[llave].drop_duplicates().reset_index(drop=True)
+    insumos["Clave"] = insumos.index + 1
+    nombre = insumos["Nombre"].str.strip()
+    insumos["Insumo"] = nombre.where(insumos["Presentación"] == "No aplica", nombre + " (" + insumos["Presentación"] + ")")
+    # Un producto que el DANE clasifica en dos tipos lleva el tipo en el nombre.
+    repetido = insumos["Insumo"].duplicated(keep=False)
+    insumos.loc[repetido, "Insumo"] += ", " + insumos.loc[repetido, "Tipo"]
+    insumos["Tipo"] = insumos["Tipo"].str.capitalize()
+    precios = t.merge(insumos.assign(Tipo=insumos["Tipo"].str.lower())[[*llave, "Clave"]], on=llave, how="left", validate="many_to_one")
+    precios["Departamento"] = precios["Departamento"].map(titulo).replace(DEPARTAMENTOS_CORTOS)
+    return insumos[["Clave", "Insumo", "Tipo", "Presentación"]], precios[["Clave", "Departamento", "Fecha", "Precio"]]
+
+
 def exportar(destino: Path) -> dict[str, int]:
     destino.mkdir(parents=True, exist_ok=True)
     with get_engine().connect() as con:
@@ -189,7 +210,8 @@ def exportar(destino: Path) -> dict[str, int]:
     i["Insumo"], i["Tipo"] = i["Insumo"].map(nombre_insumo), i["Tipo"].map(TIPOS_INSUMO)
     if i["Tipo"].isna().any():
         raise SystemExit("Hay un tipo de insumo sin nombre legible en TIPOS_INSUMO")
-    for n, llave in (("producto", "Producto"), ("mercado", "Mercado")):
+    tablas["insumo"], tablas["precio_insumo"] = separar_insumos(tablas["precio_insumo"])
+    for n, llave in (("producto", "Producto"), ("mercado", "Mercado"), ("insumo", "Insumo")):
         if tablas[n][llave].duplicated().any():
             raise SystemExit(f"{llave} repetido: {tablas[n].loc[tablas[n][llave].duplicated(), llave].tolist()}")
     anios = pd.concat([pd.to_datetime(t["Fecha"]).dt.year for t in tablas.values() if "Fecha" in t])
