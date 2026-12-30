@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { consultar } from "../lib/db.js";
 import { ErrorBD } from "../lib/errores.js";
-import { RAIZ_WEB, arrancarWeb, ejecutarNode, intermediario, proveedorFalso, validadorOpenapi } from "./apoyo.mjs";
+import { RAIZ_WEB, arrancarWeb, ejecutarNode, intermediario, proveedorFalso, sembrarPrecios, validadorOpenapi } from "./apoyo.mjs";
 
 const EJEMPLOS = path.join(RAIZ_WEB, "..", "docs", "alpa", "ejemplos");
 const PILOTO = { id_municipio: "73268", id_cultivo: 1, anio: 2027 };
@@ -17,8 +17,7 @@ let web;
 let openapi;
 
 before(async () => {
-  const [{ ejecucion }] = await consultar("SELECT ejecucion FROM model_version WHERE activo");
-  assert.equal(ejecucion, "semilla_prueba", "La base de prueba debe tener la semilla sintética.");
+  await sembrarPrecios();
   await consultar("TRUNCATE chat_rate, chat_session CASCADE", [], { reintentar: false });
   bd = await intermediario(process.env.DB_HOST || "localhost", Number(process.env.DB_PORT) || 5432);
   modelo = await proveedorFalso([{
@@ -117,7 +116,9 @@ test("la entrada inválida es 400 y explica el motivo", async () => {
   }
   for (const ruta of ["/api/cultivos?muni=999", "/api/cultivos?muni=", "/api/comparativo?muni=73268", "/api/mapa?anio=x", "/api/clima/actual?id=1",
     "/api/prioridades?departamento=5", "/api/prioridades?departamento=73268", "/api/prioridades?cultivo=x", "/api/prioridades?anio=1999",
-    "/api/prioridades?limite=0", "/api/prioridades?limite=101"]) {
+    "/api/prioridades?limite=0", "/api/prioridades?limite=101", "/api/precios?departamento=5", "/api/precios?orden=x", "/api/precios?limite=201",
+    "/api/precios?mercado=x", `/api/precios?buscar=${"a".repeat(101)}`, "/api/precios?formato=xls", "/api/precios/serie?producto=1",
+    "/api/precios/serie?producto=1&mercado=1&dias=1", "/api/precios/informe?fecha=2026-02-30", "/api/precios/informe?fecha=ayer"]) {
     assert.equal((await pedir(ruta)).estado, 400, ruta);
   }
 });
@@ -153,8 +154,8 @@ test("prioridades se guarda cinco minutos en la caché de la CDN, como las otras
 });
 
 test("prioridades: una versión sin fecha de corte no prioriza nada", async () => {
-  const [{ corte }] = await consultar("SELECT fecha_corte::text AS corte FROM model_version WHERE activo");
-  const fijar = (v) => consultar("UPDATE model_version SET fecha_corte = $1 WHERE activo", [v], { reintentar: false });
+  const [{ corte }] = await consultar("SELECT fecha_corte::text AS corte FROM model_version WHERE nombre_modelo = 'xgboost_pronostico' AND activo");
+  const fijar = (v) => consultar("UPDATE model_version SET fecha_corte = $1 WHERE nombre_modelo = 'xgboost_pronostico' AND activo", [v], { reintentar: false });
   await fijar(null);
   try {
     assert.deepEqual((await pedir("/api/prioridades?anio=2027")).cuerpo,
@@ -229,6 +230,95 @@ test("los precios mayoristas salen por producto, con el cultivo al que correspon
   assert.deepEqual(mayoristas.productos.map((p) => [p.producto, p.cultivo]), [["Maíz amarillo", "Maíz"], ["Papa parda", "Papa"]]);
 });
 
+const precios = async (filtro = "") => (await pedir(`/api/precios${filtro}`)).cuerpo;
+const nombres = ({ filas }) => filas.map((f) => `${f.producto.nombre.split(" ")[0]} · ${f.mercado.departamento}`);
+
+test("precios: el último de cada producto y mercado, con el cambio frente al dato anterior, la semana y el mes", async () => {
+  const todos = await precios();
+  assert.deepEqual(todos.conteo, { precios: 8, productos: 4, mercados: 3 });
+  assert.equal(todos.actualizacion.atrasado, false);
+  assert.deepEqual(nombres(todos), ["Fríjol · Valle del Cauca", "Ñame · Tolima", "Papa · Quindío", "Papa · Valle del Cauca", "Papa · Tolima",
+    "Tomate · Quindío", "Tomate · Valle del Cauca", "Tomate · Tolima"]);
+
+  const papa = todos.filas[4];
+  assert.deepEqual([papa.fecha, papa.precio, papa.minimo, papa.maximo], [todos.actualizacion.fecha, 2200, 1980, 2420]);
+  assert.deepEqual([papa.cambio_dia.pct, papa.cambio_semana.pct, papa.cambio_mes.pct], [10, 25, -20]);
+  const diasAntes = (cambio) => (Date.parse(papa.fecha) - Date.parse(cambio.fecha)) / 86_400_000;
+  assert.ok(diasAntes(papa.cambio_dia) <= 3 && diasAntes(papa.cambio_semana) >= 7 && diasAntes(papa.cambio_mes) >= 30);
+
+  /* Sin un precio anterior con qué comparar no hay cambio, y lo que el DANE no publicó queda en null. */
+  const { cambio_dia, cambio_semana, cambio_mes } = todos.filas[1];
+  assert.deepEqual([cambio_dia, cambio_semana, cambio_mes], [null, null, null]);
+  assert.deepEqual([todos.filas[7].minimo, todos.filas[7].maximo], [null, null]);
+});
+
+test("precios: busca sin tildes, filtra, ordena y limita", async () => {
+  assert.deepEqual(nombres(await precios("?buscar=NAME")), ["Ñame · Tolima"]);
+  assert.deepEqual(nombres(await precios("?buscar=rojo+fr%C3%ADjol")), ["Fríjol · Valle del Cauca"]);
+  assert.deepEqual(nombres(await precios("?buscar=100%25")), []);
+  assert.deepEqual(nombres(await precios("?departamento=63&grupo=Verduras+y+hortalizas")), ["Tomate · Quindío"]);
+  assert.equal(nombres(await precios("?orden=sube"))[0], "Papa · Tolima");
+  assert.equal(nombres(await precios("?orden=baja")).at(-1), "Ñame · Tolima", "sin dato de la semana va al final");
+  const baratos = await precios("?orden=precio&limite=3");
+  assert.deepEqual([baratos.filas.length, baratos.conteo.precios], [3, 8]);
+  assert.deepEqual(baratos.filas.map((f) => f.precio), baratos.filas.map((f) => f.precio).toSorted((a, b) => a - b));
+
+  const { productos, grupos, departamentos, mercados } = (await pedir("/api/precios/filtros")).cuerpo;
+  assert.deepEqual(productos.map((p) => p.split(" ")[0]), ["Fríjol", "Ñame", "Papa", "Tomate"], "la uchuva dejó de reportarse hace dos meses");
+  assert.deepEqual(grupos, ["Granos y cereales", "Tubérculos, raíces y plátanos", "Verduras y hortalizas"]);
+  assert.deepEqual(departamentos.map((d) => d.nombre), ["Quindío", "Tolima", "Valle del Cauca"]);
+  assert.equal(mercados.length, 3);
+  assert.equal((await precios(`?mercado=${mercados[0].id}`)).conteo.mercados, 1);
+});
+
+test("precios: la serie trae la historia pedida y el pronóstico, y dice cuándo el modelo no aporta", async () => {
+  const { filas } = await precios("?departamento=73");
+  const [name, papa, tomate] = filas;
+  const serie = async (f, extra = "") => (await pedir(`/api/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}${extra}`)).cuerpo;
+
+  const s = await serie(papa, "&dias=30");
+  assert.deepEqual(s.ultimo, papa);
+  assert.ok(s.serie.length >= 20 && s.serie.length <= 23 && s.desde < s.serie[0].fecha);
+  assert.deepEqual(s.serie.at(-1), { fecha: papa.fecha, precio: 2200, minimo: 1980, maximo: 2420 });
+  assert.deepEqual(s.pronostico.error, { modelo_pct: 8.1, sin_cambio_pct: 10.4, n: 400 });
+  assert.deepEqual(s.pronostico.dias.map((d) => d.dia_habil), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(s.pronostico.dias[9], { fecha: s.pronostico.vence, dia_habil: 10, precio: 2300, low: 1840, high: 2760, confianza: "media", sin_cambio: false });
+  assert.ok((await serie(tomate)).pronostico.dias.every((d) => d.sin_cambio && d.confianza === "baja"));
+  assert.equal((await serie(name)).pronostico, null);
+  assert.equal((await pedir("/api/precios/serie?producto=1&mercado=999999")).cuerpo.sin_datos, true);
+});
+
+test("precios: el informe del día enlaza cada serie y el de otra fecha se puede pedir", async () => {
+  const { informe, fechas, actualizacion } = (await pedir("/api/precios/informe")).cuerpo;
+  assert.deepEqual([informe.fecha, fechas.length], [actualizacion.fecha, 2]);
+  const [sube] = informe.semana.subidas;
+  assert.deepEqual([sube.producto.nombre, sube.mercado.departamento, sube.precio, sube.anterior, sube.pct], ["Papa parda", "Tolima", 2200, 1760, 25]);
+  assert.equal((await precios(`?producto=${sube.producto.id}&mercado=${sube.mercado.id}`)).filas[0].precio, 2200);
+  assert.equal(informe.diferencias[0].caro.precio, 2340);
+  assert.equal((await pedir(`/api/precios/informe?fecha=${fechas[1]}`)).cuerpo.informe.fecha, fechas[1]);
+  assert.equal((await pedir("/api/precios/informe?fecha=2020-01-01")).cuerpo.informe, null);
+});
+
+test("el CSV abre bien en Excel en español y trae toda la tabla, no solo lo que se ve", async () => {
+  const descargar = async (ruta) => {
+    const r = await fetch(web.url + ruta);
+    assert.equal(r.status, 200, ruta);
+    assert.match(r.headers.get("content-type"), /^text\/csv; charset=utf-8/);
+    assert.match(r.headers.get("content-disposition"), /^attachment; filename="alpa-[\w-]+\.csv"$/);
+    const bytes = Buffer.from(await r.arrayBuffer());
+    assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], "sin la marca BOM, Excel daña las tildes");
+    return bytes.toString("utf8").slice(1).trimEnd().split("\r\n");
+  };
+  const lista = await descargar("/api/precios?limite=1&formato=csv");
+  assert.equal(lista.length, 1 + 8);
+  assert.match(lista[0], /^Producto;Grupo;Mercado;Departamento;Fecha del precio;Precio mayorista \(COP\/kg\);/);
+  assert.match(lista[5], /^Papa parda;Tubérculos, raíces y plátanos;Central sintética;Tolima;\d{4}-\d\d-\d\d;2200;1980;2420;10;/);
+
+  const { filas: [papa] } = await precios("?departamento=73&buscar=papa");
+  const serie = await descargar(`/api/precios/serie?producto=${papa.producto.id}&mercado=${papa.mercado.id}&dias=7&formato=csv`);
+  assert.deepEqual([serie.filter((l) => l.includes(";Observado;")).length, serie.filter((l) => l.includes(";Pronóstico;")).length], [5, 10]);
+});
+
 test("un error en la consulta no se anuncia como una caída de la base", async () => {
   await assert.rejects(consultar("SELECT 1 / 0"), (e) => !(e instanceof ErrorBD) && e.code === "22012");
   await assert.rejects(consultar("SELECT * FROM no_existe"), ErrorBD);
@@ -247,7 +337,9 @@ test("si PostgreSQL cae responde 503 y se recupera sin reiniciar la web", async 
   bd.cortar();
   try {
     await cumpleEjemplo("prediccion-falla-bd.json");
-    assert.equal((await pedir("/api/prioridades")).estado, 503);
+    for (const ruta of ["/api/prioridades", "/api/precios", "/api/precios/serie?producto=1&mercado=1", "/api/precios?formato=csv"]) {
+      assert.equal((await pedir(ruta)).estado, 503, ruta);
+    }
     const catalogo = await pedir("/api/catalogo");
     assert.deepEqual([catalogo.estado, catalogo.cabeceras.get("cache-control")], [200, "no-store"]);
     assert.ok(catalogo.cuerpo.length > 0 && catalogo.cuerpo.every((f) => f.titulo && f.uri && f.filas === null));

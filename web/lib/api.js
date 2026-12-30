@@ -92,5 +92,23 @@ export function entero(valor, nombre, { min = 1, max = 2_147_483_647 } = {}) {
 
 export const anioDe = (valor, nombre = "anio") => entero(valor, nombre, { min: ANIO_MIN, max: ANIO_MAX });
 
+/* Fecha real escrita como AAAA-MM-DD. */
+export function fechaIso(valor, nombre) {
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(valor) : null;
+  if (!fecha || Number.isNaN(fecha.getTime()) || !fecha.toISOString().startsWith(valor)) {
+    throw new ErrorEntrada(`${nombre} debe ser una fecha como 2026-12-30.`);
+  }
+  return valor;
+}
+
+/* Uno de los valores permitidos; si falta, el primero. */
+export function opcion(valor, nombre, permitidos) {
+  if (valor && !permitidos.includes(valor)) throw new ErrorEntrada(`${nombre} debe ser uno de estos: ${permitidos.join(", ")}.`);
+  return valor || permitidos[0];
+}
+
+/* Con ?formato=csv la ruta entrega la misma lista como archivo. */
+export const quiereCsv = (q) => opcion(q.get("formato"), "formato", ["json", "csv"]) === "csv";
+
 /* Redondea sin convertir un dato ausente en cero. */
 export const redondear = (v, decimales = 2) => (v == null || !Number.isFinite(Number(v)) ? null : +Number(v).toFixed(decimales));

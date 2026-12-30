@@ -4,16 +4,13 @@ import { after, before, beforeEach, test } from "node:test";
 import { ejecutar } from "../lib/asistente/herramientas.js";
 import { ErrorModelo, responder } from "../lib/asistente/modelos.js";
 import { consultar } from "../lib/db.js";
-import { proveedorFalso } from "./apoyo.mjs";
+import { exigirSemilla, proveedorFalso } from "./apoyo.mjs";
 
 const PREGUNTA = [{ role: "user", content: "¿Qué rendimiento se espera para maíz en El Espinal?" }];
 const ANIO = 2026;   // la semilla tiene cosechas hasta 2025 y pronostica de 2026 a 2028
 const herramienta = async (nombre, args) => JSON.parse(await ejecutar(nombre, args));
 
-before(async () => {
-  const [{ nombre }] = await consultar("SELECT nombre_modelo || ':' || ejecucion AS nombre FROM model_version");
-  assert.equal(nombre, "xgboost_pronostico:semilla_prueba", "La base de prueba debe tener la semilla sintética.");
-});
+before(exigirSemilla);
 after(() => globalThis._alpaPool?.end());
 
 test("buscar_prediccion entiende artículos, tildes y departamentos", async () => {

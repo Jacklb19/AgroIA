@@ -43,7 +43,7 @@ const esFecha = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
 
 async function conBaseCaida() {
   for (const [ruta, cuerpo] of [
-    ["/api/health"], ["/api/modelo"], ["/api/municipios"], ["/api/prioridades"], [`/api/cultivos?muni=${MUNICIPIO}`],
+    ["/api/health"], ["/api/modelo"], ["/api/municipios"], ["/api/prioridades"], ["/api/precios"], [`/api/cultivos?muni=${MUNICIPIO}`],
     ["/api/prediccion", { id_municipio: MUNICIPIO, id_cultivo: 1, anio: 2027 }],
   ]) {
     await probar(`${ruta} responde 503 sin detalles internos`, async () => {

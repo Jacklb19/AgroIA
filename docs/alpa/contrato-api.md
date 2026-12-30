@@ -78,6 +78,34 @@ La prioridad ordena qué revisar primero. No es una alerta agronómica ni una re
 
 **Es un orden, no un puntaje.** Primero van los que cumplen la regla de `revisar` y después los de mayor caída esperada. El área y la lluvia reciente son contexto: ni cambian el orden ni entran en la regla. Los pronósticos sin evidencia suficiente se cuentan, pero no aparecen en `filas`. Si `conteo.revisar` es 0, la interfaz lo dice y muestra los que más bajarían.
 
+## Precios mayoristas de cada día: `/api/precios`
+
+Precio por kilo en pesos en las centrales de abastos (SIPSA, DANE). **Es el precio en la central, no el que recibe quien produce**, y toda pantalla que lo muestre lo dice, con la fecha del dato.
+
+| Ruta | Qué trae |
+|---|---|
+| `GET /api/precios` | último precio de cada producto en cada mercado. Filtros opcionales: `buscar` (palabras del nombre, sin importar tildes), `grupo`, `departamento` (dos dígitos), `mercado`, `producto`, `orden` (`producto`, `sube`, `baja` o `precio`) y `limite` (1 a 200; 30 si falta) |
+| `GET /api/precios/filtros` | productos, grupos, departamentos y mercados con precios recientes |
+| `GET /api/precios/serie?producto=&mercado=&dias=` | último precio, historia (`dias` de 7 a 4000; 90 si falta) y pronóstico de esa serie; `sin_datos: true` si no existe |
+| `GET /api/precios/informe?fecha=` | lo que más cambió ese día y en la semana, dónde está más barato y qué precios conviene confirmar |
+
+| Campo | Contenido |
+|---|---|
+| `fecha`, `precio`, `minimo`, `maximo` | el día del dato, su promedio y su rango; `minimo` y `maximo` son `null` si el DANE no los publicó |
+| `cambio_dia`, `cambio_semana`, `cambio_mes` | `{ pct, fecha }` frente al último precio de los 7 días anteriores, de hace 7 a 14 días y de hace 30 a 45. Fuera de esos plazos es `null`: ya no sería un cambio del día, la semana o el mes |
+| `actualizacion` | `{ fecha, dias_habiles, atrasado }`: día del último precio y si pasaron más de tres días hábiles. No descuenta festivos, y por eso admite tres |
+| `pronostico.dias[]` | hasta diez días hábiles: `precio`, `low` y `high` (el precio cae ahí 8 de cada 10 veces), `confianza` y `sin_cambio` |
+
+Una serie que lleva más de 30 días sin reportarse no sale en la lista, pero su historia se puede pedir.
+
+**`sin_cambio: true` no es un pronóstico.** Donde el modelo no mejora al menos 5 % la suposición de que el precio no cambia, se publica el último precio con confianza `baja`, y la interfaz lo dice. `pronostico.error` trae los dos errores medidos para ese producto: el del modelo y el de esa suposición.
+
+Con la base sin precios, o sin la migración que crea sus tablas, estas rutas responden 200 con listas vacías.
+
+## Tablas para Excel: `?formato=csv`
+
+`/api/precios` y `/api/precios/serie` entregan con `formato=csv` la misma tabla en un archivo, con el mismo filtro y sin límite de filas. Lleva punto y coma entre columnas, coma decimal y marca BOM: así Excel en español la abre bien. Un texto que empieza por `=`, `+`, `-` o `@` sale con un apóstrofo delante para que no se ejecute como fórmula.
+
 ## Otras rutas
 
 **`GET /api/modelo`** trae `anio_oficial`, el último año con cifras de la EVA, y `anio_proximo`, el primero con pronóstico después de ese. Es el año con el que abren Inicio, Explorar datos y Predicción, y el que usan `/api/mapa`, `/api/cultivo` y el asistente si no se pide otro. «Qué revisar primero» abre con todos los años.
@@ -116,6 +144,8 @@ cd web && npm ci && npm run dev
 La semilla trae los cuatro casos para maíz: Espinal (`monitorear`), Saldaña (`revisar`), Flandes (`sin_datos`) e Ibagué (`sin_evidencia`). Flandes no sale en la lista de la interfaz, que solo ofrece municipios con pronóstico: su caso se prueba llamando a la API. Para ver el fallo de la base: `docker compose stop db`.
 
 En la semilla son sintéticos todos los rendimientos, el clima, los precios y las métricas. Son reales los códigos, nombres y coordenadas aproximadas de los municipios.
+
+Los precios de cada día dependen de la fecha de hoy, así que las pruebas de la web los reemplazan por los de `web/tests/precios.sql`, también sintéticos. Solo lo hacen en una base que tenga la semilla.
 
 ## Pruebas
 
