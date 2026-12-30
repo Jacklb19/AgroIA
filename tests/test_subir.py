@@ -105,3 +105,5 @@ def test_habilita_el_rol_de_la_pagina_en_el_destino(origen, nube, monkeypatch):
     with web.connect() as c:
         assert c.execute(text("SELECT nombre_municipio FROM v_municipio")).scalar() == "ESPINAL"
     web.dispose()
+    with origen.begin() as c:      # el rol es de todo el servidor
+        c.execute(text("ALTER ROLE alpa_web NOLOGIN PASSWORD NULL"))

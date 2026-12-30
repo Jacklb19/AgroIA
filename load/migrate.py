@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError, ProgrammingError
 
 logger = logging.getLogger(__name__)
 
@@ -275,20 +275,34 @@ def _registrar(conn, m: Migracion, descripcion: str) -> None:
 
 # ── Roles ───────────────────────────────────────────────────────────────
 def fijar_clave(engine, rol: str, clave: str) -> None:
-    """Habilita el inicio de sesión de un rol. Al servidor solo viaja la clave ya cifrada (SCRAM)."""
+    """
+    Habilita el inicio de sesión de un rol. Al servidor viaja la clave ya cifrada (SCRAM). Neon no la acepta así: exige el
+    texto, para medir si es segura, y se le manda por la conexión cifrada.
+    """
     from psycopg2.extensions import encrypt_password
 
     if rol not in CLAVES_ROL:
         raise ErrorMigracion(f"Rol desconocido: {rol}. Opciones: {', '.join(CLAVES_ROL)}")
     if len(clave) < 12:
         raise ErrorMigracion(f"{CLAVES_ROL[rol]} debe tener al menos 12 caracteres.")
-    with engine.begin() as conn:
-        if not conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": rol}).scalar():
-            raise ErrorMigracion(f"El rol {rol} no existe: aplica antes las migraciones.")
-        cifrada = encrypt_password(clave, rol, scope=conn.connection.driver_connection, algorithm="scram-sha-256")
-        sentencia = conn.execute(text("SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', CAST(:r AS text), CAST(:c AS text))"),
-                                 {"r": rol, "c": cifrada}).scalar()
-        conn.exec_driver_sql(sentencia)
+
+    def cambiar(cifrar: bool) -> None:
+        with engine.begin() as conn:
+            if not conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": rol}).scalar():
+                raise ErrorMigracion(f"El rol {rol} no existe: aplica antes las migraciones.")
+            valor = encrypt_password(clave, rol, scope=conn.connection.driver_connection, algorithm="scram-sha-256") if cifrar else clave
+            conn.exec_driver_sql(conn.execute(text("SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', CAST(:r AS text), CAST(:c AS text))"),
+                                              {"r": rol, "c": valor}).scalar().replace("%", "%%"))
+
+    try:
+        try:
+            cambiar(cifrar=True)
+        except DBAPIError as e:
+            if "plaintext password" not in str(e.orig):
+                raise
+            cambiar(cifrar=False)
+    except DBAPIError as e:      # el error completo de SQLAlchemy incluye la sentencia, con la clave
+        raise ErrorMigracion(f"No se pudo habilitar {rol}: {str(e.orig).strip()}") from None
     logger.info("Rol %s habilitado", rol)
 
 
