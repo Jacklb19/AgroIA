@@ -727,7 +727,11 @@ test("el mapa de Inicio abre en sequía, con su mes, y se puede ver el pronósti
     const svg = document.querySelector("#mapa-sequia svg[role=img]"), { width, height } = svg.viewBox.baseVal;
     return [...svg.querySelectorAll(":scope > :not(defs)")].filter((e) => { const b = e.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height; }).length;
   }), 0, "todos los municipios caben en el mapa, también las islas");
+  const marcas = () => p.evaluar(() => [...document.querySelectorAll(".hero-panel .stack-legend i")]
+    .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]));
+  assert.deepEqual(await marcas(), Array(4).fill([true, true]), "las marcas de la leyenda son pequeñas y tienen color");
   await pulsar(p, "#mapa-pronostico-tab");
+  assert.deepEqual(await marcas(), Array(3).fill([true, true]));
   assert.match(await texto(p, "#mapa-pronostico"), /^Pronóstico de cosecha 2026[\s\S]*Estable/);
   await revisar(p, "Inicio con el pronóstico");
   await p.cerrar();

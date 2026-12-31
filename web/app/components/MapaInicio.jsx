@@ -30,7 +30,7 @@ function Mapa({ consulta, datos, vacio, tipos, detalle, etiqueta, children }) {
     <>
       <div className="map-frame"><ColombiaMap puntos={datos.puntos.map((p) => ({ ...p, ...detalle(p) }))} etiqueta={etiqueta} height={260} /></div>
       <div className="stack-legend">
-        {tipos.map(([k, nombre]) => <span key={k}><i className={k} /> {nombre} <strong>{fmtNum(datos.resumen[k], 0)}</strong></span>)}
+        {tipos.map(([k, nombre]) => <span key={k}><i className={`marca-${k}`} /> {nombre} <strong>{fmtNum(datos.resumen[k], 0)}</strong></span>)}
       </div>
       <p className="hero-panel-note">{children}</p>
     </>
