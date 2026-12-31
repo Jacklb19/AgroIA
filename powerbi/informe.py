@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 from . import modelo
-from .piezas import (AMBAR, AMBAR_TEXTO, ANCHO, AZUL, BLANCO, DER, ESQ, GAP, GRIS, SUAVE, TINTA, VERDE, VIOLETA, X, Pagina, de_medida, escribir_json, f_mayor, f_top,
+from .piezas import (AMBAR, AMBAR_TEXTO, ANCHO, ANCHO_VERTICAL, AZUL, BLANCO, BORDE, DER, ESQ, GAP, GRIS, SUAVE, TINTA, VERDE, VIOLETA, X, Pagina, de_medida, escribir_json, f_mayor, f_top,
                      f_valores, lit, props, proy, tema)
 
 AQUI = Path(__file__).parent
@@ -56,12 +56,15 @@ def series(*pares):
             "lineStyles": [props(de_medida(m), strokeWidth=o.get("w", 2), lineStyle=o.get("t", "solid"), showMarker=o.get("p", False)) for m, _, o in pares]}
 
 
-def tabla(p, clave, x, y, w, h, cols, titulo, alt, filtros=None, orden=None, sub=None, anchos=None, objetos=None):
+def tabla(p, clave, x, y, w, h, cols, titulo, alt, filtros=None, orden=None, sub=None, anchos=None, objetos=None, vertical=None):
+    """`vertical`: {columna: ancho relativo} de las que lleva en el informe para teléfono."""
     if anchos:  # deja sitio a la barra de desplazamiento: así nunca aparece una horizontal
         libre = w - 44
         anchos = [a * min(1, libre / sum(anchos)) for a in anchos]
     o = {"columnWidth": [props({"metadata": ref_de(c)}, value=float(a)) for (c, _), a in zip(cols, anchos or [])], **(objetos or {})}
-    return p.poner(clave, "tableEx", x, y, w, h, {"Values": [proy(c, n) for c, n in cols]}, o, p._marco(titulo, alt, sub), filtros, orden)
+    este = p.poner(clave, "tableEx", x, y, w, h, {"Values": [proy(c, n) for c, n in cols]}, o, p._marco(titulo, alt, sub), filtros, orden)
+    p.columnas_vertical[este] = vertical
+    return este
 
 
 def ref_de(c):
@@ -93,7 +96,7 @@ def resumen():
            ("Esperado de la fila (t/ha)", "Esperado"), ("Máximo de la fila (t/ha)", "Máximo esperado"), ("Cambio de la fila", "Cambio")],
           "Pronósticos por revisar primero", "Tabla de pronósticos cuyo rango completo queda por debajo del último rendimiento",
           [f_valores("Pronóstico[Prioridad]", ["Revisar"]), f_valores("Pronóstico[Escenario]", ["Neutral"])], ("Cambio de la fila", "Ascending"),
-          "Detalle de los casos por revisar", [158, 92, 44, 66, 72, 76, 62])
+          "Detalle de los casos por revisar", [158, 92, 44, 66, 72, 76, 62], vertical={"Municipio": 120, "Cultivo": 84, "Año": 42, "Cambio": 58})
     p.poner("sequia", "areaChart", x2, Y_C + 244, w2, Y_FIN - Y_C - 244,
             {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("% de municipios en sequía")]},
             {"dataPoint": [props(de_medida("% de municipios en sequía"), fill=AMBAR)], "legend": [props(show=False)],
@@ -135,7 +138,8 @@ def pronostico():
           [("Cultivo[Cultivo]", "Cultivo"), ("Último rendimiento (t/ha)", "Último"), ("Esperado en el primer año (t/ha)", str(PRIMERO)), ("Rango en el primer año", "Rango"),
            ("Qué hacer", "Qué hacer")],
           "Cultivos del municipio", "Pronóstico de todos los cultivos del municipio elegido", [f_mayor("Pronósticos")],
-          ("Cultivo[Cultivo]", "Ascending"), None, [104, 54, 52, 88, 104])
+          ("Cultivo[Cultivo]", "Ascending"), None, [104, 54, 52, 88, 104],
+          vertical={"Cultivo": 98, "Último": 54, str(PRIMERO): 50, "Qué hacer": 98})
     p.no_filtra("escenario", "escenarios")
     p.no_filtra("lugar", "escenario")
     p.no_filtra("cultivo", "otros", "lugar", "escenario")  # la lista de cultivos se ajusta al municipio, y no al revés: así se puede buscar cualquier municipio
@@ -257,11 +261,12 @@ def precios():
           [("Producto[Producto]", "Producto"), ("Precio más reciente ($/kg)", "Precio ($/kg)"), ("Último día con precio", "Día"), ("Cambio desde el precio anterior", "Desde el anterior"),
            ("Cambio en 7 días", "En 7 días"), ("Cambio en 30 días", "En 30 días")],
           "Qué subió y qué bajó", "Tabla de productos del mercado elegido con el cambio de su precio", [f_mayor("Días sin precio", 8, 3), f_mayor("Mercados con precio diario")],
-          ("Cambio en 7 días", "Descending"), "Productos del mercado elegido con precio en los últimos siete días. Pulsa un encabezado para ordenar.", [180, 90, 80, 90, 80, 80])
+          ("Cambio en 7 días", "Descending"), "Productos del mercado elegido con precio en los últimos siete días. Pulsa un encabezado para ordenar.", [180, 90, 80, 90, 80, 80],
+          vertical={"Producto": 128, "Precio ($/kg)": 62, "En 7 días": 56, "En 30 días": 58})
     tabla(p, "proximos", x2, y2, w2, h2,
           [("Calendario[Fecha]", "Día"), ("Precio esperado ($/kg)", "Esperado"), ("Rango esperado del precio", "Rango"), ("Método del pronóstico", "Método")],
           "Próximos diez días hábiles", "Tabla con el precio esperado de cada día y su rango", [f_mayor("Precio esperado ($/kg)")], ("Calendario[Fecha]", "Ascending"),
-          "Detalle del rango de precios", [76, 70, 110, 90])
+          "Detalle del rango de precios", [76, 70, 110, 90], vertical={"Día": 74, "Esperado": 64, "Rango": 98, "Método": 72})
     # Ninguna lista recorta a la otra: se puede buscar cualquier producto y cualquier mercado, y si no coinciden la página lo dice.
     p.no_filtra("producto", "cambios", "mercado")
     p.no_filtra("mercado", "mercados", "producto")
@@ -302,7 +307,8 @@ def mercado():
           [("Producto[Producto]", "Producto"), ("Precio del último mes ($/kg)", "Precio ($/kg)"), ("Último mes con precio", "Mes"), ("Precio frente a hace un año", "En un año"),
            ("Mercados en el último mes", "Mercados")],
           "Qué subió y qué bajó en un año", "Tabla de productos con el cambio de su precio en un año", [f_mayor("Meses sin precio", 3, 3), f_mayor("Mercados con precio")],
-          ("Precio frente a hace un año", "Descending"), "Productos con precio reciente, en los mismos mercados de hace un año. Pulsa un encabezado para ordenar.", [196, 86, 74, 74, 70])
+          ("Precio frente a hace un año", "Descending"), "Productos con precio reciente, en los mismos mercados de hace un año. Pulsa un encabezado para ordenar.", [196, 86, 74, 74, 70],
+          vertical={"Producto": 128, "Precio ($/kg)": 62, "Mes": 58, "En un año": 58})
     p.no_filtra("producto", "cambios", "mercado", "anio")  # igual que en Precios diarios: ninguna lista recorta a la otra
     p.no_filtra("mercado", "mercados", "producto", "anio")
     p.no_filtra("mercados", "precio", "abasto", "cambios", "k1", "k2", "k3", "k4", "k5")
@@ -340,7 +346,8 @@ def insumos():
     tabla(p, "cambios", xa, Y_C + h + GAP, wa, h,
           [("Insumo[Insumo]", "Insumo"), ("Precio más reciente del insumo ($)", "Precio ($)"), ("Último mes del insumo", "Mes"), ("Insumo frente a hace un año", "En un año")],
           "Qué subió y qué bajó en un año", "Tabla de insumos del tipo elegido con el cambio de su precio", [f_mayor("Meses sin precio del insumo", 4, 3), f_mayor("Departamentos que lo publican", 2)],
-          ("Insumo frente a hace un año", "Descending"), "Insumos con precio reciente en al menos tres departamentos.", [270, 84, 72, 76])
+          ("Insumo frente a hace un año", "Descending"), "Insumos con precio reciente en al menos tres departamentos.", [270, 84, 72, 76],
+          vertical={"Insumo": 162, "Precio ($)": 78, "En un año": 62})
     p.poner("indices", "lineChart", xb, Y_C + h + GAP, wb, h, {"Category": [proy("Calendario[Inicio de mes]", "Mes", True)], "Y": [proy("Índice del insumo", "Índice")],
                                                                "Series": [proy("Índice de insumos[Insumo]")]},
             None, p._marco("Cómo ha cambiado cada grupo", "Índice de precios de los grupos elegidos", "Índice de la UPRA, enero de 2021 = 100."), [f_mayor("Índice del insumo")])
@@ -372,7 +379,8 @@ def suelo():
           [("Municipio[Lugar]", "Municipio"), ("Suelo apto (%)", "Apto (%)"), ("Aptitud alta (%)", "Alta (%)"), ("Aptitud media (%)", "Media (%)"),
            ("Aptitud baja (%)", "Baja (%)"), ("No apta (%)", "No apta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
           "Municipios con más suelo apto", "Tabla de municipios con el porcentaje de suelo de cada aptitud", [f_mayor("Suelo apto (%)", -1.0)], ("Suelo apto (%)", "Descending"),
-          "Exclusión legal: parques, resguardos y otras zonas donde no se puede sembrar.", [180, 62, 60, 66, 60, 78, 104])
+          "Exclusión legal: parques, resguardos y otras zonas donde no se puede sembrar.", [180, 62, 60, 66, 60, 78, 104],
+          vertical={"Municipio": 126, "Apto (%)": 56, "Alta (%)": 56, "No apta (%)": 62})
     p.poner("uso", "clusteredBarChart", x2, Y_C + 252, w2, Y_FIN - Y_C - 252, {"Category": [proy("Censo[Uso del suelo]", activo=True)], "Y": [proy("Uso del suelo (ha)")]},
             {"labels": [props(show=True, fontSize=9)], "valueAxis": [props(show=False)], "legend": [props(show=False)], "dataPoint": [props(de_medida("Uso del suelo (ha)"), fill=VERDE)],
              "categoryAxis": [props(maxMarginFactor=48)]},
@@ -440,11 +448,13 @@ def ficha():
           [("Cultivo[Cultivo]", "Cultivo"), ("Último rendimiento (t/ha)", "Último (t/ha)"), ("Esperado en el primer año (t/ha)", f"Esperado {PRIMERO}"), ("Rango en el primer año", "Rango"),
            ("Cambio en el primer año", "Cambio"), ("Qué hacer", "Qué hacer")],
           "Pronóstico de sus cultivos", "Rendimiento esperado de cada cultivo del municipio", [f_mayor("Pronósticos")], ("Cultivo[Cultivo]", "Ascending"),
-          "Con clima neutral. «Revisar en…» dice el año en que todo el rango queda por debajo del último.", [118, 70, 74, 88, 58, 108])
+          "Con clima neutral. «Revisar en…» dice el año en que todo el rango queda por debajo del último.", [118, 70, 74, 88, 58, 108],
+          vertical={"Cultivo": 88, f"Esperado {PRIMERO}": 64, "Rango": 78, "Qué hacer": 86})
     tabla(p, "suelo", xb, Y_C + h + GAP, wb, h,
           [("Cultivo[Cultivo]", "Cultivo"), ("Aptitud del suelo[Alcance]", "Lo que evaluó la UPRA"), ("Suelo apto (%)", "Apto (%)"), ("Aptitud alta (%)", "Alta (%)"), ("Exclusión legal (%)", "Exclusión legal (%)")],
           "Para qué sirve el suelo", "Porcentaje de suelo apto por cultivo", [f_mayor("Suelo apto (%)", -1.0)], ("Suelo apto (%)", "Descending"),
-          "Parte del municipio con aptitud alta o media.", [116, 178, 64, 60, 92])
+          "Parte del municipio con aptitud alta o media.", [116, 178, 64, 60, 92],
+          vertical={"Cultivo": 104, "Apto (%)": 58, "Alta (%)": 58, "Exclusión legal (%)": 78})
     p.solo_se_resalta("lluvia", "cultivos", "pronosticos", "suelo")
     return p
 
@@ -459,20 +469,48 @@ def fuentes():
           "Fuentes de los datos", "Tabla de las fuentes de datos del informe", None, ("Fuente[Fuente]", "Ascending"),
           "Los mapas usan los límites municipales del DANE publicados por OCHA (CC BY-IGO), con San Andrés y Providencia acercadas al continente.",
           [232, 160, 126, 118, 82, 66, 196, 50],
-          {"values": [props(wordWrap=True, urlIcon=True)], "grid": [props(rowPadding=5)]})
+          {"values": [props(wordWrap=True, urlIcon=True)], "grid": [props(rowPadding=5)]},
+          vertical={"Fuente": 118, "Entidad": 76, "Consulta": 74, "Enlace": 44})
     return p
 
 
 PAGINAS = [resumen, pronostico, produccion, clima, precios, mercado, insumos, suelo, calidad, ficha, fuentes]
 
 
+def menu_vertical():
+    """Página del informe para teléfono con la lista de las demás. Va oculta: se llega con el botón y no sale en la lista."""
+    p = Pagina("Teléfono|Menú", "Páginas del informe", "Toca una para abrirla.", "")
+    p.etiqueta, p.oculta = "Menú", True
+    alto, y = 50 * len(PAGINAS), p.barra(None, 54)
+    p.navegador("menu", BORDE, y, ANCHO_VERTICAL - 2 * BORDE, alto, dict(fillColor=BLANCO, fontColor=TINTA, fontSize=12.0, leftMargin=14), 6)
+    p.lienzo = (ANCHO_VERTICAL, y + alto + BORDE, "FitToWidth")
+    return p
+
+
+def paginas_verticales():
+    menu = menu_vertical()
+    return [f().vertical(menu.id) for f in PAGINAS] + [menu]
+
+
 def escribir(destino: Path, servidor: str):
-    inf, sem = destino / "Alpa.Report", destino / "Alpa.SemanticModel"
+    """El modelo y los dos informes que lo usan: Alpa, para pantallas anchas, y AlpaTelefono, con las mismas páginas en vertical."""
+    modelo.escribir(destino / "Alpa.SemanticModel", servidor)
+    paginas = [f() for f in PAGINAS]
+    escribir_informe(destino, "Alpa", paginas)
+    for p in paginas:
+        for nombre, estado in p.telefono().items():
+            escribir_json(destino / "Alpa.Report" / "definition" / "pages" / p.id / "visuals" / nombre / "mobile.json", estado)
+    verticales = paginas_verticales()
+    escribir_informe(destino, "AlpaTelefono", verticales)
+    return paginas + verticales
+
+
+def escribir_informe(destino: Path, nombre: str, paginas: list[Pagina]):
+    inf = destino / f"{nombre}.Report"
     if (inf / "definition").exists():
         shutil.rmtree(inf / "definition")
-    modelo.escribir(sem, servidor)
-    escribir_json(destino / "Alpa.pbip", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json", "version": "1.0",
-                                          "artifacts": [{"report": {"path": "Alpa.Report"}}], "settings": {"enableAutoRecovery": True}})
+    escribir_json(destino / f"{nombre}.pbip", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json", "version": "1.0",
+                                               "artifacts": [{"report": {"path": f"{nombre}.Report"}}], "settings": {"enableAutoRecovery": True}})
     escribir_json(inf / "definition.pbir", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json",
                                             "version": "4.0", "datasetReference": {"byPath": {"path": "../Alpa.SemanticModel"}}})
     d = inf / "definition"
@@ -491,20 +529,16 @@ def escribir(destino: Path, servidor: str):
         "settings": {"useStylableVisualContainerHeader": True, "defaultDrillFilterOtherVisuals": True, "allowChangeFilterTypes": True, "useEnhancedTooltips": True,
                      "useDefaultAggregateDisplayName": True, "exportDataMode": "AllowSummarized",
                      "locale": "es-CO"}})  # Sin esto, los números siguen el idioma del navegador de quien mira: 1,102 en vez de 1.102.
-    paginas = [f() for f in PAGINAS]
     escribir_json(d / "pages" / "pages.json", {"$schema": f"{ESQ}/pagesMetadata/1.0.0/schema.json", "pageOrder": [p.id for p in paginas], "activePageName": paginas[0].id})
     for p in paginas:
         escribir_json(d / "pages" / p.id / "page.json", p.json())
         for v in p.visuales:
             escribir_json(d / "pages" / p.id / "visuals" / v["name"] / "visual.json", v)
-        for nombre, estado in p.telefono().items():
-            escribir_json(d / "pages" / p.id / "visuals" / nombre / "mobile.json", estado)
     r = inf / "StaticResources"
     escribir_json(r / "RegisteredResources" / "Alpa.json", tema())
     for origen, a in ((AQUI / "recursos" / "municipios_colombia.json", r / "RegisteredResources"), (AQUI / "recursos" / "CY26SU04.json", r / "SharedResources" / "BaseThemes")):
         a.mkdir(parents=True, exist_ok=True)
         shutil.copy(origen, a / origen.name)
-    return paginas
 
 
 if __name__ == "__main__":
@@ -513,4 +547,4 @@ if __name__ == "__main__":
     a.add_argument("--destino", type=Path, default=AQUI)
     a = a.parse_args()
     for p in escribir(a.destino, a.servidor):
-        print(f"{p.nombre:22} {len(p.visuales)} objetos")
+        print(f"{p.nombre:30} {len(p.visuales)} objetos")

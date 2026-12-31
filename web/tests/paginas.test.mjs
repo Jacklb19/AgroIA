@@ -653,7 +653,7 @@ test("una dirección que no existe responde 404 con la página de Alpa, también
   }
 });
 
-test("el tablero se carga solo en una pantalla ancha y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
+test("el tablero se carga solo, en vertical si el teléfono lo está, y sin dirección dice que está en preparación", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos?vista=tablero");
   const panel = "[role=tabpanel]:not([hidden])";
   const marcos = (pagina) => pagina.evaluar(() => [...document.querySelectorAll("iframe")].map((m) => m.src));
@@ -664,8 +664,10 @@ test("el tablero se carga solo en una pantalla ancha y, sin dirección, la pági
     assert.deepEqual(await aparte(p), ["Abrir en otra pestaña", TABLERO.url, "_blank"]);
     assert.deepEqual(await marcos(p), [TABLERO.url]);
     const t = await abrir("datos", "/datos?vista=tablero", { ancho: 375, alto: 812 });
-    assert.deepEqual(await marcos(t), [], "en el teléfono vertical no se carga: no se alcanza a leer");
-    assert.deepEqual(await aparte(t), ["Abrir en otra pestaña", TABLERO.url, "_blank"]);
+    const { urlTelefono } = TABLERO;
+    if (urlTelefono) assert.ok(urlTelefono.startsWith("https://app.powerbi.com/") && urlTelefono !== TABLERO.url);
+    assert.deepEqual(await marcos(t), urlTelefono ? [urlTelefono] : [], "sin la versión vertical no se carga: no se alcanza a leer");
+    assert.deepEqual(await aparte(t), ["Abrir en otra pestaña", urlTelefono || TABLERO.url, "_blank"]);
     await t.cerrar();
   } else {
     assert.match(await texto(p, panel), /Lo estamos preparando[\s\S]*Qué va a traer/);

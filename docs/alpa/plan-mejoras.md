@@ -62,7 +62,7 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 5. Informe de Power BI en el teléfono
 
-**Diseño hecho el 31 de diciembre de 2026; falta verlo en la aplicación.** Al hacerlo se supo que «Publicar en la web» no usa el diseño para teléfono: solo se ve en la aplicación de Power BI, con cuenta. Por eso no cumple lo último que buscaba este bloque. La salida sería un segundo informe con páginas verticales y su propio enlace público: lo decide Steven.
+**Hechos el diseño para la aplicación y un segundo informe vertical, el 31 de diciembre de 2026; falta publicarlos.** «Publicar en la web» no usa el diseño para teléfono: solo se ve en la aplicación de Power BI, con cuenta. Por eso Steven aprobó un segundo informe, AlpaTelefono, con las mismas once páginas en vertical y su propio enlace. La página ya sabe mostrarlo: falta su dirección en `urlTelefono`.
 
 - Diseño para teléfono de las once páginas, generado desde `powerbi/informe.py`: primero las cifras, después un gráfico por fila y los filtros arriba.
 - Comprobar con `python -m powerbi.validar` y `python -m powerbi.medir`.
@@ -95,7 +95,7 @@ Primero lo que más se nota en una demostración del concurso.
 | Clave del asistente en Vercel, y volver a publicar | Steven |
 | Secretos de GitHub para las cargas programadas | Steven o quien administre el repositorio |
 | Subir a Power BI el informe nuevo y elegir «Reemplazar» ([pasos](../../powerbi/README.md#publicar-en-powerbicom)) | Steven |
-| Decidir si se hace un segundo informe de Power BI para el teléfono | Steven |
+| Entrar a powerbi.com para publicar el informe del teléfono | Steven |
 | Fusionar el PR 19 (la base nueva ya está cargada) | Equipo |
 | Validar la regla de revisión | Personal técnico del piloto |
 | Licencia del repositorio y qué hacer con las conversaciones antiguas | Equipo |
