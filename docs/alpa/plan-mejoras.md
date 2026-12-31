@@ -63,7 +63,7 @@ Primero lo que más se nota en una demostración del concurso.
 
 - **Cosechas de 2007 a 2018 (EVA).** Otra metodología y otros nombres de cultivo: se carga con su propia fuente, sin mezclarla con la serie de 2019 a 2025 hasta comprobar los empalmes. Solo entra al modelo si mejora el error fuera de muestra.
 - **Precios mensuales de 2013 a 2022 (SIPSA)** y los meses de abastecimiento que ahora sí publique el DANE.
-- Vigilar el tamaño: Neon da 1 GB y la copia incrustada pesa 43 MB.
+- Vigilar el tamaño: el plan gratis de Supabase da 500 MB y la base ya ocupa 326. La copia incrustada pesa 43 MB.
 
 ### 7. Detalles de la página
 
@@ -77,7 +77,7 @@ Primero lo que más se nota en una demostración del concurso.
 
 | Qué | Quién |
 |---|---|
-| `NUBE_DB_URL` y `ALPA_WEB_PASSWORD` en `.env`; después `DB_*` en Vercel | Steven |
+| `NUBE_DB_PASSWORD` y `ALPA_WEB_PASSWORD` en `.env`; después `DB_*` en Vercel | Steven |
 | Clave del asistente en Vercel, y volver a publicar | Steven |
 | Secretos de GitHub para las cargas programadas | Steven o quien administre el repositorio |
 | Fusionar el PR 19, después de cargar la base nueva | Equipo |

@@ -56,7 +56,7 @@ Para actualizar los datos se crea otra copia y se vuelve a publicar.
 
 Los pasos son los mismos en los dos: la página y el ETL solo necesitan un PostgreSQL. La base ocupa unos 200 MB sin los precios diarios; revisa que quepa en el plan.
 
-1. Copia la dirección de conexión del panel del proveedor, la **directa** y no la del *pooler*, y pégala en `.env` como `NUBE_DB_URL`.
+1. Copia la dirección de conexión del panel del proveedor, la **directa** y no la del *pooler*, y pégala en `.env` como `NUBE_DB_URL`. La contraseña puede ir aparte, en `NUBE_DB_PASSWORD`. La directa de Supabase solo funciona en una red con IPv6; si no conecta, usa la del *Session pooler*.
 2. Escribe en `.env` una contraseña nueva y larga en `ALPA_WEB_PASSWORD`. La página nunca usa la del dueño de la base.
 3. Sube los datos. El programa crea las tablas, copia las filas y compara los conteos; no toca una base que ya tenga datos:
 
@@ -66,7 +66,7 @@ Los pasos son los mismos en los dos: la página y el ETL solo necesitan un Postg
    python -m load.subir --clave-rol alpa_web
    ```
 
-4. En Vercel, en **Settings → Environment Variables**, escribe `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER=alpa_web` y `DB_PASSWORD`. Publica sin las dos opciones `DB_COPIA`.
+4. En Vercel, en **Settings → Environment Variables**, escribe `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER=alpa_web` y `DB_PASSWORD`. Publica sin las dos opciones `DB_COPIA`. En Supabase, usa el servidor del *Session pooler*, porque Vercel no sale por IPv6, y escribe el usuario como `alpa_web.<id del proyecto>`.
 
 Para pasar de Neon a Supabase se cambia `NUBE_DB_URL`, se repite el paso 3 y se cambian las variables en Vercel.
 

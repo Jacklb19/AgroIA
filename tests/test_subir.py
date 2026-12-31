@@ -23,6 +23,15 @@ def test_en_la_nube_la_conexion_va_cifrada(monkeypatch):
     assert s.url_destino().query["sslmode"] == "verify-full"
 
 
+def test_la_contrasena_puede_ir_aparte_con_cualquier_simbolo(monkeypatch):
+    monkeypatch.setenv(s.VARIABLE, "postgresql://postgres@db.x.supabase.co:5432/postgres")
+    monkeypatch.setenv(s.CLAVE, "a@b:c/d#e%f")
+    assert s.url_destino().password == "a@b:c/d#e%f"
+    monkeypatch.delenv(s.CLAVE)
+    with pytest.raises(ErrorConfig, match=s.CLAVE):
+        s.url_destino()
+
+
 @pytest.fixture
 def nube(url_prueba):
     """Una segunda base, vacía, que hace de destino."""
@@ -58,6 +67,19 @@ def test_copia_los_datos_y_deja_seguir_cargando(origen, nube):
         # El contador de id sigue después de la última fila copiada.
         assert c.execute(text("INSERT INTO dim_cultivo (nombre_cultivo, nombre_normalizado) VALUES ('Arroz', 'arroz') RETURNING id_cultivo")).scalar() == 42
         assert c.execute(text("SELECT count(*) FROM v_municipio")).scalar() == 1
+
+
+@pytest.mark.db
+def test_el_limite_de_tiempo_del_proveedor_no_corta_la_copia(origen, nube, monkeypatch):
+    with nube.begin() as c:
+        c.execute(text(f"ALTER DATABASE \"{nube.url.database}\" SET statement_timeout = '2min'"))
+    nube.dispose()
+    vistos, contar = [], s._contar
+    monkeypatch.setattr(s, "_contar", lambda conn, t: vistos.append(conn.execute(text("SHOW statement_timeout")).scalar()) or contar(conn, t))
+    s.subir(origen, nube)
+    assert vistos[-1] == "0"
+    with nube.connect() as c:
+        assert c.execute(text("SHOW statement_timeout")).scalar() == "2min"
 
 
 @pytest.mark.db

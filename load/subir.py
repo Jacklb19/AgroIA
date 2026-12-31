@@ -3,6 +3,7 @@ subir.py — Copia la base local a una base nueva en la nube (Neon, Supabase o c
 
 La dirección del destino se escribe en `.env`, en NUBE_DB_URL, tal como la entrega el proveedor:
   NUBE_DB_URL=postgresql://usuario:contraseña@servidor/base?sslmode=require
+La contraseña también puede ir aparte, en NUBE_DB_PASSWORD: así no hay que codificar sus símbolos.
 
 Crea las tablas con las migraciones del proyecto y copia las filas en una sola transacción: si algo falla, el destino
 queda sin datos y se puede repetir. No sube las conversaciones del asistente. Solo escribe en una base sin datos; para
@@ -31,7 +32,7 @@ from load.migrate import CLAVES_ROL, ErrorMigracion, aplicar, estado, fijar_clav
 
 logger = logging.getLogger(__name__)
 
-VARIABLE = "NUBE_DB_URL"
+VARIABLE, CLAVE = "NUBE_DB_URL", "NUBE_DB_PASSWORD"
 CON_DATOS = r"^(dim|fact|pred)_|^(model_version|fuente_dato|ingest_run|informe_precio_diario)$"
 EN_MEMORIA = 32 * 1024 * 1024      # las tablas más grandes pasan por un archivo temporal
 
@@ -48,8 +49,12 @@ def url_destino() -> URL:
         url = make_url(crudo)
     except ArgumentError:
         raise ErrorConfig(f"{VARIABLE} no es una dirección de PostgreSQL válida.") from None    # el error original la muestra
-    if not url.drivername.startswith("postgres") or not url.host or not url.password:
+    if clave := (os.getenv(CLAVE) or "").strip():
+        url = url.set(password=clave)
+    if not url.drivername.startswith("postgres") or not url.host:
         raise ErrorConfig(f"{VARIABLE} debe ser postgresql://usuario:contraseña@servidor/base.")
+    if not url.password:
+        raise ErrorConfig(f"Falta la contraseña de la base en la nube: escríbela en .env, en {CLAVE}.")
     url = url.set(drivername="postgresql+psycopg2")
     if url.host not in HOSTS_LOCALES and "sslmode" not in url.query:
         url = url.update_query_dict({"sslmode": "require"})
@@ -106,6 +111,7 @@ def subir(origen, destino) -> dict[str, int]:
     aplicar(destino)
     # REPEATABLE READ: todas las tablas se leen como estaban en el mismo instante, aunque el ETL esté cargando.
     with origen.connect().execution_options(isolation_level="REPEATABLE READ") as o, destino.begin() as d:
+        d.execute(text("SET LOCAL statement_timeout = 0"))      # Supabase corta a los dos minutos; una tabla grande tarda más
         tablas = _tablas(o)
         if faltan := set(tablas) - set(_tablas(d)):
             raise ErrorSubida(f"El destino no tiene estas tablas: {', '.join(sorted(faltan))}")

@@ -57,7 +57,7 @@ run_prices.py      precios diarios
 ## 5. Dónde viven las cosas
 
 - **Página**: <https://alpa-colombia.vercel.app>. Cómo se publica: `docs/alpa/vercel.md`.
-- **Base en la nube**: Neon o Supabase, con `python -m load.subir`. La contraseña del dueño solo vive en `.env`; la página usa `alpa_web`, de solo lectura.
+- **Base en la nube**: Supabase, con `python -m load.subir`. La contraseña del dueño solo vive en `.env`; la página usa `alpa_web`, de solo lectura.
 - **Datos de Power BI**: archivos que publica la página en `/datos`, sin contraseñas ni puerta de enlace. La dirección del informe va en `web/app/components/tableros.js`.
 - Meses que ninguna fuente publica y valores vacíos aceptados: `docs/alpa/datos.md`.
 
@@ -78,4 +78,5 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 - 30 dic 2026: los tableros de Power BI se rehacen desde cero, con filtros y búsquedas que funcionen y toda la información validada.
 - 30 dic 2026: el informe de Power BI se publica con «Publicar en la web»: cualquiera con el enlace ve el informe y sus datos, que son abiertos.
 - 30 dic 2026: aprobado el plan de mejoras completo. Se empieza el 31 de diciembre a la 1 p. m., trayendo antes los cambios del equipo.
+- 30 dic 2026: la base en la nube va en Supabase, en el proyecto nuevo `alpa-colombia` (`qkvtujygnajhjazyvcbl`). El otro proyecto de esa cuenta es de otra aplicación: no se toca.
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.
