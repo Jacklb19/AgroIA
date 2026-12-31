@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useRef, useEffect, Fragment } from "react";
 import { Icon } from "./icons";
 import { Fallo, SectionHead } from "./ui";
@@ -93,7 +94,7 @@ function Mensaje({ msg, onHablar, hablando }) {
   );
 }
 
-export default function PageAsistente() {
+function Conversacion() {
   const [messages, setMessages] = useState([]);
   const [input, setInput]       = useState("");
   const [loading, setLoading]   = useState(false);
@@ -201,10 +202,117 @@ export default function PageAsistente() {
   };
 
   return (
+    <div className="chat-main">
+      <div className="chat-messages" ref={messagesRef} role="log" aria-label="Conversación" tabIndex={0}>
+        {messages.length === 0 && !loading && (
+          <div className="chat-empty">
+            <div className="chat-empty-icon"><Icon.message size={28} strokeWidth={1.6} /></div>
+            <h2 className="chat-empty-title">¿En qué te ayudo hoy?</h2>
+            <p className="chat-empty-sub">Elige una pregunta de ejemplo o escribe la tuya.</p>
+            <div className="idea-groups">
+              {IDEAS.map((g) => (
+                <div key={g.tema} className="idea-group">
+                  <h3 className="idea-title"><g.icon size={14} /> {g.tema}</h3>
+                  {g.preguntas.map((q) => (
+                    <button key={q} type="button" className="chat-chip"
+                      onClick={() => { messagesRef.current.focus(); enviar(q); }}>{q}</button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {messages.map((m, i) => (
+          <Mensaje
+            key={i}
+            msg={m}
+            hablando={hablandoIdx === i}
+            onHablar={m.role === "assistant" && ttsDisponible ? () => toggleHablar(m.content, i) : undefined}
+          />
+        ))}
+        {loading && (
+          <div className="chat-bubble ai">
+            <BotAvatar />
+            <div className="bubble-body typing-dots"><span className="solo-lector">El asistente está consultando los datos…</span><i /><i /><i /></div>
+          </div>
+        )}
+        {error && <Fallo reintentar={() => enviar(messages.at(-1).content)}>{error}</Fallo>}
+      </div>
+
+      <div className="chat-input-wrap">
+        {messages.length > 0 && (
+          <button type="button" className="chat-clear" onClick={reiniciar}>
+            <Icon.refresh /> Nueva conversación
+          </button>
+        )}
+        <div className="chat-input-row">
+          <textarea
+            ref={inputRef}
+            className="chat-input"
+            rows={1}
+            maxLength={MAX_CARACTERES}
+            aria-label="Tu pregunta"
+            placeholder={escuchando ? "Escuchando…" : "Escribe tu pregunta…"}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKey}
+          />
+          {vozDisponible && (
+            <button
+              type="button"
+              onClick={toggleVoz}
+              aria-label={escuchando ? "Detener dictado" : "Dictar pregunta"}
+              title={escuchando ? "Detener dictado" : "Dictar pregunta"}
+              className={`chat-send mic ${escuchando ? "listening" : ""}`}
+            >
+              <Icon.mic />
+            </button>
+          )}
+          <button type="button" className="chat-send" onClick={() => enviar()} disabled={!input.trim() || loading} aria-label="Enviar">
+            <Icon.send />
+          </button>
+        </div>
+        <p className="chat-hint">
+          Enter para enviar · Shift + Enter para nueva línea{vozDisponible ? " · puedes dictar con el micrófono" : ""}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const SALIDAS = [
+  ["/prediccion", "Consultar un pronóstico"],
+  ["/prioridades", "Qué revisar primero"],
+  ["/precios", "Ver los precios de hoy"],
+  ["/datos", "Explorar los datos"],
+];
+
+/* El servidor no tiene la clave de un modelo de lenguaje: se dice antes de que alguien escriba su pregunta. */
+function SinActivar() {
+  return (
+    <div className="chat-main">
+      <div className="chat-messages">
+        <div className="chat-empty">
+          <div className="chat-empty-icon"><Icon.message size={28} strokeWidth={1.6} /></div>
+          <h2 className="chat-empty-title">El asistente todavía no está activo</h2>
+          <p className="chat-empty-sub">Aún no puede recibir preguntas. Los datos que consultaría ya están en estas páginas.</p>
+          <div className="salidas">
+            {SALIDAS.map(([href, texto]) => <Link key={href} href={href} className="btn-outline">{texto}</Link>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* disponible: si el servidor tiene la clave de un modelo de lenguaje. */
+export default function PageAsistente({ disponible }) {
+  return (
     <section className="section page-top">
       <div className="container">
         <SectionHead principal eyebrow="Asistente con IA" tone="blue" title="Pregunta como le preguntarías a un asesor">
-          Escribe tu pregunta sobre rendimientos, escenarios de El Niño y La Niña, clima o los cultivos de un municipio. El asistente
+          {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, escenarios de El Niño y La Niña, clima o los cultivos de un municipio. El asistente
           consulta los datos de la plataforma y responde en lenguaje sencillo.
         </SectionHead>
 
@@ -226,82 +334,7 @@ export default function PageAsistente() {
             </div>
           </aside>
 
-          <div className="chat-main">
-            <div className="chat-messages" ref={messagesRef} role="log" aria-label="Conversación" tabIndex={0}>
-              {messages.length === 0 && !loading && (
-                <div className="chat-empty">
-                  <div className="chat-empty-icon"><Icon.message size={28} strokeWidth={1.6} /></div>
-                  <h2 className="chat-empty-title">¿En qué te ayudo hoy?</h2>
-                  <p className="chat-empty-sub">Elige una pregunta de ejemplo o escribe la tuya.</p>
-                  <div className="idea-groups">
-                    {IDEAS.map((g) => (
-                      <div key={g.tema} className="idea-group">
-                        <h3 className="idea-title"><g.icon size={14} /> {g.tema}</h3>
-                        {g.preguntas.map((q) => (
-                          <button key={q} type="button" className="chat-chip"
-                            onClick={() => { messagesRef.current.focus(); enviar(q); }}>{q}</button>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {messages.map((m, i) => (
-                <Mensaje
-                  key={i}
-                  msg={m}
-                  hablando={hablandoIdx === i}
-                  onHablar={m.role === "assistant" && ttsDisponible ? () => toggleHablar(m.content, i) : undefined}
-                />
-              ))}
-              {loading && (
-                <div className="chat-bubble ai">
-                  <BotAvatar />
-                  <div className="bubble-body typing-dots"><span className="solo-lector">El asistente está consultando los datos…</span><i /><i /><i /></div>
-                </div>
-              )}
-              {error && <Fallo reintentar={() => enviar(messages.at(-1).content)}>{error}</Fallo>}
-            </div>
-
-            <div className="chat-input-wrap">
-              {messages.length > 0 && (
-                <button type="button" className="chat-clear" onClick={reiniciar}>
-                  <Icon.refresh /> Nueva conversación
-                </button>
-              )}
-              <div className="chat-input-row">
-                <textarea
-                  ref={inputRef}
-                  className="chat-input"
-                  rows={1}
-                  maxLength={MAX_CARACTERES}
-                  aria-label="Tu pregunta"
-                  placeholder={escuchando ? "Escuchando…" : "Escribe tu pregunta…"}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={onKey}
-                />
-                {vozDisponible && (
-                  <button
-                    type="button"
-                    onClick={toggleVoz}
-                    aria-label={escuchando ? "Detener dictado" : "Dictar pregunta"}
-                    title={escuchando ? "Detener dictado" : "Dictar pregunta"}
-                    className={`chat-send mic ${escuchando ? "listening" : ""}`}
-                  >
-                    <Icon.mic />
-                  </button>
-                )}
-                <button type="button" className="chat-send" onClick={() => enviar()} disabled={!input.trim() || loading} aria-label="Enviar">
-                  <Icon.send />
-                </button>
-              </div>
-              <p className="chat-hint">
-                Enter para enviar · Shift + Enter para nueva línea{vozDisponible ? " · puedes dictar con el micrófono" : ""}
-              </p>
-            </div>
-          </div>
+          {disponible ? <Conversacion /> : <SinActivar />}
         </div>
       </div>
     </section>

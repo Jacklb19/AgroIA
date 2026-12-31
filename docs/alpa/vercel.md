@@ -74,6 +74,6 @@ Para pasar de Neon a Supabase se cambia `NUBE_DB_URL`, se repite el paso 3 y se 
 
 - La primera visita después de un rato sin uso espera a que se abra la copia: unos segundos.
 - Las consultas van una detrás de otra. Alcanza para mostrar el proyecto; con muchas visitas a la vez, la base propia es la que sirve.
-- El asistente necesita una clave, `ANTHROPIC_API_KEY` o `GROQ_API_KEY`, en las variables del proyecto en Vercel. Sin ella avisa que no está configurado.
+- El asistente necesita una clave, `ANTHROPIC_API_KEY` o `GROQ_API_KEY`, en las variables del proyecto en Vercel, y volver a publicar. Sin ella la página dice que todavía no está activo y no recibe preguntas.
 - Los límites de uso del asistente se cuentan por instancia y se reinician con ella. Si agregas una clave, ponle un tope de gasto en la consola del proveedor.
 - Los tableros de Power BI no usan la base: leen los archivos que publica la página en `/datos` ([cómo se generan](../../powerbi/README.md)).

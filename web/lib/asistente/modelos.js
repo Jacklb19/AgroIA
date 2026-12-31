@@ -20,8 +20,6 @@ export class ErrorModelo extends Error {
   }
 }
 
-export const hayModelo = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.GROQ_API_KEY);
-
 /* mensajes: [{ role: "user" | "assistant", content: texto }], el último del usuario. Devuelve el texto de respuesta.
    Toda la pregunta, con sus vueltas y esperas, tiene cincuenta segundos: la plataforma corta la ruta a los sesenta. */
 export async function responder(mensajes) {

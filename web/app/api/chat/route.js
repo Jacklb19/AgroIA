@@ -1,6 +1,7 @@
 import { leerJson, ruta } from "@/lib/api";
+import { hayModelo } from "@/lib/asistente/clave";
 import { motivoDeLimite } from "@/lib/asistente/limite";
-import { ErrorModelo, hayModelo, responder } from "@/lib/asistente/modelos";
+import { ErrorModelo, responder } from "@/lib/asistente/modelos";
 import { MENSAJE_FUERA_DE_TEMA, fueraDeTema } from "@/lib/asistente/prompt";
 import { ErrorEntrada } from "@/lib/errores";
 

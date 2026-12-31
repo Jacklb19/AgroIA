@@ -41,7 +41,7 @@ before(async () => {
   [web.datos, web.vacia, web.caida, navegador] = await Promise.all([
     arrancarWeb({ ...sinClaves, ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: modelo.url, CHAT_HASH_SALT: "paginas" }),
     arrancarWeb({ ...sinClaves, DB_NAME: VACIA }),
-    arrancarWeb({ ...sinClaves, DB_HOST: "127.0.0.1", DB_PORT: "1" }),
+    arrancarWeb({ ...sinClaves, ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: "http://127.0.0.1:1", DB_HOST: "127.0.0.1", DB_PORT: "1" }),
     abrirNavegador(),
   ]);
 });
@@ -898,4 +898,30 @@ test("el asistente responde y, si falla, dice el motivo y no reenvía la pregunt
   await pulsar(q, "[role=alert] button", "Reintentar");
   assert.deepEqual(await q.evaluar(() => window.enviados), [1]);
   await q.cerrar();
+});
+
+test("sin la clave de un modelo, el asistente lo dice antes de recibir preguntas", { skip: omitir }, async () => {
+  const p = await abrir("vacia", "/asistente");
+  assert.equal(await texto(p, ".chat-main h2"), "El asistente todavía no está activo");
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".chat-input, .chat-chip").length), 0);
+  await pulsar(p, ".chat-main a", "Consultar un pronóstico");
+  await conDireccion(p, "/prediccion");
+  await p.cerrar();
+});
+
+test("en el teléfono, la comparación con la región muestra todas sus columnas", { skip: omitir }, async () => {
+  const fila = (id, municipio, rendimiento, resto) => ({ id, municipio, rendimiento, cambio_pct: -4.1, referencia_t_ha: 187.04, referencia_anio: 2024,
+    ultimo_real: { anio: 2024, valor: 187.04 }, actual: false, ...resto });
+  const filas = [fila("73268", "Espinal", 179.28, { actual: true }), fila("73671", "San Sebastián de Mariquita", 5.09, { ultimo_real: { anio: 2025, valor: 1.75 } })];
+  const p = await abrir("datos", "/prediccion", { ancho: 375, alto: 812,
+    respuestas: { "/api/comparativo?muni=73268&cultivo=1&anio=2026": { fromDB: true, departamento: "Tolima", posicion: 1, total: 2, filas } } });
+  await pulsar(p, "form button[type=submit]");
+  await pulsar(p, "[role=tab]", "Comparar con la región");
+  const tabla = await p.evaluar(() => {
+    const marco = document.querySelector("[aria-label='Tabla comparativa']");
+    return { sobra: marco.scrollWidth - marco.clientWidth, celdas: [...marco.querySelectorAll("tbody tr:last-child td")].map((c) => [c.dataset.th, c.innerText.replace(/\s+/g, " ")]) };
+  });
+  assert.deepEqual(tabla, { sobra: 0, celdas: [["Esperado", "5,09 t/ha"], ["Frente a su referencia", "−4,1 % 187,04 t/ha en 2024*"]] });
+  await revisar(p, "comparación en el teléfono");
+  await p.cerrar();
 });
