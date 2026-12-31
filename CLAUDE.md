@@ -63,6 +63,8 @@ run_prices.py      precios diarios
 
 ## 6. Pendientes
 
+El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs/alpa/plan-mejoras.md`. Además:
+
 1. Validar la regla de prioridad con personal técnico del piloto. Hoy marca 8 de 32.538.
 2. Clave del asistente (`ANTHROPIC_API_KEY` o `GROQ_API_KEY`) en Vercel y prueba con respuestas reales.
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
@@ -75,4 +77,5 @@ run_prices.py      precios diarios
 - 30 dic 2026: se trabaja en AgroIA y no en AgroH. Railway se abandona: página en Vercel y base en Supabase; mientras no haya cupo en Supabase, en Neon.
 - 30 dic 2026: los tableros de Power BI se rehacen desde cero, con filtros y búsquedas que funcionen y toda la información validada.
 - 30 dic 2026: el informe de Power BI se publica con «Publicar en la web»: cualquiera con el enlace ve el informe y sus datos, que son abiertos.
+- 30 dic 2026: aprobado el plan de mejoras completo. Se empieza el 31 de diciembre a la 1 p. m., trayendo antes los cambios del equipo.
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.
