@@ -1,7 +1,11 @@
-import { ANIO_MAX } from "../api.js";
+import { ANIO_MAX, redondear } from "../api.js";
 import { consultar } from "../db.js";
+import { DEPARTAMENTOS } from "../insumos.js";
+import { listaInsumos } from "../insumosBd.js";
 import { log } from "../log.js";
 import { ANIO_PROXIMO, RENDIMIENTO_REAL, TECHO_CREIBLE, VERSION_ACTIVA, titulo } from "../modelo.js";
+import { listaPrecios, seriePrecio } from "../preciosBd.js";
+import { SPI_EXTREMA, SPI_SEQUIA, claseSequia } from "../sequia.js";
 
 /* Consultas que el modelo de lenguaje puede pedir. Cada una es de solo lectura, recibe texto escrito por una persona
    (por eso compara nombres sin tildes, mayúsculas ni artículo inicial) y devuelve pocas filas. */
@@ -89,6 +93,68 @@ const sinDatos = (mensaje) => ({ sin_datos: true, mensaje });
 const municipio = { type: "string", description: "Nombre del municipio; si hay varios con ese nombre, añade el departamento: \"Armenia, Quindío\"" };
 const cultivo = { type: "string", description: "Nombre del cultivo" };
 const esquema = (properties, required = []) => ({ type: "object", properties, required });
+
+/* Departamento que coincide con un nombre: { id, nombre }, o null si no hay uno solo. */
+async function departamentoLlamado(texto) {
+  const nombre = clave(texto);
+  if (!nombre) return null;
+  const filas = await consultar(`SELECT id_departamento AS id, nombre_departamento AS nombre FROM ${DEPARTAMENTOS} d`);
+  const claves = filas.map((d) => ({ id: d.id, nombre: titulo(d.nombre), clave: clave(d.nombre) }));
+  const exacto = claves.find((d) => d.clave === nombre);
+  const parecidos = claves.filter((d) => ` ${d.clave} `.includes(` ${nombre} `));
+  const uno = exacto ?? (parecidos.length === 1 ? parecidos[0] : null);
+  return uno && { id: uno.id, nombre: uno.nombre };
+}
+
+/* Una persona pregunta por «papas» o «limones» y el DANE escribe «Papa» y «Limón»: si no hay nada, se prueba en singular. Si
+   algún nombre trae la palabra completa, solo cuentan esos: quien busca papa no quiere papaya. */
+const VACIAS = new Set(["de", "del", "la", "el", "los", "las"]);
+
+async function buscarNombre(texto, consulta, nombreDe) {
+  const singular = (p) => p.replace(/(?<=..)s$/, "");
+  const palabras = clave(texto).slice(0, 100).split(" ").filter((p) => p && !VACIAS.has(p));
+  let parecidas = [];
+  for (const forma of [palabras, palabras.map(singular), palabras.map((p) => p.replace(/(?<=..)es$/, ""))]) {
+    const { filas } = await consulta(forma.join(" "));
+    const completas = filas.filter((f) => {
+      const nombre = clave(nombreDe(f)).split(" ").map(singular);
+      return forma.every((p) => nombre.includes(singular(p)));
+    });
+    if (completas.length) return completas;
+    if (!parecidas.length) parecidas = filas;
+  }
+  return parecidas;
+}
+
+/* Precios de un lugar. Un departamento se busca por su nombre exacto: «Cauca» no es Valle del Cauca. Una ciudad, por todas sus
+   palabras en cualquier orden: «Cali, Valle del Cauca» es «Cali, Cavasa». */
+async function preciosEn(filas, texto) {
+  const departamento = await departamentoLlamado(texto);
+  if (departamento) return filas.filter((f) => f.mercado.departamento === departamento.nombre);
+  const palabras = clave(texto).replace(/^santiago de /, "").split(" ").filter((p) => p && !VACIAS.has(p));
+  return filas.filter((f) => {
+    const lugar = new Set(clave(`${f.mercado.nombre} ${f.mercado.departamento ?? ""}`).split(" "));
+    return palabras.every((p) => lugar.has(p));
+  });
+}
+
+const cambioDe = (c) => c && { pct: c.pct, desde: c.fecha ?? c.mes };
+const precioCorto = (f) => ({ mercado: f.mercado.nombre, departamento: f.mercado.departamento, precio_cop_kg: f.precio, fecha: f.fecha });
+
+/* Lo que se espera de un precio, con las mismas cifras de su página. */
+async function pronosticoDe({ producto, mercado }) {
+  const { pronostico } = await seriePrecio(producto.id, mercado.id, 7) ?? {};
+  if (!pronostico?.dias.length) return "No hay un pronóstico vigente para este producto en este mercado.";
+  const ultimo = pronostico.dias.findLast((d) => !d.sin_cambio) ?? pronostico.dias.at(-1);
+  return {
+    fecha: ultimo.fecha, precio_esperado_cop_kg: ultimo.precio, rango_bajo: ultimo.low, rango_alto: ultimo.high, confianza: ultimo.confianza,
+    ...(ultimo.sin_cambio && { aviso: "El modelo no acierta más que suponer que el precio sigue igual: se repite el último precio. No es un pronóstico de estabilidad." }),
+    el_rango_contuvo_el_precio_pct: pronostico.prueba?.dentro_del_rango_pct ?? null,
+  };
+}
+
+const NO_ES_DE_LA_FINCA = "Es el precio al que se vende en la central mayorista (SIPSA, DANE), no el que recibe quien produce: dilo siempre, con la fecha de cada precio.";
+const MAXIMO_DETALLE = 8, MAXIMO_PRONOSTICOS = 3;
 
 async function climaActual({ lat, lon }) {
   if (lat == null || lon == null) return null;
@@ -209,13 +275,13 @@ export const HERRAMIENTAS = [
       const [actual, meses] = await Promise.all([climaActual(m), consultar(`
         SELECT t.anio, t.mes, ROUND(c.precipitacion_mm::numeric)::float8 AS lluvia_mm,
                ROUND(c.precipitacion_normal_mm::numeric)::float8 AS lluvia_normal_mm,
-               ROUND(c.temperatura_media_c::numeric, 1)::float8 AS temperatura_media_c, c.clase_spi AS estado_ultimos_3_meses
+               ROUND(c.temperatura_media_c::numeric, 1)::float8 AS temperatura_media_c, c.spi_3, c.clase_spi
         FROM fact_clima_municipio c JOIN dim_tiempo t USING (id_tiempo)
         WHERE c.id_municipio = $1 ORDER BY t.fecha DESC LIMIT 6`, [m.id_municipio])]);
       return {
         municipio: m.nombre_municipio, departamento: m.nombre_departamento,
         clima_actual: actual,
-        clima_mensual: meses,
+        clima_mensual: meses.map(({ spi_3, clase_spi, ...m }) => ({ ...m, estado_ultimos_3_meses: claseSequia(spi_3, clase_spi) })),
         nota: meses.length
           ? "El clima mensual es histórico y se estima con satélite y normales del IDEAM: no lo presentes como el clima de hoy ni como medido en el lugar. El estado compara la lluvia de tres meses con la normal."
           : "No hay clima mensual cargado para este municipio.",
@@ -224,7 +290,7 @@ export const HERRAMIENTAS = [
   },
   {
     name: "buscar_precios",
-    description: "Precio mayorista de los productos de un cultivo en las centrales de abastos (pesos por kilo), con el de hace un año.",
+    description: "Precio promedio del último mes de los productos de un cultivo en las centrales de abastos, comparado con el de hace un año. Para el precio de estos días usa precio_del_dia.",
     input_schema: esquema({ cultivo }, ["cultivo"]),
     async ejecutar(args) {
       const nombre = clave(args.cultivo);
@@ -242,6 +308,114 @@ export const HERRAMIENTAS = [
       return filas.length
         ? { precios: filas, nota: "Precio al que se vende en las centrales de abastos (SIPSA, DANE). No es lo que recibe quien produce en la finca." }
         : sinDatos("No hay precios mayoristas para ese cultivo.");
+    },
+  },
+  {
+    name: "precio_del_dia",
+    description: "Último precio mayorista de un producto en cada mercado, con su fecha, su cambio y lo que se espera en los próximos días hábiles.",
+    input_schema: esquema({
+      producto: { type: "string", description: "Producto como lo diría una persona: \"papa criolla\", \"tomate\"" },
+      mercado: { type: "string", description: "Ciudad, central o departamento (opcional)" },
+    }, ["producto"]),
+    async ejecutar(args) {
+      if (!clave(args.producto)) return sinDatos("Falta el producto.");
+      const filas = await buscarNombre(args.producto, (buscar) => listaPrecios({ buscar, orden: "precio" }), (f) => f.producto.nombre);
+      if (!filas.length) {
+        /* «Tomate chonto» no está, pero sí «Tomate»: se ofrece en lugar de decir solo que no. */
+        const parecidas = await buscarNombre(clave(args.producto).split(" ")[0], (buscar) => listaPrecios({ buscar }), (f) => f.producto.nombre);
+        const nombres = [...new Set(parecidas.map((f) => f.producto.nombre))];
+        return {
+          ...sinDatos(`No hay precios recientes con ese nombre: solo están los productos que el DANE reporta cada día.${nombres.length ? " Di que ese no está y ofrece los parecidos." : ""}`),
+          ...(nombres.length && { productos_parecidos: nombres }),
+        };
+      }
+
+      const elegidas = clave(args.mercado) ? await preciosEn(filas, args.mercado) : filas;
+      if (!elegidas.length) {
+        return { ...sinDatos("No encontré ese mercado entre los que reportaron ese producto en los últimos 30 días."), mercados_que_si_lo_reportan: [...new Set(filas.map((f) => f.mercado.nombre))] };
+      }
+      if (elegidas.length > MAXIMO_DETALLE) {
+        const productos = Object.values(Object.groupBy(elegidas, (f) => f.producto.nombre));
+        return {
+          productos: productos.slice(0, 10).map((fs) => ({
+            producto: fs[0].producto.nombre, mercados: fs.length, mas_barato: precioCorto(fs[0]), mas_caro: precioCorto(fs.at(-1)),
+          })),
+          productos_sin_mostrar: Math.max(0, productos.length - 10),
+          nota: `${NO_ES_DE_LA_FINCA} Son el mercado más barato y el más caro de cada producto. Ofrece consultar un producto en un mercado para ver su cambio y su pronóstico.`,
+        };
+      }
+      const pronosticos = await Promise.all(elegidas.slice(0, MAXIMO_PRONOSTICOS).map(pronosticoDe));
+      return {
+        precios: elegidas.map((f, i) => ({
+          producto: f.producto.nombre, ...precioCorto(f), minimo_del_dia: f.minimo, maximo_del_dia: f.maximo,
+          cambio_frente_al_dato_anterior: cambioDe(f.cambio_dia), cambio_en_una_semana: cambioDe(f.cambio_semana), cambio_en_un_mes: cambioDe(f.cambio_mes),
+          ...(i < MAXIMO_PRONOSTICOS && { pronostico: pronosticos[i] }),
+        })),
+        nota: `${NO_ES_DE_LA_FINCA} Los pronósticos son de Alpa, a diez días hábiles como máximo; di su rango. Un salto por clima, paros o cierre de vías no se anticipa.${
+          elegidas.length > MAXIMO_PRONOSTICOS ? ` Solo se consultó el pronóstico de los ${MAXIMO_PRONOSTICOS} primeros: los demás también pueden tener.` : ""}`,
+      };
+    },
+  },
+  {
+    name: "precio_insumo",
+    description: "Último precio en pesos de un insumo agrícola: fertilizantes, herbicidas, semillas, jornales, arriendos o servicios, en un departamento o en todo el país.",
+    input_schema: esquema({
+      insumo: { type: "string", description: "Nombre del insumo: \"urea\", \"glifosato\", \"jornal\"" },
+      departamento: { type: "string", description: "Departamento (opcional)" },
+    }, ["insumo"]),
+    async ejecutar(args) {
+      if (!clave(args.insumo)) return sinDatos("Falta el insumo.");
+      const departamento = clave(args.departamento) ? await departamentoLlamado(args.departamento) : null;
+      if (clave(args.departamento) && !departamento) return sinDatos("No encontré ese departamento.");
+      /* El DANE llama «material de propagación» a las semillas, y casi ninguna lo dice en su nombre. */
+      const semilla = /\bsemillas?\b/.test(clave(args.insumo));
+      const nombre = semilla ? clave(args.insumo).replace(/\bsemillas?\b/, " ") : args.insumo;
+      const todas = await buscarNombre(nombre, (buscar) => listaInsumos({ buscar, tipo: semilla ? "material de propagación" : null, departamento: departamento?.id ?? null }),
+        (f) => `${f.insumo.nombre} ${f.insumo.presentacion ?? ""} ${f.insumo.tipo}`);
+      const filas = todas.slice(0, MAXIMO_DETALLE);
+      if (!filas.length) return sinDatos(`No hay precios de ese insumo en los últimos doce meses${departamento ? ` en ${departamento.nombre}` : ""}.`);
+      return {
+        donde: departamento?.nombre ?? "Todo el país",
+        insumos: filas.map((f) => ({
+          insumo: f.insumo.nombre, presentacion: f.insumo.presentacion, tipo: f.insumo.tipo, mes: f.mes,
+          ...(departamento ? { precio_cop: f.minimo, cambio_en_un_anio: cambioDe(f.cambio_anual) }
+            : { departamentos_con_precio: f.departamentos, precio_mas_bajo_cop: f.minimo, precio_mas_alto_cop: f.maximo }),
+        })),
+        insumos_sin_mostrar: todas.length - filas.length,
+        nota: "Precio promedio del mes (SIPSA-I, DANE), en pesos de ese mes y sin descontar la inflación. Di siempre el mes y la presentación: no se comparan presentaciones distintas.",
+      };
+    },
+  },
+  {
+    name: "municipios_en_sequia",
+    description: "Cuántos municipios están en sequía y cuáles son los más secos, en el país o en un departamento, según la lluvia de los últimos tres meses.",
+    input_schema: esquema({
+      departamento: { type: "string", description: "Departamento (opcional)" },
+      limite: { type: "integer", description: "Cuántos municipios nombrar (por defecto 10, máximo 20)" },
+    }),
+    async ejecutar(args) {
+      const departamento = clave(args.departamento) ? await departamentoLlamado(args.departamento) : null;
+      if (clave(args.departamento) && !departamento) return sinDatos("No encontré ese departamento.");
+      const [r] = await consultar(`
+        WITH u AS (SELECT t.id_tiempo, t.anio, t.mes FROM dim_tiempo t
+                   WHERE EXISTS (SELECT 1 FROM fact_clima_municipio c WHERE c.id_tiempo = t.id_tiempo) ORDER BY t.fecha DESC LIMIT 1),
+        x AS (SELECT m.id_municipio, m.nombre_municipio, m.nombre_departamento, s.spi_3, s.clase_spi, u.anio, u.mes
+              FROM u JOIN fact_clima_municipio s ON s.id_tiempo = u.id_tiempo JOIN dim_municipio m ON m.id_municipio = s.id_municipio
+              WHERE $1::text IS NULL OR m.id_departamento = $1)
+        SELECT MIN(anio) AS anio, MIN(mes) AS mes, COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE spi_3 <= ${SPI_SEQUIA}))::int AS en_sequia,
+               (COUNT(*) FILTER (WHERE spi_3 <= ${SPI_EXTREMA}))::int AS en_sequia_extrema,
+               (SELECT json_agg(s ORDER BY s.spi_3, s.id_municipio) FROM (
+                  SELECT * FROM x WHERE spi_3 <= ${SPI_SEQUIA} ORDER BY spi_3, id_municipio LIMIT $2) s) AS secos
+        FROM x`, [departamento?.id ?? null, limite(args.limite, 10, 20)]);
+      if (!r.total) return sinDatos("No hay datos de lluvia por municipio.");
+      return {
+        donde: departamento?.nombre ?? "Todo el país", mes_del_dato: `${r.anio}-${String(r.mes).padStart(2, "0")}`,
+        municipios_con_dato: r.total, en_sequia: r.en_sequia, de_ellos_en_sequia_extrema: r.en_sequia_extrema,
+        mas_secos: (r.secos ?? []).map((m) => ({
+          municipio: titulo(m.nombre_municipio), departamento: titulo(m.nombre_departamento), spi_3: redondear(m.spi_3), estado: claseSequia(m.spi_3, m.clase_spi),
+        })),
+        nota: "Hay sequía con un SPI-3 de -1 o menos: en tres meses llovió mucho menos de lo normal para esa época. Se estima con satélite (CHIRPS) y es lluvia ya observada: no es una alerta ni un pronóstico de pérdida de cosechas. Di el mes del dato.",
+      };
     },
   },
   {

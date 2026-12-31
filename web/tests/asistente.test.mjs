@@ -4,13 +4,15 @@ import { after, before, beforeEach, test } from "node:test";
 import { ejecutar } from "../lib/asistente/herramientas.js";
 import { ErrorModelo, responder } from "../lib/asistente/modelos.js";
 import { consultar } from "../lib/db.js";
-import { exigirSemilla, proveedorFalso } from "./apoyo.mjs";
+import { listaInsumos } from "../lib/insumosBd.js";
+import { listaPrecios, seriePrecio } from "../lib/preciosBd.js";
+import { proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 
 const PREGUNTA = [{ role: "user", content: "¿Qué rendimiento se espera para maíz en El Espinal?" }];
 const ANIO = 2026;   // la semilla tiene cosechas hasta 2025 y pronostica de 2026 a 2028
 const herramienta = async (nombre, args) => JSON.parse(await ejecutar(nombre, args));
 
-before(exigirSemilla);
+before(sembrarPrecios);
 after(() => globalThis._alpaPool?.end());
 
 test("buscar_prediccion entiende artículos, tildes y departamentos", async () => {
@@ -102,6 +104,61 @@ test("buscar_precios da el último mes de cada producto del cultivo", async () =
   const { precios } = await herramienta("buscar_precios", { cultivo: "papa" });
   assert.deepEqual(precios.map((p) => [p.producto, p.mes, p.mercados, p.hace_un_anio_cop_kg]), [["Papa parda", "2026-11", 1, null]]);
   assert.equal((await herramienta("buscar_precios", { cultivo: "café" })).sin_datos, true);
+});
+
+test("precio_del_dia dice lo mismo que la API, con su fecha y su pronóstico", async () => {
+  const { filas } = await listaPrecios({ buscar: "papa parda", orden: "precio" });
+  const { precios, nota } = await herramienta("precio_del_dia", { producto: "las papas pardas" });
+  assert.deepEqual(precios.map((p) => [p.mercado, p.precio_cop_kg, p.fecha]), filas.map((f) => [f.mercado.nombre, f.precio, f.fecha]));
+  assert.match(nota, /no el que recibe quien produce/);
+  for (const [i, f] of filas.slice(0, 3).entries()) {
+    const { pronostico } = await seriePrecio(f.producto.id, f.mercado.id);
+    const p = precios[i].pronostico;
+    if (!pronostico?.dias.length) { assert.match(p, /No hay un pronóstico vigente/); continue; }
+    const dia = pronostico.dias.find((d) => d.fecha === p.fecha);
+    assert.deepEqual([p.precio_esperado_cop_kg, p.rango_bajo, p.rango_alto, p.confianza], [dia.precio, dia.low, dia.high, dia.confianza]);
+    assert.equal(Boolean(p.aviso), dia.sin_cambio);
+  }
+  /* Una papaya recién reportada no se cuela al preguntar por papa. */
+  const papas = await herramienta("precio_del_dia", { producto: "papas" });
+  assert.ok((papas.precios ?? papas.productos).every((p) => /^Papa /.test(p.producto)));
+  const { precios: enIbague } = await herramienta("precio_del_dia", { producto: "papa", mercado: "Tolima" });
+  assert.ok(enIbague.length && enIbague.every((p) => p.departamento === "Tolima"));
+  for (const [mercado, departamento] of [["Armenia, Quindío", "Quindío"], ["quindío armenia", "Quindío"], ["Cali, Valle del Cauca", "Valle del Cauca"], ["Santiago de Cali", "Valle del Cauca"]]) {
+    assert.deepEqual((await herramienta("precio_del_dia", { producto: "papa parda", mercado })).precios?.map((p) => p.departamento), [departamento], mercado);
+  }
+  assert.ok((await herramienta("precio_del_dia", { producto: "papa parda", mercado: "Valle del Cauca" })).precios.length);
+  const parecido = await herramienta("precio_del_dia", { producto: "papa sabanera" });
+  assert.ok(parecido.sin_datos && parecido.productos_parecidos.includes("Papa parda"));
+  const lejos = await herramienta("precio_del_dia", { producto: "papa", mercado: "Leticia" });
+  assert.ok(lejos.sin_datos && lejos.mercados_que_si_lo_reportan.length);
+  for (const producto of ["", null, "unicornio", "%", "'; DROP TABLE dim_municipio; --"]) assert.equal((await herramienta("precio_del_dia", { producto })).sin_datos, true, producto);
+});
+
+test("precio_insumo dice lo mismo que la API, en el país y en un departamento", async () => {
+  const { filas: [pais] } = await listaInsumos({ buscar: "urea" });
+  const { insumos: [urea], donde } = await herramienta("precio_insumo", { insumo: "Urea" });
+  assert.deepEqual([donde, urea.precio_mas_bajo_cop, urea.precio_mas_alto_cop, urea.mes], ["Todo el país", pais.minimo, pais.maximo, pais.mes]);
+  const { filas: [tolima] } = await listaInsumos({ buscar: "urea", departamento: "73" });
+  const { insumos: [local] } = await herramienta("precio_insumo", { insumo: "urea", departamento: "el Tolima" });
+  assert.deepEqual([local.precio_cop, local.mes, local.presentacion], [tolima.minimo, tolima.mes, "bulto por 50 kilogramos"]);
+  assert.equal((await herramienta("precio_insumo", { insumo: "jornales" })).insumos[0].tipo, "Jornal");
+  for (const args of [{}, { insumo: "unicornio" }, { insumo: "urea", departamento: "Narnia" }]) assert.equal((await herramienta("precio_insumo", args)).sin_datos, true);
+});
+
+test("municipios_en_sequia cuenta como la vista y dice el mes", async () => {
+  /* Las pruebas de la API cambian la lluvia un momento en esta misma base: se repite si justo coincide. */
+  let pais, vista;
+  for (let i = 0; i < 20 && !(vista && vista.secos === pais.en_sequia); i++) {
+    if (i) await new Promise((listo) => setTimeout(listo, 100));
+    pais = await herramienta("municipios_en_sequia", {});
+    [vista] = await consultar(`SELECT COUNT(*)::int AS total, (COUNT(*) FILTER (WHERE spi_3 <= -1))::int AS secos
+      FROM v_clima_municipal WHERE fecha = (SELECT MAX(fecha) FROM v_clima_municipal)`);
+  }
+  assert.deepEqual([pais.mes_del_dato, pais.municipios_con_dato, pais.en_sequia, pais.mas_secos.length], ["2026-11", vista.total, vista.secos, Math.min(vista.secos, 10)]);
+  assert.match(pais.nota, /no es una alerta/);
+  assert.equal((await herramienta("municipios_en_sequia", { departamento: "Tolima" })).municipios_con_dato, 4);
+  assert.equal((await herramienta("municipios_en_sequia", { departamento: "Narnia" })).sin_datos, true);
 });
 
 test("recomendar_cultivo distingue la aptitud ausente", async () => {

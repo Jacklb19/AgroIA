@@ -35,7 +35,9 @@ const CAPACIDADES = [
   "Mostrar los cultivos principales de un municipio, con su pronóstico y la aptitud del suelo",
   "Consultar la fase de El Niño / La Niña",
   "Consultar el clima de hoy y el de los últimos seis meses, y decir si hubo sequía",
-  "Consultar precios de mercados mayoristas, que no son los que se pagan en la finca",
+  "Decir a cómo está un producto en cada central mayorista y qué se espera; no es lo que se paga en la finca",
+  "Consultar precios de insumos, jornales y arriendos en pesos",
+  "Decir cuántos municipios están en sequía y cuáles son los más secos",
 ];
 
 /* Formato mínimo para las respuestas: **negrita**, listas con "-", "•" o "1." */
@@ -311,8 +313,8 @@ export default function PageAsistente({ disponible }) {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Asistente con IA" tone="blue" title="Pregunta como le preguntarías a un asesor">
-          {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, escenarios de El Niño y La Niña, clima o los cultivos de un municipio. El asistente
+        <SectionHead principal eyebrow="Asistente con IA" tone="blue" title={disponible ? "Pregunta como le preguntarías a un asesor" : "Pronto podrás preguntar como a un asesor"}>
+          {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, precios del día, insumos, sequía, clima o los cultivos de un municipio. El asistente
           consulta los datos de la plataforma y responde en lenguaje sencillo.
         </SectionHead>
 
