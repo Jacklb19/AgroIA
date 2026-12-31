@@ -154,7 +154,51 @@ test("prioridades: primero los que cumplen la regla y luego los que más bajarí
   assert.equal((await pedirLista("?limite=1")).filas.length, 1);
   const sinPrioritarios = await pedirLista("?departamento=05&anio=2027");
   assert.deepEqual([sinPrioritarios.conteo.revisar, sinPrioritarios.filas.length], [0, 1]);
-  assert.deepEqual(await pedirLista("?departamento=99"), { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 0, total: 0 }, filas: [] });
+  assert.deepEqual(await pedirLista("?departamento=99"), { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 0, total: 0 }, lluvia_hasta: { anio: 2026, mes: 11 }, filas: [] });
+});
+
+test("prioridades: el área mínima usa la última cosecha y cuenta con el mismo filtro", async () => {
+  const fijar = (ha) => consultar(`UPDATE fact_produccion_agricola SET area_cosechada_ha = $1, produccion_total_ton = $1 * rendimiento_t_ha
+    WHERE id_municipio = '63001' AND id_cultivo = 5 AND id_tiempo = (SELECT id_tiempo FROM dim_tiempo WHERE fecha = '2025-12-01')`, [ha], { reintentar: false });
+  await fijar(19.5);
+  try {
+    const { conteo, filas } = (await pedir("/api/prioridades?anio=2027&area_min=20")).cuerpo;
+    assert.deepEqual(conteo, { revisar: 1, monitorear: 7, sin_evidencia: 0, total: 8 }, "sin el café de Armenia ni Ibagué, que no tiene área");
+    assert.ok(filas.every((f) => f.area.ha >= 20));
+  } finally {
+    await fijar(1000);
+  }
+  for (const malo of ["area_min=0", "area_min=-5", "area_min=2.5", "area_min=x", "lista=otra"]) assert.equal((await pedir(`/api/prioridades?${malo}`)).estado, 400, malo);
+});
+
+test("prioridades: la lista de sequía va por severidad y después por área, y no cambia la regla", async () => {
+  assert.deepEqual((await pedir("/api/prioridades?lista=sequia")).cuerpo.filas, [], "la semilla termina sin sequía");
+  const fijar = (id, spi, clase) => consultar(`UPDATE fact_clima_municipio SET spi_3 = $2, clase_spi = $3
+    WHERE id_municipio = $1 AND id_tiempo = (SELECT id_tiempo FROM dim_tiempo WHERE fecha = '2026-11-01')`, [id, spi, clase], { reintentar: false });
+  const area = (ha) => consultar(`UPDATE fact_produccion_agricola SET area_cosechada_ha = $1, produccion_total_ton = $1 * rendimiento_t_ha
+    WHERE id_municipio = '73671' AND id_cultivo = 2 AND id_tiempo = (SELECT id_tiempo FROM dim_tiempo WHERE fecha = '2025-12-01')`, [ha], { reintentar: false });
+  await fijar("73671", -2.4, "Sequía extrema");
+  await fijar("73268", -1, "Normal");
+  await area(3000);
+  try {
+    const { conteo, filas } = (await pedir("/api/prioridades?lista=sequia")).cuerpo;
+    assert.deepEqual(filas.map((f) => [f.municipio.nombre, f.cultivo.nombre]),
+      [["Saldaña", "Arroz"], ["Saldaña", "Maíz"], ["Espinal", "Maíz"], ["Espinal", "Arroz"], ["Espinal", "Papaya"]]);
+    assert.deepEqual([conteo.total, filas[0].area.ha, filas[2].sequia.clase, filas[2].sequia.mes], [5, 3000, "Sequía moderada", 11]);
+    assert.ok(filas.every((f) => f.anio === 2026), "sin pedir un año no se repite cada cultivo");
+    for (const f of filas) {
+      const { cuerpo } = await pedir("/api/prediccion", { id_municipio: f.municipio.id, id_cultivo: f.cultivo.id, anio: f.anio });
+      assert.deepEqual(f.prioridad_revision, cuerpo.prioridad_revision, "la regla no cambia");
+    }
+    assert.equal((await pedir("/api/prioridades?lista=sequia&departamento=05")).cuerpo.conteo.total, 0);
+    const csv = await fetch(`${web.url}/api/prioridades?lista=sequia&area_min=2000&formato=csv`);
+    assert.match(csv.headers.get("content-disposition"), /alpa-cultivos-en-sequia-desde-2000-ha\.csv/);
+    assert.equal((await csv.text()).trimEnd().split("\r\n").length, 1 + 1);
+  } finally {
+    await fijar("73671", 0, "Normal");
+    await fijar("73268", 0, "Normal");
+    await area(1000);
+  }
 });
 
 test("prioridades se guarda cinco minutos en la caché de la CDN, como las otras lecturas", async () => {
@@ -169,7 +213,7 @@ test("prioridades: una versión sin fecha de corte no prioriza nada", async () =
   await fijar(null);
   try {
     assert.deepEqual((await pedir("/api/prioridades?anio=2027")).cuerpo,
-      { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 10, total: 10 }, filas: [] });
+      { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 10, total: 10 }, lluvia_hasta: { anio: 2026, mes: 11 }, filas: [] });
   } finally {
     await fijar(corte);
   }
@@ -178,6 +222,24 @@ test("prioridades: una versión sin fecha de corte no prioriza nada", async () =
 test("el año que se muestra por defecto es el próximo sin cifras oficiales, igual en todas las rutas", async () => {
   const [{ cuerpo: activo }, mapa, cultivo] = await Promise.all([pedir("/api/modelo"), pedir("/api/mapa"), pedir("/api/cultivo?id=1")]);
   assert.deepEqual([activo.anio_oficial, activo.anio_proximo, mapa.cuerpo.anio, cultivo.cuerpo.anio], [2025, 2026, 2026, 2026]);
+});
+
+test("el mapa cuenta la sequía del último mes en todos los municipios, igual que SQL", async () => {
+  const fijar = (id, spi) => consultar(`UPDATE fact_clima_municipio SET spi_3 = $2
+    WHERE id_municipio = $1 AND id_tiempo = (SELECT id_tiempo FROM dim_tiempo WHERE fecha = '2026-11-01')`, [id, spi], { reintentar: false });
+  const casos = [["76001", -1], ["76111", -2], ["76113", -0.996], ["63001", 1.2]];
+  for (const [id, spi] of casos) await fijar(id, spi);
+  try {
+    const { sequia, puntos } = (await pedir("/api/mapa")).cuerpo;
+    assert.deepEqual([sequia.anio, sequia.mes], [2026, 11]);
+    assert.deepEqual(sequia.resumen, { extrema: 1, sequia: 1, normal: 7, lluvia: 1, total: 10 });
+    const [{ n }] = await consultar("SELECT COUNT(*)::int AS n FROM v_clima_municipal WHERE fecha = '2026-11-01' AND spi_3 <= -1");
+    assert.equal(sequia.resumen.extrema + sequia.resumen.sequia, n);
+    assert.ok(sequia.puntos.some((p) => p.municipio === "Santiago de Cali") && !puntos.some((p) => p.municipio === "Santiago de Cali"),
+      "un municipio sin pronóstico también tiene su sequía");
+  } finally {
+    for (const [id] of casos) await fijar(id, 0);
+  }
 });
 
 test("el resumen dice qué departamentos no tienen ningún pronóstico", async () => {

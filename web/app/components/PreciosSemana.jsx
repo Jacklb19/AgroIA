@@ -26,7 +26,7 @@ export default function PreciosSemana() {
             <div>
               <h2 id="precios-semana">Los precios que más cambiaron en la semana</h2>
               <p className="panel-sub">
-                Precio por kilo en las centrales mayoristas{informe && `, entre los mercados que reportaron el ${fechaDe(informe.fecha)}`}. No es el que recibe quien produce.
+                Precio por kilo en las centrales mayoristas{informe && `, entre los mercados que reportaron el ${fechaDe(informe.fecha)}`}. No es el que recibe quien produce. De cada producto sale el mercado donde más cambió.
               </p>
             </div>
             <Link href="/precios" className="link-arrow small">Ver todos los precios <Icon.arrow className="arrow" /></Link>

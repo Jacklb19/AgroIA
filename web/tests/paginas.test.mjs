@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import axe from "axe-core";
 import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
-import { RAIZ_WEB, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
+import { RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
 const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1",
@@ -19,6 +19,10 @@ const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista
 const PROPIA = !process.env.DB_VACIA;
 const VACIA = process.env.DB_VACIA || `alpa_paginas_${process.pid}`;
 const omitir = !EJECUTABLE && !process.env.CI && "No hay un Chrome o Edge instalado (CHROME_PATH permite indicarlo).";
+
+/* El ETL prefiere sus nombres (SUPABASE_DB_*) y los lee de .env: sin fijarlos aquí, migraría la base de quien corre las pruebas. */
+const paraElEtl = (base) => Object.fromEntries(Object.entries({ ...process.env, DB_NAME: base })
+  .filter(([k]) => /^DB_(HOST|PORT|NAME|USER|PASSWORD)$/.test(k)).flatMap(([k, v]) => [[k, v], [`SUPABASE_${k}`, v]]));
 
 let navegador;
 let modelo;
@@ -30,7 +34,7 @@ before(async () => {
   if (PROPIA) {
     await consultar(`CREATE DATABASE ${VACIA}`, [], { reintentar: false });
     await promisify(execFile)("python", ["-m", "load.migrate"], {
-      cwd: path.join(RAIZ_WEB, ".."), env: { ...process.env, DB_NAME: VACIA, PYTHONUTF8: "1" },
+      cwd: path.join(RAIZ_WEB, ".."), env: { ...process.env, ...paraElEtl(VACIA), PYTHONUTF8: "1" },
     });
   }
   modelo = await proveedorFalso([{
@@ -38,11 +42,12 @@ before(async () => {
     content: [{ type: "text", text: "Se esperan **5,2 t/ha**." }], usage: { input_tokens: 1, output_tokens: 1 },
   }]);
   const sinClaves = { ANTHROPIC_API_KEY: "", GROQ_API_KEY: "" };
-  [web.datos, web.vacia, web.caida, navegador] = await Promise.all([
-    arrancarWeb({ ...sinClaves, ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: modelo.url, CHAT_HASH_SALT: "paginas" }),
-    arrancarWeb({ ...sinClaves, DB_NAME: VACIA }),
-    arrancarWeb({ ...sinClaves, ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: "http://127.0.0.1:1", DB_HOST: "127.0.0.1", DB_PORT: "1" }),
-    abrirNavegador(),
+  const servir = async (caso, entorno) => { web[caso] = await arrancarWeb({ ...sinClaves, ...entorno }); };
+  await arrancarTodo([
+    servir("datos", { ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: modelo.url, CHAT_HASH_SALT: "paginas" }),
+    servir("vacia", { DB_NAME: VACIA }),
+    servir("caida", { ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: "http://127.0.0.1:1", DB_HOST: "127.0.0.1", DB_PORT: "1" }),
+    abrirNavegador().then((n) => { navegador = n; }),
   ]);
 });
 after(async () => {
@@ -332,6 +337,40 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   const q = await abrir("datos", "/prioridades", { ancho: 375, alto: 812 });
   assert.ok(await q.evaluar(() => document.querySelector(".prior-fila .link-arrow").offsetHeight) >= 44, "«Ver pronóstico» debe poder tocarse con el dedo");
   await q.cerrar();
+});
+
+test("«Qué revisar primero» filtra por área y tiene la lista de municipios con sequía", { skip: omitir }, async () => {
+  const vacia = { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 0, total: 0 }, filas: [] };
+  const p = await abrir("datos", "/prioridades", { respuestas: {
+    "/api/prioridades?area_min=500&lista=sequia&limite=20": { ...vacia, lluvia_hasta: { anio: 2026, mes: 11 } },
+    "/api/prioridades?area_min=30&lista=sequia&limite=20": { ...vacia, lluvia_hasta: null },
+  } });
+  await escribir(p, "#p-area", "500");
+  assert.equal(await p.evaluar(() => location.search), "?area_min=500");
+  assert.match(await texto(p, ".prior-balance"), /^\d+ pronósticos de \d+ cumplen/);
+  await pulsar(p, "[role=tab]", "Municipios con sequía");
+  assert.equal(await p.evaluar(() => location.search), "?area_min=500&lista=sequia");
+  assert.match(await texto(p, "#lista-sequia"), /^No hay cultivos con pronóstico en municipios con sequía con ese filtro, según la lluvia de noviembre de 2026/);
+  await revisar(p, "sin cultivos en sequía");
+  await p.ir(`${web.datos.url}/prioridades?area_min=30&lista=sequia`);
+  assert.equal(await p.evaluar(() => document.querySelector("#p-area").selectedOptions[0].text), "Desde 30 hectáreas", "un enlace con otra área se respeta");
+  assert.match(await texto(p, "#lista-sequia"), /^Todavía no hay datos de lluvia/);
+  await p.cerrar();
+
+  const municipio = { id: "73671", nombre: "Saldaña", departamento: "Tolima" };
+  const respuesta = {
+    fromDB: true, conteo: { revisar: 0, monitorear: 1, sin_evidencia: 0, total: 1 }, lluvia_hasta: { anio: 2026, mes: 11 },
+    filas: [{ municipio, cultivo: { id: 2, nombre: "Arroz", ciclo: "transitorio" }, anio: 2026, yhat: 7.6, low: 6.6, high: 8.6, cambio_pct: -5,
+      ultimo_real: { anio: 2025, valor: 8 }, area: { ha: 3000, anio: 2025 }, sequia: { spi_3: -2.4, clase: "Sequía extrema", anio: 2026, mes: 11 },
+      prioridad_revision: { nivel: "monitorear", motivo: "x", referencia_t_ha: 8, referencia_anio: 2025 } }],
+  };
+  for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
+    const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
+    assert.match(await texto(q, "#lista-sequia"), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
+    assert.match(await q.evaluar(() => document.querySelector("#p-anio").innerText), /El próximo \(2026\)/);
+    await revisar(q, `sequía a ${medidas.ancho} px`);
+    await q.cerrar();
+  }
 });
 
 /* Espera a que la dirección cambie: el buscador la actualiza cuando se deja de escribir. */
@@ -670,6 +709,34 @@ test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hu
     assert.equal(await texto(q, ".precios-semana"), null, caso);
     await q.cerrar();
   }
+});
+
+test("el mapa de Inicio abre en sequía, con su mes, y se puede ver el pronóstico", { skip: omitir }, async () => {
+  /* Respuesta fija: las pruebas de la API cambian la lluvia de esta misma base mientras corren. */
+  const punto = (municipio, lon, lat, spi_3, nivel) => ({ municipio, departamento: "Prueba", lon, lat, spi_3, nivel });
+  const mapa = {
+    fromDB: true, anio: 2026, puntos: [{ municipio: "Uno", departamento: "Prueba", lat: 4, lon: -74, cambio: 1, cultivos: 2, tendencia: "estable" }],
+    resumen: { sube: 0, estable: 1, baja: 0, total: 1 },
+    sequia: { anio: 2026, mes: 11, resumen: { extrema: 2, sequia: 1, normal: 1, lluvia: 0, total: 4 },
+      puntos: [punto("San Andrés", -81.71, 12.58, -2.2, "extrema"), punto("Providencia", -81.37, 13.35, -2.24, "extrema"), punto("Dos", -74, 5, -1, "sequia"), punto("Tres", -75, 6, 0, "normal")] },
+  };
+  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": mapa } });
+  assert.match(await texto(p, "#mapa-sequia"), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
+  assert.match(await p.evaluar(() => document.querySelector("#mapa-sequia svg[role=img]").getAttribute("aria-label")), /lluvia de 4 municipios en noviembre de 2026/);
+  assert.equal(await p.evaluar(() => {
+    const svg = document.querySelector("#mapa-sequia svg[role=img]"), { width, height } = svg.viewBox.baseVal;
+    return [...svg.querySelectorAll(":scope > :not(defs)")].filter((e) => { const b = e.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height; }).length;
+  }), 0, "todos los municipios caben en el mapa, también las islas");
+  await pulsar(p, "#mapa-pronostico-tab");
+  assert.match(await texto(p, "#mapa-pronostico"), /^Pronóstico de cosecha 2026[\s\S]*Estable/);
+  await revisar(p, "Inicio con el pronóstico");
+  await p.cerrar();
+  const v = await abrir("vacia", "/");
+  assert.match(await texto(v, "#mapa-sequia"), /Todavía no hay datos de lluvia/);
+  await v.cerrar();
+  const c = await abrir("caida", "/");
+  assert.match(await texto(c, "#mapa-sequia"), /El mapa no está disponible/);
+  await c.cerrar();
 });
 
 test("Inicio muestra el video solo si está publicado y, si no se puede reproducir, lo dice", { skip: omitir }, async () => {

@@ -11,6 +11,7 @@ import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
+import { claseSequia, nivelSequia } from "../lib/sequia.js";
 
 const rechaza = (fn) => assert.throws(fn, ErrorEntrada);
 const peticion = (cuerpo) => new Request("http://x/", { method: "POST", body: cuerpo });
@@ -175,6 +176,13 @@ test("la lluvia de una región alerta solo si la diferencia es concluyente", () 
   assert.match(dudosa.texto, /no es concluyente/);
   assert.equal(lluviaRegional("Neutro", "Caribe", regiones).alerta, false);
   for (const [fase, region] of [["El Niño", null], ["El Niño", "Insular"], [null, "Caribe"]]) assert.equal(lluviaRegional(fase, region, regiones), null);
+});
+
+test("la sequía empieza justo en un SPI-3 de −1, y sin dato no hay nivel", () => {
+  assert.deepEqual([-2.01, -2, -1.99, -1, -0.996, 0, 0.99, 1].map(nivelSequia), ["extrema", "extrema", "sequia", "sequia", "normal", "normal", "normal", "lluvia"]);
+  assert.deepEqual([null, undefined, NaN].map(nivelSequia), [null, null, null]);
+  assert.deepEqual([[-2, "Sequía severa"], [-1.5, "Sequía moderada"], [-1, "Normal"], [-0.99, "Normal"]].map(([s, c]) => claseSequia(s, c)),
+    ["Sequía extrema", "Sequía severa", "Sequía moderada", "Normal"]);
 });
 
 test("titulo y variabilidad", () => {

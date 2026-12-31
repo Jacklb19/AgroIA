@@ -97,15 +97,19 @@ const SPEC = {
       tags: ["Pronóstico"], summary: "Qué pronósticos revisar primero: los que cumplen la regla de prioridad y luego los de mayor caída esperada",
       parameters: [
         q("departamento", "Departamento; si falta, todo el país", DEPTO), q("cultivo", "id_cultivo; si falta, todos", entero),
-        q("anio", "Año del pronóstico; si falta, todos", ANIO), q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 100, default: 20 }), FORMATO,
+        q("anio", "Año del pronóstico; si falta, todos. Con lista=sequia, el próximo sin cifra oficial", ANIO),
+        q("area_min", "Área cosechada mínima en hectáreas, según la última cifra de ese cultivo en el municipio", { ...entero, minimum: 1, maximum: 1000000 }),
+        q("lista", "prioridad: la regla de revisión y la mayor caída esperada. sequia: cultivos en municipios con SPI-3 de −1 o menos en el último mes, primero la sequía extrema y después por área", { ...texto, enum: ["prioridad", "sequia"], default: "prioridad" }),
+        q("limite", "Cuántas filas; el CSV las trae todas", { ...entero, minimum: 1, maximum: 100, default: 20 }), FORMATO,
       ],
       responses: {
-        "200": conCsv("Un pronóstico neutral por fila. Es un orden, no un puntaje: el área y la lluvia reciente son contexto y no lo cambian", objeto({
+        "200": conCsv("Un pronóstico neutral por fila. Es un orden, no un puntaje. En la lista de prioridad, el área y la lluvia reciente son contexto y no lo cambian; en la de sequía son el orden, y es lluvia observada, no un pronóstico de pérdida", objeto({
           fromDB: DE_BD,
           conteo: {
             ...objeto({ revisar: entero, monitorear: entero, sin_evidencia: entero, total: entero }),
             description: "Pronósticos de cada prioridad con ese filtro; los que no tienen evidencia suficiente se cuentan, pero no aparecen en filas",
           },
+          lluvia_hasta: { ...oNulo(objeto({ anio: entero, mes: entero })), description: "Último mes con lluvia cargada; null si no hay, y entonces no se sabe qué municipios tienen sequía" },
           filas: lista(objeto({
             municipio: ref("Municipio"), cultivo: ref("Cultivo"), anio: ANIO, yhat: numero, low: numero, high: numero,
             cambio_pct: { ...nulo(numero), description: "Cambio esperado frente a la referencia, en %" },
@@ -155,7 +159,7 @@ const SPEC = {
       },
     } },
     "/mapa": { get: {
-      tags: ["Pronóstico"], summary: "Cambio esperado por municipio frente al último rendimiento que aceptó el modelo",
+      tags: ["Pronóstico"], summary: "Por municipio: cambio esperado frente al último rendimiento que aceptó el modelo, y sequía del último mes con datos",
       parameters: [q("anio", "Año del pronóstico; si falta, el próximo sin cifra oficial", ANIO)],
       responses: {
         "200": con("Un punto por municipio", objeto({
@@ -165,6 +169,17 @@ const SPEC = {
             cultivos: entero, tendencia: { ...texto, enum: ["sube", "estable", "baja"], description: "estable: cambio de hasta 3 %" },
           })),
           resumen: objeto({ sube: entero, estable: entero, baja: entero, total: entero }),
+          sequia: {
+            ...oNulo(objeto({
+              anio: entero, mes: entero,
+              puntos: lista(objeto({
+                municipio: texto, departamento: texto, lat: numero, lon: numero, spi_3: numero,
+                nivel: { ...texto, enum: ["extrema", "sequia", "normal", "lluvia"] },
+              })),
+              resumen: objeto({ extrema: entero, sequia: entero, normal: entero, lluvia: entero, total: entero }),
+            })),
+            description: "Lluvia de tres meses frente a lo normal (SPI-3) en todos los municipios. extrema: −2 o menos; sequia: más de −2 y hasta −1; lluvia: 1 o más. Es lluvia observada, no un pronóstico. null si no hay datos",
+          },
         })),
         ...errores("400"),
       },

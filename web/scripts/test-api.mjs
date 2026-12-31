@@ -126,13 +126,22 @@ async function conBaseDisponible() {
     return `${conteo.revisar} de ${conteo.total} para revisar primero`;
   });
 
+  await probar("GET /api/prioridades?lista=sequia solo trae municipios con sequía, y del área pedida", async () => {
+    const { conteo, filas } = await pedir("/api/prioridades?lista=sequia&area_min=20&limite=100");
+    afirmar(filas.every((f) => f.sequia.spi_3 <= -1 && f.area.ha >= 20), "hay una fila sin sequía o de menos área");
+    const extremas = filas.map((f) => f.sequia.spi_3 <= -2);
+    afirmar(extremas.lastIndexOf(true) + 1 === extremas.filter(Boolean).length, "la sequía extrema debe ir primero");
+    return `${conteo.total} cultivos de 20 hectáreas o más`;
+  });
+
   const forma = (ruta, valida, opciones) => probar(`${opciones ? "POST" : "GET"} ${ruta.split("?")[0]}`, async () => {
     afirmar(valida(await pedir(ruta, opciones)), "respuesta con una forma inesperada");
   });
   await forma("/api/resumen", (d) => d.municipios > 0 && d.combinaciones > 0);
   await forma(`/api/comparativo?muni=${MUNICIPIO}&cultivo=${idCultivo}&anio=${anio}`, (d) => d.filas.some((f) => f.actual));
   await forma(`/api/cultivo?id=${idCultivo}&anio=${anio}`, (d) => d.serie.some((s) => s.real != null) && d.serie.some((s) => s.pronostico != null));
-  await forma(`/api/mapa?anio=${anio}`, (d) => d.puntos.length > 0 && d.resumen.total === d.puntos.length);
+  await forma(`/api/mapa?anio=${anio}`, (d) => d.puntos.length > 0 && d.resumen.total === d.puntos.length
+    && d.sequia.resumen.total === d.sequia.puntos.length && d.sequia.puntos.filter((p) => p.nivel === "extrema").every((p) => p.spi_3 <= -2));
   await forma("/api/recomendacion", (d) => d.recomendaciones.length > 0, { cuerpo: { id_municipio: MUNICIPIO, id_cultivo: idCultivo } });
   await forma("/api/economia", (d) => d.indice.length > 0 && d.insumos.length > 0);
   await forma("/api/precios", (d) => Array.isArray(d.filas) && d.filas.every((f) => f.precio > 0 && esFecha(f.fecha)));

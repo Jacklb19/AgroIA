@@ -66,17 +66,22 @@ La prioridad ordena qué revisar primero. No es una alerta agronómica ni una re
 
 ## Qué revisar primero: `GET /api/prioridades`
 
-`?departamento=<dos dígitos>&cultivo=<id_cultivo>&anio=<año>&limite=<1 a 100>`, todos opcionales. Sin `anio` busca en todos los años con pronóstico y sin `limite` devuelve veinte filas. Un parámetro inválido responde 400.
+`?departamento=<dos dígitos>&cultivo=<id_cultivo>&anio=<año>&area_min=<hectáreas>&lista=<prioridad o sequia>&limite=<1 a 100>`, todos opcionales. Sin `anio` busca en todos los años con pronóstico y sin `limite` devuelve veinte filas. Un parámetro inválido responde 400.
 
 | Campo | Contenido |
 |---|---|
 | `conteo` | cuántos pronósticos neutrales hay con ese filtro: `revisar`, `monitorear`, `sin_evidencia` y `total` |
+| `lluvia_hasta` | último mes con lluvia cargada: `{ anio, mes }`; `null` si no hay, y entonces no se sabe qué municipios tienen sequía |
 | `filas[]` | `municipio`, `cultivo`, `anio`, `yhat`, `low`, `high`, `ultimo_real` y `prioridad_revision`, igual que en `/api/prediccion` |
 | `filas[].cambio_pct` | cambio esperado frente a `referencia_t_ha`, en % |
 | `filas[].area` | área cosechada más reciente: `{ ha, anio }` o `null` |
 | `filas[].sequia` | lluvia reciente (SPI-3) en el último mes cargado: `{ spi_3, clase, anio, mes }` o `null` |
 
 **Es un orden, no un puntaje.** Primero van los que cumplen la regla de `revisar` y después los de mayor caída esperada. El área y la lluvia reciente son contexto: ni cambian el orden ni entran en la regla. Los pronósticos sin evidencia suficiente se cuentan, pero no aparecen en `filas`. Si `conteo.revisar` es 0, la interfaz lo dice y muestra los que más bajarían.
+
+`area_min` deja solo los cultivos cuya última área cosechada llega a esas hectáreas, y `conteo` cuenta con ese filtro.
+
+**Cultivos en municipios con sequía: `lista=sequia`.** Trae los mismos campos, solo de los municipios con un SPI-3 de −1 o menos en el último mes con datos: primero los de sequía extrema (−2 o menos) y, dentro de cada nivel, los de más área. Sin `anio` usa el próximo sin cifra oficial. Es la lluvia observada, **no un pronóstico de pérdida**, y no cambia la regla: `prioridad_revision` dice lo mismo que en la otra lista y en `/api/prediccion`.
 
 ## Precios mayoristas de cada día: `/api/precios`
 
@@ -134,6 +139,8 @@ Son pesos de cada mes, sin descontar la inflación, y la interfaz lo dice. Un in
 ## Otras rutas
 
 **`GET /api/modelo`** trae `anio_oficial`, el último año con cifras de la EVA, y `anio_proximo`, el primero con pronóstico después de ese. Es el año con el que abren Inicio, Explorar datos y Predicción, y el que usan `/api/mapa`, `/api/cultivo` y el asistente si no se pide otro. «Qué revisar primero» abre con todos los años.
+
+**`GET /api/mapa`** trae por municipio el cambio mediano esperado y, en `sequia`, la lluvia del último mes con datos en todos los municipios, tengan pronóstico o no: `{ anio, mes, puntos: [{ spi_3, nivel, … }], resumen }`. Hay sequía con un SPI-3 de −1 o menos y es extrema con −2 o menos, con la misma cuenta que Power BI. Es lluvia observada, no un pronóstico. `sequia` es `null` si no hay datos de lluvia.
 
 **`POST /api/recomendacion`** con `{ id_municipio, id_cultivo }` → aptitud del suelo y cuánto ha llovido en la región del municipio con la fase actual de El Niño o La Niña. La región se asigna por departamento completo. Donde la diferencia no es concluyente, lo dice. Ya no trae calendario de siembra: no tenía una fuente comprobable.
 

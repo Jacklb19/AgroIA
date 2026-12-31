@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
@@ -14,10 +16,44 @@ const PRIMERAS = 20, MAXIMO = 100;
 
 const porNombre = (a, b) => a[1].localeCompare(b[1], "es");
 
+const LISTAS = [{ id: "prioridad", label: "Mayor caída esperada", icon: Icon.trendDown }, { id: "sequia", label: "Municipios con sequía", icon: Icon.drop }];
+
+/* Con 20 hectáreas queda casi toda el área del país y salen los cultivos muy pequeños. */
+const AREAS = [20, 50, 100, 500];
+
+/* Un enlace puede traer otra área: si es un número que la API acepta, se agrega a la lista. */
+const areasCon = (pedida) => [...new Set([...AREAS, ...(/^[1-9]\d{0,5}$/.test(pedida) ? [Number(pedida)] : [])])].sort((a, b) => a - b)
+  .map((ha) => [ha, `Desde ${fmtNum(ha, 0)} ${ha === 1 ? "hectárea" : "hectáreas"}`]);
+
+/* Cuántos pronósticos hay en municipios con sequía. No dice que se vayan a perder: no hay con qué afirmarlo. */
+function BalanceSequia({ conteo: { revisar, monitorear, sin_evidencia, total }, filas, lluvia, departamento }) {
+  if (!lluvia) return <p className="prior-balance">Todavía no hay datos de lluvia para saber qué municipios tienen sequía.</p>;
+  if (!filas.length) {
+    return <p className="prior-balance">{total
+      ? "Los cultivos con ese filtro en municipios con sequía no tienen evidencia suficiente para mostrarlos."
+      : `No hay cultivos con pronóstico en municipios con sequía ${departamento ? "en ese departamento " : ""}con ese filtro, según la lluvia de ${mesDe(lluvia.anio, lluvia.mes)}.`}</p>;
+  }
+  const { anio, mes } = lluvia;
+  const n = revisar + monitorear;
+  return (
+    <>
+      <p className="prior-balance">
+        <strong>{plural(n, "pronóstico", "pronósticos")}</strong> {n === 1 ? "es" : "son"} de municipios con sequía en {mesDe(anio, mes)}: su <Termino id="spi">SPI-3</Termino> fue
+        de −1 o menos.
+      </p>
+      <p className="body-text">
+        Primero van los municipios con sequía extrema y, dentro de cada nivel, los cultivos con más área cosechada. Es la lluvia
+        observada, no un pronóstico de pérdida: sirve para saber dónde preguntar primero.
+        {sin_evidencia > 0 && ` Otros ${fmtNum(sin_evidencia, 0)} no aparecen porque les falta evidencia.`}
+      </p>
+    </>
+  );
+}
+
 /* Lo que hay con ese filtro, sin adornos: cuántos cumplen la regla y qué se muestra si no hay ninguno. */
 function Balance({ conteo: { revisar, monitorear, sin_evidencia, total }, filas }) {
   const conPrioridad = revisar + monitorear;
-  if (!total) return <p className="prior-balance">No hay pronósticos con ese filtro. Prueba con otro departamento, cultivo o año.</p>;
+  if (!total) return <p className="prior-balance">No hay pronósticos con ese filtro. Prueba con otro departamento, cultivo, año o área.</p>;
   if (!conPrioridad) {
     return <p className="prior-balance">Ninguno de los {plural(total, "pronóstico", "pronósticos")} con ese filtro tiene evidencia suficiente para darle una prioridad.</p>;
   }
@@ -71,7 +107,7 @@ function Fila({ f }) {
         </Dato>
         <Dato nombre={<>Lluvia reciente <span className="junto">(<Termino id="spi">SPI-3</Termino>)</span></>}>
           {f.sequia
-            ? <><strong>{f.sequia.clase}</strong><small>{signed(f.sequia.spi_3)} en {mesDe(f.sequia.anio, f.sequia.mes)}</small></>
+            ? <><strong>{f.sequia.clase}</strong><small>{signed(f.sequia.spi_3, 2)} en {mesDe(f.sequia.anio, f.sequia.mes)}</small></>
             : <small>Sin dato</small>}
         </Dato>
       </dl>
@@ -84,6 +120,7 @@ function Fila({ f }) {
 }
 
 const RECORDAR = { recordar: true };
+const SIEMPRE = { datos: true };     // opciones que no dependen de la API
 
 /* Los filtros y el límite viven en la dirección: recargar, compartir o volver desde un pronóstico los conserva. */
 export default function PagePrioridades() {
@@ -96,54 +133,73 @@ export default function PagePrioridades() {
     departamento: { consulta: municipios, cosa: "un departamento", opciones: [...new Map((municipios.datos ?? []).map((m) => [m.id.slice(0, 2), m.departamento]))].sort(porNombre) },
     cultivo: { consulta: cultivos, cosa: "un cultivo", opciones: (cultivos.datos ?? []).map((c) => [c.id, c.nombre]) },
     anio: { consulta: modelo, cosa: "un año", opciones: (modelo.datos?.anios ?? []).map((a) => [a.anio, a.anio]) },
+    area_min: { consulta: SIEMPRE, cosa: "un área", opciones: areasCon(useSearchParams().get("area_min")) },
+    lista: { consulta: SIEMPRE, cosa: "una lista", opciones: LISTAS.map((l) => [l.id, l.label]) },
   };
   const { direccion, filtros, aviso, listo, filtrar } = useFiltros(listas, "pronóstico");
+  const lista = filtros.lista === "sequia" ? "sequia" : "prioridad";
   const limite = direccion.get("limite") === String(MAXIMO) ? MAXIMO : PRIMERAS;
 
   const ruta = (n) => `/api/prioridades?${new URLSearchParams({ ...filtros, limite: n })}`;
   const consulta = useConsulta(listo && ruta(limite), undefined, RECORDAR);
   /* Mientras llegan las cien se quedan las primeras: vaciar la lista movería la página. */
-  const { conteo, filas } = consulta.datos || (limite > PRIMERAS && recordada(ruta(PRIMERAS))) || {};
+  const { conteo, filas, lluvia_hasta: lluvia } = consulta.datos || (limite > PRIMERAS && recordada(ruta(PRIMERAS))) || {};
   const faltanFilas = filas && filas.length < Math.min(conteo.revisar + conteo.monitorear, MAXIMO);
+
+  const resultados = (
+    <>
+      <div role="status">
+        {conteo && (lista === "sequia"
+          ? <BalanceSequia conteo={conteo} filas={filas} lluvia={lluvia} departamento={filtros.departamento} />
+          : <Balance conteo={conteo} filas={filas} />)}
+      </div>
+      {filas?.length > 0 && (
+        <>
+          <ol className="prior-lista">
+            {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} />)}
+          </ol>
+          {faltanFilas && (limite < MAXIMO
+            ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
+            : !consulta.datos && <Estado consulta={consulta} cargando="Cargando más pronósticos…" fallo="No pudimos cargar el resto de la lista." />)}
+          <p className="fine-print">
+            La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos)} {lista === "sequia"
+              ? "«Priorizar revisión» depende solo del pronóstico: la sequía y el área no entran en esa regla."
+              : "El área y la lluvia reciente son contexto: no cambian el orden ni entran en la regla."} La lluvia es la del último mes con datos, no la del
+            año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
+          </p>
+          <Descarga href={`/api/prioridades?${new URLSearchParams({ ...filtros, formato: "csv" })}`}>Descargar toda la lista (CSV)</Descarga>
+          <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
+        </>
+      )}
+    </>
+  );
 
   return (
     <section className="section page-top">
       <div className="container">
         <SectionHead principal eyebrow="Prioridades" title="Qué revisar primero">
-          Los pronósticos de todo el país, ordenados para decidir dónde mirar antes. Filtra por departamento, cultivo o año y abre
-          cada uno para ver su evidencia.
+          Los pronósticos de todo el país, ordenados para decidir dónde mirar antes. Filtra por departamento, cultivo, año o área y
+          abre cada uno para ver su evidencia.
         </SectionHead>
+
+        <Tabs grupo="lista" etiqueta="Cómo ordenar" opciones={LISTAS} activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })} />
 
         <div className="card prior-filtros">
           <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
             onCambio={(departamento) => filtrar({ departamento })} />
           <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
             opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
-          <Filtro id="p-anio" etiqueta="Año del pronóstico" todos="Todos los años" valor={filtros.anio} opciones={listas.anio.opciones}
+          <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
+            todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El próximo (${modelo.datos.anio_proximo})` : "Todos los años"}
             onCambio={(anio) => filtrar({ anio })} />
+          <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
+            onCambio={(area_min) => filtrar({ area_min })} />
           {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
         </div>
 
         {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
         {!filas && <Estado consulta={consulta} cargando="Buscando qué revisar primero…" fallo="No pudimos cargar las prioridades." />}
-        <div role="status">{conteo && <Balance conteo={conteo} filas={filas} />}</div>
-        {filas?.length > 0 && (
-          <>
-            <ol className="prior-lista">
-              {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} />)}
-            </ol>
-            {faltanFilas && (limite < MAXIMO
-              ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
-              : !consulta.datos && <Estado consulta={consulta} cargando="Cargando más pronósticos…" fallo="No pudimos cargar el resto de la lista." />)}
-            <p className="fine-print">
-              La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos)} El área y la lluvia
-              reciente son contexto: no cambian el orden ni entran en la regla. La lluvia es la del último mes con datos, no la del
-              año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
-            </p>
-            <Descarga href={`/api/prioridades?${new URLSearchParams({ ...filtros, formato: "csv" })}`}>Descargar toda la lista (CSV)</Descarga>
-            <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
-          </>
-        )}
+        {LISTAS.map(({ id }) => <Panel key={id} grupo="lista" id={id} activa={lista}>{id === lista && resultados}</Panel>)}
       </div>
     </section>
   );

@@ -1,11 +1,21 @@
 "use client";
 
-const COLOR = { sube: "#1a7a4a", estable: "#5b7fa6", baja: "#d97706" };
+/* Cada tipo se distingue por el color y también por la forma. Los de `fondo` se dibujan primero y más pequeños, para que
+   los demás queden encima. La leyenda usa las mismas clases (.stack-legend). */
+const TIPOS = {
+  sube:    { color: "#1a7a4a", forma: "arriba" },
+  estable: { color: "#5b7fa6", forma: "circulo", fondo: true },
+  baja:    { color: "#d97706", forma: "abajo" },
+  extrema: { color: "#8c3b0a", forma: "abajo" },
+  sequia:  { color: "#d97706", forma: "rombo" },
+  normal:  { color: "#7c8896", forma: "circulo", fondo: true },
+  lluvia:  { color: "#1d4f8a", forma: "arriba" },
+};
 
-/* La tendencia también se distingue por la forma: triángulo hacia arriba, círculo o triángulo hacia abajo. */
-function Marca({ x, y, r, tendencia, children, ...trazo }) {
-  if (tendencia === "estable") return <circle cx={x} cy={y} r={r} {...trazo}>{children}</circle>;
-  const k = (tendencia === "sube" ? -1.2 : 1.2) * r;
+function Marca({ x, y, r, forma, children, ...trazo }) {
+  if (forma === "circulo") return <circle cx={x} cy={y} r={r} {...trazo}>{children}</circle>;
+  if (forma === "rombo") return <path d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`} {...trazo}>{children}</path>;
+  const k = (forma === "arriba" ? -1.2 : 1.2) * r;
   return <path d={`M${x} ${y + k}L${x - 1.15 * r} ${y - k * 0.7}H${x + 1.15 * r}Z`} {...trazo}>{children}</path>;
 }
 
@@ -30,26 +40,30 @@ const W = Math.round((-66.6 - LON0) * S + PAD * 2);
 const H = Math.round((LAT1 + 4.5) * S + PAD * 2);
 const proj = (lon, lat) => [PAD + (lon - LON0) * S, PAD + (LAT1 - lat) * S];
 
+/* San Andrés y Providencia quedan a 700 km: se dibujan más cerca, dentro de un recuadro, como en el mapa de Power BI. */
+const enIslas = (lon) => lon < -80;
+const ubicar = (lon, lat) => (enIslas(lon) ? proj(lon + 2.9, lat - 1) : proj(lon, lat));
+const [ISLAS_X, ISLAS_Y] = proj(-79.25, 12.75);
+
 const PATH = BORDE.map(([lon, lat], i) => {
   const [x, y] = proj(lon, lat);
   return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
 }).join(" ") + " Z";
 
-/* resumen: { sube, estable, baja, total }, para describir el mapa a quien no lo ve. */
-export default function ColombiaMap({ puntos, resumen, height }) {
+/* puntos: [{ municipio, departamento, lat, lon, tipo, detalle }], con un tipo de TIPOS. `etiqueta` describe el mapa a quien
+   no lo ve. */
+export default function ColombiaMap({ puntos, etiqueta, height }) {
   const pins = puntos
     .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))
     .map((p) => {
-      const [x, y] = proj(p.lon, p.lat);
-      return { ...p, x, y };
+      const [x, y] = ubicar(p.lon, p.lat);
+      return { ...p, ...TIPOS[p.tipo], x, y };
     });
   const denso = pins.length > 200;
-  /* Primero los estables para que los que cambian queden encima */
-  pins.sort((a, b) => (b.tendencia === "estable") - (a.tendencia === "estable"));
+  pins.sort((a, b) => Boolean(b.fondo) - Boolean(a.fondo));
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={height} style={{ display: "block" }}
-      role="img" aria-label={`Mapa de Colombia con ${resumen.total} municipios: el rendimiento esperado sube en ${resumen.sube}, se mantiene en ${resumen.estable} y baja en ${resumen.baja}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={height} style={{ display: "block" }} role="img" aria-label={etiqueta}>
       <defs>
         <linearGradient id="colFill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#22a35f" stopOpacity="0.14" />
@@ -57,11 +71,16 @@ export default function ColombiaMap({ puntos, resumen, height }) {
         </linearGradient>
       </defs>
       <path d={PATH} fill="url(#colFill)" stroke="#155436" strokeWidth="1.2" strokeOpacity="0.5" strokeLinejoin="round" />
+      {pins.some((p) => enIslas(p.lon)) && (
+        <rect x={ISLAS_X} y={ISLAS_Y} width={1.25 * S} height={1.55 * S} rx="2" fill="none" stroke="#155436" strokeWidth="0.8" strokeOpacity="0.5" strokeDasharray="2 2">
+          <title>San Andrés y Providencia, acercadas al continente</title>
+        </rect>
+      )}
       {pins.map((p, i) => (
-        <Marca key={i} x={p.x} y={p.y} tendencia={p.tendencia} r={denso ? (p.tendencia === "estable" ? 1.9 : 3) : 4.2}
-          fill={COLOR[p.tendencia]} fillOpacity={denso && p.tendencia === "estable" ? 0.55 : 0.95}
+        <Marca key={i} x={p.x} y={p.y} forma={p.forma} r={denso ? (p.fondo ? 1.9 : 3) : 4.2}
+          fill={p.color} fillOpacity={denso && p.fondo ? 0.55 : 0.95}
           stroke={denso ? "none" : "white"} strokeWidth="1.2">
-          <title>{`${p.municipio}, ${p.departamento}${p.cambio != null ? ` · cambio esperado ${p.cambio > 0 ? "+" : ""}${p.cambio} %` : ""}`}</title>
+          <title>{[`${p.municipio}, ${p.departamento}`, p.detalle].filter(Boolean).join(" · ")}</title>
         </Marca>
       ))}
     </svg>

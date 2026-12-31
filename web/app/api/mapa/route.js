@@ -1,12 +1,14 @@
 import { CACHE_5_MIN, anioDe, parametros, redondear, ruta } from "@/lib/api";
 import { consultar } from "@/lib/db";
 import { ANIO_PROXIMO, CAMBIO_ESTABLE_PCT, REFERENCIA, VERSION_ACTIVA, titulo } from "@/lib/modelo";
+import { nivelSequia } from "@/lib/sequia";
 
 /* Cambio mediano esperado por municipio en ?anio= (por defecto, el próximo sin dato oficial) frente al último rendimiento
-   que el modelo aceptó, sobre todos los cultivos del municipio. */
+   que el modelo aceptó, sobre todos los cultivos del municipio. Aparte, en `sequia`, la lluvia del último mes con datos en
+   todos los municipios, tengan pronóstico o no. */
 export const GET = ruta("mapa", async (request) => {
   const valor = parametros(request).get("anio");
-  const [{ anio, filas }] = await consultar(`
+  const [{ anio, filas, lluvia }] = await consultar(`
     WITH pedido AS (SELECT COALESCE($1::int, ${ANIO_PROXIMO}) AS anio)
     SELECT pedido.anio, (
       SELECT json_agg(x) FROM (
@@ -16,7 +18,15 @@ export const GET = ruta("mapa", async (request) => {
         FROM pred_pronostico p JOIN dim_municipio m ON m.id_municipio = p.id_municipio
         WHERE p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico' AND p.escenario = 'Neutral' AND p.anio = pedido.anio
           AND ${REFERENCIA} > 0 AND m.latitud_centroide IS NOT NULL AND m.longitud_centroide IS NOT NULL
-        GROUP BY m.id_municipio) x) AS filas
+        GROUP BY m.id_municipio) x) AS filas, (
+      SELECT json_build_object('anio', u.anio, 'mes', u.mes, 'filas', (
+        SELECT json_agg(json_build_object('nombre_municipio', m.nombre_municipio, 'nombre_departamento', m.nombre_departamento,
+                          'lat', m.latitud_centroide, 'lon', m.longitud_centroide, 'spi_3', s.spi_3) ORDER BY m.id_municipio)
+        FROM fact_clima_municipio s JOIN dim_municipio m ON m.id_municipio = s.id_municipio
+        WHERE s.id_tiempo = u.id_tiempo AND m.latitud_centroide IS NOT NULL AND m.longitud_centroide IS NOT NULL))
+      FROM (SELECT t.id_tiempo, t.anio, t.mes FROM dim_tiempo t
+            WHERE EXISTS (SELECT 1 FROM fact_clima_municipio s WHERE s.id_tiempo = t.id_tiempo)
+            ORDER BY t.fecha DESC LIMIT 1) u) AS lluvia
     FROM pedido
   `, [valor ? anioDe(valor) : null]);
 
@@ -33,8 +43,18 @@ export const GET = ruta("mapa", async (request) => {
     };
   });
   const cuenta = (t) => puntos.filter((p) => p.tendencia === t).length;
+  /* El nivel sale del valor guardado, para contar igual que Power BI. */
+  const lugares = (lluvia?.filas || []).map((r) => ({
+    municipio: titulo(r.nombre_municipio), departamento: titulo(r.nombre_departamento), lat: r.lat, lon: r.lon,
+    spi_3: redondear(r.spi_3), nivel: nivelSequia(r.spi_3),
+  }));
+  const deNivel = (n) => lugares.filter((p) => p.nivel === n).length;
   return {
     fromDB: true, anio, puntos,
     resumen: { sube: cuenta("sube"), estable: cuenta("estable"), baja: cuenta("baja"), total: puntos.length },
+    sequia: lugares.length ? {
+      anio: lluvia.anio, mes: lluvia.mes, puntos: lugares,
+      resumen: { extrema: deNivel("extrema"), sequia: deNivel("sequia"), normal: deNivel("normal"), lluvia: deNivel("lluvia"), total: lugares.length },
+    } : null,
   };
 }, { cache: CACHE_5_MIN });

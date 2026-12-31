@@ -50,6 +50,13 @@ export function validadorOpenapi(spec) {
   };
 }
 
+/* Espera a que todo termine de arrancar, aunque algo falle: así `after` puede cerrar lo que sí arrancó. Un proceso abierto
+   dejaría las pruebas esperando para siempre. */
+export async function arrancarTodo(tareas) {
+  const fallida = (await Promise.allSettled(tareas)).find((r) => r.status === "rejected");
+  if (fallida) throw fallida.reason;
+}
+
 /* Imita la API de un proveedor de modelos: responde con cada elemento de `guion`, en orden (el último se repite), y
    guarda lo recibido. Un elemento es el cuerpo de una respuesta 200, { estado, cabeceras, cuerpo o texto } o
    { silencio: true } para no contestar. */
@@ -117,7 +124,10 @@ export async function arrancarWeb(entorno) {
   const { proceso, salida, fin } = lanzar(["node_modules/next/dist/bin/next", "start", "-p", String(puerto)], entorno);
   const url = `http://127.0.0.1:${puerto}`;
   for (let intento = 0; !(await fetch(`${url}/api/openapi`).then((r) => r.ok, () => false)); intento++) {
-    if (proceso.exitCode !== null || intento > 150) throw new Error(`La web no arrancó:\n${salida()}`);
+    if (proceso.exitCode !== null || intento > 150) {
+      proceso.kill();
+      throw new Error(`La web no arrancó:\n${salida()}`);
+    }
     await new Promise((listo) => setTimeout(listo, 200));
   }
   return { url, registro: salida, cerrar: () => { proceso.kill(); return fin; } };

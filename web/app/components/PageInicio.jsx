@@ -1,16 +1,15 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import ColombiaMap from "./charts/ColombiaMap";
 import LluviaEnso from "./charts/LluviaEnso";
 import { ENTIDADES, PARA_QUIEN, PROBLEMA } from "./contenido";
 import { Icon } from "./icons";
+import MapaInicio from "./MapaInicio";
 import PreciosSemana from "./PreciosSemana";
 import { confianza, lecturaLluvia, porQueAnio } from "./lecturas";
-import { Estado, SectionHead } from "./ui";
+import { SectionHead } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtCompact } from "@/lib/format";
-import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
 import lluvia from "@/public/lluvia_enso.json";
 
 const USOS = [
@@ -39,43 +38,6 @@ const USOS = [
     cta: "Explorar datos",
   },
 ];
-
-const TENDENCIAS = [["sube", "Sube"], ["estable", "Estable"], ["baja", "Baja"]];
-
-function PronosticoMapa({ consulta, anio, nota }) {
-  const { puntos, resumen } = consulta.datos ?? {};
-  const pct = (k) => Math.round((resumen[k] / resumen.total) * 100);
-  return (
-    <div className="hero-panel">
-      <h2 className="hero-panel-title">Pronóstico de cosecha {anio}</h2>
-      <p className="hero-panel-sub">Cambio mediano de los cultivos de cada municipio frente al último rendimiento que aceptó el modelo. {nota}</p>
-      <div className="map-frame">
-        {resumen?.total > 0
-          ? <ColombiaMap puntos={puntos} resumen={resumen} height={260} />
-          : <div className="map-loading">
-              {consulta.datos
-                ? <p>Todavía no hay pronósticos cargados para dibujar el mapa.</p>
-                : <Estado consulta={consulta} cargando="Cargando mapa…" fallo="El mapa no está disponible." />}
-            </div>}
-      </div>
-      {resumen?.total > 0 && (
-        <>
-          <div className="stack-legend">
-            {TENDENCIAS.map(([k, nombre]) => (
-              <span key={k}><i className={k} /> {nombre} <strong>{resumen[k].toLocaleString("es-CO")}</strong></span>
-            ))}
-          </div>
-          <p className="hero-panel-note">
-            {pct("estable") >= 60
-              ? `${resumen.estable === resumen.total ? "En todos los municipios" : `En el ${pct("estable")} % de los municipios`} el cambio mediano es pequeño (hasta ±${CAMBIO_ESTABLE_PCT} %).`
-              : `El cambio mediano es al alza en el ${pct("sube")} % de los municipios y a la baja en el ${pct("baja")} %.`}
-            {" "}Los cultivos con mayor caída esperada están en <Link href="/prioridades">Qué revisar primero</Link>.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
 
 /* Cobertura de la base. Si no se puede consultar no se inventa ni se deja en blanco. */
 function Cobertura({ consulta: { datos, error } }) {
@@ -132,8 +94,6 @@ function Video({ src, portada, subtitulos }) {
 export default function PageInicio({ video }) {
   const cobertura = useConsulta("/api/resumen");
   const modelo = useConsulta("/api/modelo");
-  const anio = modelo.datos?.anio_proximo;
-  const mapa = useConsulta(anio && `/api/mapa?anio=${anio}`);
   const [desde, hasta] = modelo.datos?.metricas?.anios_datos ?? [];
   const { mayor, dudosas } = lecturaLluvia(lluvia);
 
@@ -161,7 +121,7 @@ export default function PageInicio({ video }) {
             <Confianza metricas={modelo.datos?.metricas} />
             <Cobertura consulta={cobertura} />
           </div>
-          <PronosticoMapa consulta={anio ? mapa : modelo} anio={anio} nota={porQueAnio(modelo.datos)} />
+          <MapaInicio nota={porQueAnio(modelo.datos)} />
         </div>
       </section>
 
