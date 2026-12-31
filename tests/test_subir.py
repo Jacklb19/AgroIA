@@ -7,6 +7,12 @@ from load.db import ErrorConfig
 from load.migrate import aplicar
 
 
+@pytest.fixture(autouse=True)
+def sin_la_clave_de_env(monkeypatch):
+    """El .env de quien corre las pruebas puede traer la contraseña de su nube, y manda sobre la de la dirección."""
+    monkeypatch.delenv(s.CLAVE, raising=False)
+
+
 @pytest.mark.parametrize("url", ["", "servidor sin formato", "mysql://u:c@h/b", "postgresql://usuario@servidor/base"])
 def test_una_direccion_invalida_no_muestra_la_contrasena(monkeypatch, url):
     monkeypatch.setenv(s.VARIABLE, url)
