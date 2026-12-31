@@ -28,7 +28,7 @@ Principios que no se negocian:
 - **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio.
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
-- **Web**: Next.js 16 en Vercel, con una copia incrustada de los datos o con una base en la nube. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
+- **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
 - **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Está en la cuenta de Steven, con enlace público en «Explorar datos» y actualización diaria a las 3:00 a. m.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
 
@@ -57,7 +57,7 @@ run_prices.py      precios diarios
 ## 5. Dónde viven las cosas
 
 - **Página**: <https://alpa-colombia.vercel.app>. Cómo se publica: `docs/alpa/vercel.md`.
-- **Base en la nube**: Supabase, con `python -m load.subir`. La contraseña del dueño solo vive en `.env`; la página usa `alpa_web`, de solo lectura.
+- **Base en la nube**: Supabase, con `python -m load.subir`. La página publicada lee de ahí; sus datos de acceso están en las variables de Vercel. La contraseña del dueño solo vive en `.env`; la página usa `alpa_web`, de solo lectura.
 - **Datos de Power BI**: archivos que publica la página en `/datos`, sin contraseñas ni puerta de enlace. La dirección del informe va en `web/app/components/tableros.js`.
 - Meses que ninguna fuente publica y valores vacíos aceptados: `docs/alpa/datos.md`.
 

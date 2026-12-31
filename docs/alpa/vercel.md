@@ -66,7 +66,7 @@ Los pasos son los mismos en los dos: la página y el ETL solo necesitan un Postg
    python -m load.subir --clave-rol alpa_web
    ```
 
-4. En Vercel, en **Settings → Environment Variables**, escribe `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER=alpa_web` y `DB_PASSWORD`. Publica sin las dos opciones `DB_COPIA`. En Supabase, usa el servidor del *Session pooler*, porque Vercel no sale por IPv6, y escribe el usuario como `alpa_web.<id del proyecto>`.
+4. En Vercel, en **Settings → Environment Variables**, escribe `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER=alpa_web` y `DB_PASSWORD`. Publica sin las dos opciones `DB_COPIA`. En Supabase, usa el servidor y el puerto (6543) del *Transaction pooler*, porque Vercel no sale por IPv6, y escribe el usuario como `alpa_web.<id del proyecto>`. El servidor se copia del botón **Connect**: su número (`aws-0`, `aws-2`…) cambia con cada proyecto.
 
 Para pasar de Neon a Supabase se cambia `NUBE_DB_URL`, se repite el paso 3 y se cambian las variables en Vercel.
 
