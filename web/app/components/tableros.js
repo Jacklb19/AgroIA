@@ -1,10 +1,11 @@
 /* Informe de Power BI de «Explorar datos»: todo lo que se cambia al publicarlo está aquí.
 
    `url` es la dirección que da Power BI en Archivo → Insertar informe → Publicar en la web (https://app.powerbi.com/view?r=…).
-   Mientras esté vacía, la página dice que está en preparación y muestra qué va a traer. Es un solo informe con su propio
-   menú, así que hay una sola dirección. */
+   Mientras esté vacía, la página dice que está en preparación y muestra qué va a traer. `urlTelefono` es la del informe
+   AlpaTelefono, con las mismas páginas en vertical; mientras esté vacía, en un teléfono se pide girarlo. */
 export const TABLERO = {
   url: "https://app.powerbi.com/view?r=eyJrIjoiYWE4M2FmNmEtYzJmZC00YWRmLWI5MmEtMWVjODBiOGUwZGI0IiwidCI6IjhkMzY4MzZlLTZiNzUtNGRlNi1iYWI5LTVmNGIxNzc1NDI3ZiIsImMiOjR9",
+  urlTelefono: "",
   paginas: [
     {
       nombre: "Resumen", pregunta: "¿Cómo está el agro del país y qué se espera?",

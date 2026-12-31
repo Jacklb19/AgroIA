@@ -1,4 +1,5 @@
 """Piezas para escribir un informe de Power BI en formato PBIR."""
+import copy
 import json
 import uuid
 
@@ -15,6 +16,10 @@ SEMI = "'Segoe UI Semibold', wf_segoe-ui_semibold, helvetica, arial, sans-serif"
 X, ANCHO, GAP = 176, 1088, 12
 DER = X + ANCHO
 ANCHO_TELEFONO, BORDE = 324, 8      # el lienzo del teléfono en Power BI mide 324 de ancho y crece hacia abajo
+ANCHO_VERTICAL = 360                # las páginas del segundo informe, que se ajustan al ancho del teléfono
+# Medidas que son una frase: en vertical no caben en media fila
+FRASES = {"Qué hacer", "Clase de lluvia del mes", "Variedad evaluada", "Toneladas con su mes", "Rendimiento con aviso", "Casos por revisar con aviso",
+          "Precio frente a hace un año con aviso", "Método a diez días"}
 
 
 def ident(*partes):
@@ -120,12 +125,21 @@ def f_top(c, medida, n):
         "Where": [{"Condition": {"In": {"Expressions": [c_t], "Table": {"SourceRef": {"Source": "s"}}}}}]}}
 
 
+def _ocupa_la_fila(v):
+    """En vertical, un filtro con nombre largo o una cifra que es una frase no caben en media fila."""
+    if v["visual"]["visualType"] == "slicer":
+        return len(v["visual"]["objects"]["header"][0]["properties"]["text"]["expr"]["Literal"]["Value"]) > 24
+    return v["visual"]["query"]["queryState"]["Data"]["projections"][0]["nativeQueryRef"] in FRASES
+
+
 class Pagina:
     def __init__(self, nombre, titulo, detalle, fuente):
         self.nombre, self.titulo, self.detalle, self.fuente = nombre, titulo, detalle, fuente
         self.id = ident("pagina", nombre)
         self.visuales, self.sin_filtrar = [], []
         self.leyendas = {}      # {mapa: texto con su leyenda}, para que vayan juntos en el teléfono
+        self.columnas_vertical = {}     # {tabla: {columna: ancho}}, las que lleva en el informe vertical
+        self.etiqueta, self.lienzo, self.oculta = nombre, (1280, 720, "FitToPage"), False
 
     def poner(self, clave, tipo, x, y, w, h, roles=None, objetos=None, marco=None, filtros=None, orden=None, extra=None):
         vid = ident(self.nombre, clave)
@@ -179,18 +193,25 @@ class Pagina:
             "outline": [props(show=False)]}, marco=sin)
         self.texto("marca", 16, 16, 136, 52, [[("Alpa", {"fontSize": "20pt", "fontWeight": "bold", "color": BLANCO, "fontFamily": "Segoe UI Semibold"})],
                                               [("AgroIA Colombia", {"fontSize": "9pt", "color": "#cfe3d7"})]])
-        self.poner("menu", "pageNavigator", 8, 80, 144, 572, objetos={
-            "shape": [props(tileShape="rectangleRounded", roundEdge=8)],
-            "layout": [props(orientation=1, cellPadding=4)],
-            "fill": [props(show=True), props("default", fillColor=OSCURO, transparency=0.0), props("hover", fillColor="#1f5f3f", transparency=0.0),
-                     props("selected", fillColor=BLANCO, transparency=0.0)],
-            "text": [props(show=True), *[props(s, fontColor=c, fontSize=10.0, horizontalAlignment="left", leftMargin=10, bold=s == "selected")
-                                         for s, c in (("default", "#e8f2ec"), ("hover", BLANCO), ("press", BLANCO), ("selected", OSCURO))]],
-            "outline": [props(show=False)], "accentBar": [props(show=False)]}, marco={**sin, "general": [props(altText="Páginas del informe")]})
+        self.navegador("menu", 8, 80, 144, 572, dict(fillColor=OSCURO, fontColor="#e8f2ec", fontSize=10.0, leftMargin=10), 4)
         self.texto("web", 16, 672, 136, 36, [[("alpa-colombia.vercel.app", {"fontSize": "8pt", "color": "#cfe3d7"})]])
         self.texto("titulo", X, 4, 760, 55, [[(self.titulo, {"fontSize": "17pt", "fontWeight": "bold", "color": TINTA, "fontFamily": "Segoe UI Semibold"})],
                                               [(self.detalle, {"fontSize": "10pt", "color": GRIS})]])
         self.texto("pie", X, 698, ANCHO, 18, [[("Fuente: " + self.fuente, {"fontSize": "8pt", "color": GRIS})]])
+
+    def navegador(self, clave, x, y, w, h, normal, espacio):
+        """Lista de páginas, una debajo de otra. `normal` es el estilo de una página que no está abierta."""
+        letra = {k: normal[k] for k in ("fontSize", "leftMargin")}
+        self.poner(clave, "pageNavigator", x, y, w, h, objetos={
+            "shape": [props(tileShape="rectangleRounded", roundEdge=8)],
+            "layout": [props(orientation=1, cellPadding=espacio)],
+            "fill": [props(show=True), props("default", fillColor=normal["fillColor"], transparency=0.0), props("hover", fillColor="#1f5f3f", transparency=0.0),
+                     props("selected", fillColor=BLANCO, transparency=0.0)],
+            "text": [props(show=True), *[props(s, fontColor=c, fontSize=letra["fontSize"], horizontalAlignment="left", leftMargin=letra["leftMargin"], bold=s == "selected")
+                                         for s, c in (("default", normal["fontColor"]), ("hover", BLANCO), ("press", BLANCO), ("selected", OSCURO))]],
+            "outline": [props(show=False)], "accentBar": [props(show=False)]}, marco={
+                "background": [props(show=False)], "border": [props(show=False)], "visualHeader": [props(show=False)],
+                "general": [props(altText="Páginas del informe")]})
 
     def filtro(self, clave, col, x, y, w, etiqueta, defecto=None, unico=False, obligatorio=False, buscar=True, grupo=None, filtros=None,
                descendente=False):
@@ -231,43 +252,126 @@ class Pagina:
             self.sin_filtrar += [(a, v["name"]) for v in self.visuales if v["visual"]["visualType"] not in ("textbox", "shape", "pageNavigator")
                                  and v["name"] != a and v["name"] not in exentos and (a, v["name"]) not in self.sin_filtrar]
 
+    def _en_columna(self, ancho, y, alto_cifra, alto_de, sola=lambda v: False):
+        """
+        Filtros y cifras de a dos y un gráfico por fila, en un lienzo angosto que crece hacia abajo. `sola` dice qué filtro o cifra
+        ocupa todo el ancho. Devuelve {objeto: (x, y, ancho, alto)} y dónde termina.
+        """
+        todo, medio, izquierda = ancho - 2 * BORDE, (ancho - 3 * BORDE) / 2, float(BORDE)
+        lugar = {}
+
+        def de_tipo(*tipos):
+            return [v for v in self.visuales if v["visual"]["visualType"] in tipos]
+
+        for grupo, alto in ((de_tipo("slicer"), 60), (de_tipo("cardVisual"), alto_cifra)):
+            libre = False       # queda un puesto a la derecha en la fila
+            for i, v in enumerate(grupo):
+                if libre:
+                    lugar[v["name"]] = (BORDE + medio + BORDE, y, medio, alto)
+                    libre, y = False, y + alto + BORDE
+                elif sola(v) or i == len(grupo) - 1 or sola(grupo[i + 1]):
+                    lugar[v["name"]] = (izquierda, y, todo, alto)
+                    y += alto + BORDE
+                else:
+                    lugar[v["name"]] = (izquierda, y, medio, alto)
+                    libre = True
+        for v in self.visuales:
+            if v["visual"]["visualType"] in ("slicer", "cardVisual", "textbox", "shape", "pageNavigator"):
+                continue
+            alto = alto_de(v)
+            lugar[v["name"]] = (BORDE, y, todo, alto)
+            if leyenda := self.leyendas.get(v["name"]):
+                lugar[leyenda] = (BORDE + 10, y + alto - 36, todo - 20, 34)
+            y += alto + BORDE
+        return lugar, y
+
     def telefono(self):
         """
-        Posición de cada objeto en el diseño para teléfono: título, filtros, cifras de a dos y un gráfico por fila. El riel y el menú
-        no van: la aplicación de Power BI trae su propio menú de páginas.
+        Posición de cada objeto en el diseño para teléfono, el que muestra la aplicación de Power BI. El riel y el menú no van: la
+        aplicación trae su propio menú de páginas.
         """
-        ancho, medio = ANCHO_TELEFONO - 2 * BORDE, (ANCHO_TELEFONO - 3 * BORDE) / 2
-        de_tipo = {v["name"]: v["visual"]["visualType"] for v in self.visuales}
-        filtros = [n for n, t in de_tipo.items() if t == "slicer"]
-        tarjetas = [n for n, t in de_tipo.items() if t == "cardVisual"]
-        graficos = [n for n, t in de_tipo.items() if t not in ("slicer", "cardVisual", "textbox", "shape", "pageNavigator")]
-        lugar, y = {ident(self.nombre, "titulo"): (BORDE, BORDE, ancho, 92)}, 92 + 2 * BORDE
-
-        def de_a_dos(nombres, alto):
-            nonlocal y
-            for i, n in enumerate(nombres):
-                solo = i == len(nombres) - 1 and i % 2 == 0      # el último, si queda sin pareja, ocupa todo el ancho
-                lugar[n] = (BORDE + (i % 2) * (medio + BORDE), y, ancho if solo else medio, alto)
-                if i % 2 or solo:
-                    y += alto + BORDE
-
-        de_a_dos(filtros, 60)
-        de_a_dos(tarjetas, 84)
-        for n in graficos:
-            alto = 340 if de_tipo[n] in ("shapeMap", "tableEx") else 270
-            lugar[n] = (BORDE, y, ancho, alto)
-            if leyenda := self.leyendas.get(n):
-                lugar[leyenda] = (BORDE + 10, y + alto - 36, ancho - 20, 34)
-            y += alto + BORDE
-        lugar[ident(self.nombre, "pie")] = (BORDE, y, ancho, 44)
+        ancho = ANCHO_TELEFONO - 2 * BORDE
+        cuerpo, y = self._en_columna(ANCHO_TELEFONO, 92 + 2 * BORDE, 84,
+                                     lambda v: 340 if v["visual"]["visualType"] in ("shapeMap", "tableEx") else 270)
+        lugar = {ident(self.nombre, "titulo"): (BORDE, BORDE, ancho, 92), **cuerpo, ident(self.nombre, "pie"): (BORDE, y, ancho, 44)}
         return {n: {"$schema": f"{ESQ}/visualContainerMobileState/2.0.0/schema.json",
                     "position": {"x": round(x, 1), "y": round(arriba, 1), "z": i * 100, "height": alto, "width": round(w, 1), "tabOrder": i * 100}}
                 for i, (n, (x, arriba, w, alto)) in enumerate(lugar.items())}
 
+    def vertical(self, menu):
+        """
+        La misma página, en vertical, para el segundo informe: el que se ve en un teléfono dentro de la página de Alpa. Conserva
+        filtros, cifras, gráficos y clics; las tablas llevan solo las columnas que caben. `menu` es la página a la que lleva el botón.
+        """
+        p = Pagina("Teléfono|" + self.nombre, self.titulo, self.detalle, self.fuente)
+        p.etiqueta, p.sin_filtrar = self.nombre, self.sin_filtrar
+        renglones = -(-len(self.titulo) // 27)
+        y = p.barra(menu, 26 * renglones + 18 * -(-len(self.detalle) // 52) + 6)
+        cuerpo, y = self._en_columna(ANCHO_VERTICAL, y, 88, self._alto_vertical, _ocupa_la_fila)
+        for v in self.visuales:
+            if v["name"] not in cuerpo:
+                continue
+            x, arriba, w, alto = cuerpo[v["name"]]
+            n = len(p.visuales) * 100
+            v = copy.deepcopy(v)
+            v["position"] = {"x": round(x, 1), "y": round(arriba, 1), "z": n, "height": alto, "width": round(w, 1), "tabOrder": n}
+            o = v["visual"].get("objects", {})
+            if v["visual"]["visualType"] == "cardVisual":
+                texto = o["value"][0]["properties"]["fontSize"]["expr"]["Literal"]
+                texto["Value"] = f"{min(16.0, float(texto['Value'][:-1]))}D"
+                o["label"] = [props("default", textWrap=True)]
+            if v["visual"]["visualType"] == "shapeMap":      # la leyenda ocupa dos renglones
+                v["visual"]["visualContainerObjects"]["padding"] = [props(top=8, bottom=46, left=10, right=10)]
+            if columnas := self.columnas_vertical.get(v["name"]):
+                valores = v["visual"]["query"]["queryState"]["Values"]
+                valores["projections"] = [c for c in valores["projections"] if c["displayName"] in columnas]
+                assert len(valores["projections"]) == len(columnas), (self.nombre, columnas)
+                libre = w - 44
+                total = sum(columnas.values())
+                o["columnWidth"] = [props({"metadata": c["queryRef"]}, value=round(libre * columnas[c["displayName"]] / total, 1))
+                                    for c in valores["projections"]]
+                o["values"] = [props(wordWrap=True, **({"urlIcon": True} if "Enlace" in columnas else {}))]
+            p.visuales.append(v)
+        alto_pie = 14 * -(-(len(self.fuente) + 8) // 62) + 6
+        p.texto("pie", BORDE, y, ANCHO_VERTICAL - 2 * BORDE, alto_pie, [[("Fuente: " + self.fuente, {"fontSize": "8pt", "color": GRIS})]])
+        p.lienzo = (ANCHO_VERTICAL, round(y + alto_pie + BORDE), "FitToWidth")
+        return p
+
+    def barra(self, menu, alto_titulo):
+        """Franja de arriba de una página vertical, con el botón del menú, y el título. Devuelve dónde empieza el contenido."""
+        sin = {"background": [props(show=False)], "border": [props(show=False)], "visualHeader": [props(show=False)]}
+        self.poner("franja", "shape", 0, 0, ANCHO_VERTICAL, 48, objetos={
+            "shape": [props(tileShape="rectangle")], "fill": [props(show=True), props("default", fillColor=OSCURO, transparency=0.0)],
+            "outline": [props(show=False)]}, marco=sin)
+        self.texto("marca", 14, 9, 150, 32, [[("Alpa", {"fontSize": "16pt", "fontWeight": "bold", "color": BLANCO, "fontFamily": "Segoe UI Semibold"})]])
+        if menu:
+            self.poner("boton", "actionButton", ANCHO_VERTICAL - 104, 6, 96, 36, objetos={
+                "icon": [props(show=False), props("default", shapeType="blank")],
+                "outline": [props(show=False)],
+                "shape": [props("default", tileShape="rectangleRounded", rectangleRoundedCurve=18)],
+                "text": [props(show=True), props("default", text="Menú", fontColor=OSCURO, fontSize=11.0, bold=True, horizontalAlignment="center")],
+                "fill": [props(show=True), props("default", fillColor=BLANCO, transparency=0.0)]},
+                marco={**sin, "visualLink": [props(show=True, type="PageNavigation", navigationSection=menu)],
+                       "general": [props(altText="Ver las páginas del informe")]})
+        self.texto("titulo", BORDE + 2, 58, ANCHO_VERTICAL - 2 * BORDE - 4, alto_titulo, [
+            [(self.titulo, {"fontSize": "16pt", "fontWeight": "bold", "color": TINTA, "fontFamily": "Segoe UI Semibold"})],
+            [(self.detalle, {"fontSize": "10pt", "color": GRIS})]])
+        return 58 + alto_titulo + BORDE
+
+    def _alto_vertical(self, v):
+        """Alto de un gráfico en vertical: el del dibujo más los renglones de su explicación."""
+        tipo = v["visual"]["visualType"]
+        sub = v["visual"].get("visualContainerObjects", {}).get("subTitle", [{"properties": {}}])[0]["properties"].get("text", {})
+        texto = sub.get("expr", {}).get("Literal", {}).get("Value") or ("x" * 110 if sub else "")
+        return {"shapeMap": 440, "tableEx": 330}.get(tipo, 240) + 15 * -(-len(texto) // 54)
+
     def json(self):
-        d = {"$schema": f"{ESQ}/page/2.0.0/schema.json", "name": self.id, "displayName": self.nombre, "displayOption": "FitToPage",
-             "height": 720, "width": 1280,
+        ancho, alto, ajuste = self.lienzo
+        d = {"$schema": f"{ESQ}/page/2.0.0/schema.json", "name": self.id, "displayName": self.etiqueta, "displayOption": ajuste,
+             "height": alto, "width": ancho,
              "objects": {"background": [props(color=PAPEL, transparency=0.0)], "outspace": [props(color=PAPEL, transparency=0.0)]}}
+        if self.oculta:
+            d["visibility"] = "HiddenInViewMode"
         if self.sin_filtrar:
             d["visualInteractions"] = [{"source": a, "target": b, "type": "NoFilter"} for a, b in self.sin_filtrar]
         return d

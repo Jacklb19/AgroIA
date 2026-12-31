@@ -1,0 +1,190 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "a8c2f1c6fe69536789fc",
+  "position": {
+    "x": 18,
+    "y": 1141,
+    "z": 1500,
+    "height": 34,
+    "width": 324,
+    "tabOrder": 1500
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#eceef1"
+                    }
+                  },
+                  {
+                    "value": "0 o sin dato    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#a3d4b5"
+                    }
+                  },
+                  {
+                    "value": "<1 mil    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#69b188"
+                    }
+                  },
+                  {
+                    "value": "<10 mil    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#3a8a5d"
+                    }
+                  },
+                  {
+                    "value": "<100 mil    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#17643b"
+                    }
+                  },
+                  {
+                    "value": "<1 millón    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  },
+                  {
+                    "value": "■ ",
+                    "textStyle": {
+                      "fontSize": "11pt",
+                      "color": "#08301b"
+                    }
+                  },
+                  {
+                    "value": "más    ",
+                    "textStyle": {
+                      "fontSize": "8pt",
+                      "color": "#6b7280"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "left"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "visualHeader": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "padding": [
+        {
+          "properties": {
+            "top": {
+              "expr": {
+                "Literal": {
+                  "Value": "0L"
+                }
+              }
+            },
+            "bottom": {
+              "expr": {
+                "Literal": {
+                  "Value": "0L"
+                }
+              }
+            },
+            "left": {
+              "expr": {
+                "Literal": {
+                  "Value": "0L"
+                }
+              }
+            },
+            "right": {
+              "expr": {
+                "Literal": {
+                  "Value": "0L"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

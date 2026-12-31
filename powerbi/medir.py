@@ -2,6 +2,7 @@
 
     python -m powerbi.medir                # con el informe abierto y actualizado en Power BI Desktop (Windows)
     python -m powerbi.medir --limite 5     # segundos que puede tardar un objeto; por defecto, 3
+    python -m powerbi.medir --telefono     # lo mismo con las páginas verticales de AlpaTelefono
     python -m powerbi.medir --listas 30    # elige 30 valores de cada filtro y revisa que las demás listas no queden vacías
 
 Usa los valores con los que abre cada página y, además, los filtros y clics de COMBINACIONES. Termina con código 1 si un objeto
@@ -13,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .informe import PAGINAS
+from .informe import PAGINAS, paginas_verticales
 from .piezas import ident
 
 SIN_DATOS = {"textbox", "shape", "pageNavigator", "actionButton"}
@@ -114,7 +115,7 @@ def consulta(pagina, visual: dict, elegidos: dict | None = None, origen: str | N
             antes.append(igual_a(col, elegidos[col]))
         elif "filter" in general:
             antes += filtros(general["filter"]["filter"], columnas)[0]
-    if clic and visual["name"] != ident(pagina.nombre, origen) and (ident(pagina.nombre, origen), visual["name"]) not in pagina.sin_filtrar:
+    if clic and visual["name"] != ident(pagina.etiqueta, origen) and (ident(pagina.etiqueta, origen), visual["name"]) not in pagina.sin_filtrar:
         antes += [igual_a(c, x) for c, x in clic.items()]
     for f in visual.get("filterConfig", {}).get("filters", []):
         a, d = filtros(f["filter"], columnas)
@@ -177,11 +178,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limite", type=float, default=3, help="segundos que puede tardar un objeto")
     ap.add_argument("--listas", type=int, metavar="N", help="solo prueba N valores de cada filtro y avisa si otra lista de la página queda vacía")
+    ap.add_argument("--telefono", action="store_true", help="mide las páginas del informe para teléfono")
     a = ap.parse_args()
     if a.listas:
         return 1 if listas_vacias(a.listas) else 0
     limite = a.limite
-    lote, paginas = [], {p.nombre: p for p in (hacer() for hacer in PAGINAS)}
+    lote, paginas = [], {p.etiqueta: p for p in (paginas_verticales() if a.telefono else [hacer() for hacer in PAGINAS])}
     for nombre, elegidos, origen, clic, vacios in [(n, {}, None, {}, set()) for n in paginas] + COMBINACIONES:
         p = paginas[nombre]
         caso = ", ".join([str(v) for v in elegidos.values()] + ([f"clic en {origen}"] if origen else []))

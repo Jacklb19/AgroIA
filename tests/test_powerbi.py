@@ -37,8 +37,8 @@ def campos(nodo):
 def test_cada_visual_usa_campos_que_existen(proyecto):
     columnas = {(t, c) for t, (_, _, cs) in modelo.TABLAS.items() for c, *_ in cs}
     nombres = {c for _, c in columnas}
-    visuales = list((proyecto / "Alpa.Report").rglob("visual.json"))
-    assert len(visuales) > 100
+    visuales = [f for carpeta in ("Alpa.Report", "AlpaTelefono.Report") for f in (proyecto / carpeta).rglob("visual.json")]
+    assert len(visuales) > 200
     for f in visuales:
         for tipo, tabla, prop in campos(json.loads(f.read_text(encoding="utf-8"))):
             if tipo == "Measure":
@@ -108,8 +108,40 @@ def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):
                 assert a[2] <= b[0] + .5 or b[2] <= a[0] + .5 or a[3] <= b[1] + .5 or b[3] <= a[1] + .5, (a[4], b[4])
 
 
+def test_el_informe_vertical_trae_lo_mismo_en_una_columna(proyecto):
+    """El informe para teléfono tiene cada filtro, cifra y gráfico del otro, con los mismos datos, sin encimar y dentro del lienzo."""
+    *verticales, menu = informe.paginas_verticales()
+    assert menu.oculta and menu.json()["visibility"] == "HiddenInViewMode"
+    assert [p.etiqueta for p in verticales] == [hacer().nombre for hacer in informe.PAGINAS]
+    for ancha, p in zip((hacer() for hacer in informe.PAGINAS), verticales):
+        datos = {v["name"]: v for v in ancha.visuales if "query" in v["visual"]}
+        aqui = {v["name"]: v for v in p.visuales if "query" in v["visual"]}
+        assert set(datos) == set(aqui) and p.sin_filtrar == ancha.sin_filtrar, p.nombre
+        for n, v in aqui.items():
+            assert v.get("filterConfig") == datos[n].get("filterConfig")
+            for rol, lista in v["visual"]["query"]["queryState"].items():
+                todas = datos[n]["visual"]["query"]["queryState"][rol]["projections"]
+                quedan = lista["projections"]
+                assert quedan == [c for c in todas if c in quedan] and (v["visual"]["visualType"] == "tableEx" or quedan == todas), (p.nombre, n)
+                if v["visual"]["visualType"] == "tableEx":
+                    anchos = [float(c["properties"]["value"]["expr"]["Literal"]["Value"][:-1]) for c in v["visual"]["objects"]["columnWidth"]]
+                    assert len(anchos) == len(quedan) and sum(anchos) <= v["position"]["width"] - 40, (p.nombre, anchos)
+        ancho, alto, ajuste = p.lienzo
+        assert ajuste == "FitToWidth"
+        boton = next(v for v in p.visuales if v["visual"]["visualType"] == "actionButton")
+        assert boton["visual"]["visualContainerObjects"]["visualLink"][0]["properties"]["navigationSection"]["expr"]["Literal"]["Value"] == f"'{menu.id}'"
+        cajas = []
+        for v in p.visuales:
+            q = v["position"]
+            assert q["x"] >= 0 and q["y"] >= 0 and q["x"] + q["width"] <= ancho + .5 and q["y"] + q["height"] <= alto + .5, (p.nombre, v["name"])
+            if "query" in v["visual"]:
+                cajas.append((q["x"], q["y"], q["x"] + q["width"], q["y"] + q["height"]))
+        for i, a in enumerate(cajas):
+            assert all(a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1] for b in cajas[i + 1:]), p.nombre
+
+
 def test_el_informe_versionado_es_el_que_escribe_el_codigo(proyecto):
-    for carpeta in ("Alpa.Report", "Alpa.SemanticModel"):
+    for carpeta in ("Alpa.Report", "AlpaTelefono.Report", "Alpa.SemanticModel"):
         nuevo = {f.relative_to(proyecto): f.read_text(encoding="utf-8") for f in (proyecto / carpeta / "definition").rglob("*") if f.is_file()}
         guardado = {f.relative_to(RAIZ / "powerbi"): f.read_text(encoding="utf-8") for f in (RAIZ / "powerbi" / carpeta / "definition").rglob("*") if f.is_file()}
         assert nuevo == guardado, "Ejecuta python -m powerbi.informe y guarda el resultado"
@@ -162,8 +194,7 @@ def test_los_rotulos_de_tarjetas_y_filtros_caben():
     assert len("Con suelo apto en su mayoría") > caracteres_que_caben(186)
     assert len("Desde el precio anterior") > caracteres_que_caben(171)
     assert len("Año (vacío: el último)") > caracteres_que_caben(146)
-    for hacer in informe.PAGINAS:
-        p = hacer()
+    for p in [*(hacer() for hacer in informe.PAGINAS), *informe.paginas_verticales()]:
         for v in p.visuales:
             if v["visual"]["visualType"] == "cardVisual":
                 rotulo, ancho = v["visual"]["query"]["queryState"]["Data"]["projections"][0]["displayName"], v["position"]["width"]

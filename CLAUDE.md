@@ -30,7 +30,7 @@ Principios que no se negocian:
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
 - **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Inicio abre con el mapa de sequía; «Qué revisar primero» (`/prioridades`) filtra por área y tiene una lista de municipios con sequía. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
 - **Asistente**: doce herramientas que solo leen la base, con las mismas consultas de la API (`web/lib/preciosBd.js`, `web/lib/insumosBd.js`). Sin clave de un modelo, la página dice que no está activo.
-- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Trae diseño para teléfono, que solo se ve en la aplicación de Power BI. Está en la cuenta de Steven, con enlace público en «Explorar datos» y actualización diaria a las 3:00 a. m.
+- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Está en la cuenta de Steven, con enlace público, y se carga solo en «Explorar datos»; se actualiza cada día a las 3:00 a. m. El mismo código escribe **AlpaTelefono**, con las páginas en vertical, que todavía no se ha publicado.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
 
 ## 3. Mapa del repo
@@ -70,8 +70,9 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 2. Clave del asistente (`ANTHROPIC_API_KEY` o `GROQ_API_KEY`) en Vercel y prueba con respuestas reales.
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
-5. Subir a Power BI el informe con el diseño para teléfono (Steven) y decidir si se hace otro, vertical, para la página en el teléfono.
-6. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
+5. Publicar AlpaTelefono en la cuenta de Steven y poner su dirección en `urlTelefono` (`web/app/components/tableros.js`). Falta verlo en pantalla.
+6. Rediseño de la página: propuesta en la rama `alpa/rediseno`, con su explicación en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual.
+7. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
 
 ## 7. Decisiones del usuario
 
@@ -81,4 +82,5 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 - 30 dic 2026: aprobado el plan de mejoras completo. Se empieza el 31 de diciembre a la 1 p. m., trayendo antes los cambios del equipo.
 - 30 dic 2026: la base en la nube va en Supabase, en el proyecto nuevo `alpa-colombia` (`qkvtujygnajhjazyvcbl`). El otro proyecto de esa cuenta es de otra aplicación: no se toca.
 - 31 dic 2026: Steven pidió seguir el plan bloque por bloque, con una revisión independiente de cada uno «hasta que esté 10/10».
+- 31 dic 2026: el informe de Power BI se carga solo, con un botón para abrirlo en otra pestaña; se hace un segundo informe para el teléfono, y el rediseño de la página va en otra rama como propuesta, con el verde como color principal.
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.
