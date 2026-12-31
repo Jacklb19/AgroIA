@@ -1,6 +1,6 @@
 /* Convierte lo que responde la API en textos y años para mostrar. Si falta el dato, estas funciones devuelven null o una
    lista vacía: ninguna página escribe a mano una cifra que la API entrega. */
-import { cop, fmtNum, signed } from "../../lib/format.js";
+import { cop, fmtNum, signed, tHa } from "../../lib/format.js";
 import { SIN_CONCLUIR, frenteANormal } from "../../lib/lluvia.js";
 
 const lista = new Intl.ListFormat("es", { type: "conjunction" });
@@ -36,7 +36,7 @@ export const NO_USADA = "que el modelo no usó: el rendimiento o el área parece
 /* Aviso de que la EVA trae una cifra posterior a la referencia, que el modelo descartó; vacío si no la hay. */
 export function cifraDescartada(ultimo, anioReferencia) {
   if (anioReferencia == null || !(ultimo?.anio > anioReferencia)) return "";
-  return `La EVA trae una cifra más reciente, ${fmtNum(ultimo.valor)} t/ha en ${ultimo.anio}, ${NO_USADA}.`;
+  return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)} t/ha en ${ultimo.anio}, ${NO_USADA}.`;
 }
 
 /* Por qué el año que se muestra todavía es un pronóstico; vacío si no se sabe. */

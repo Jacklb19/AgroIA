@@ -225,14 +225,18 @@ function Comparativo({ r }) {
           : <>Rendimiento esperado de {cultivo} en {r.anio} en municipios de {data.departamento}.</>}
       </p>
       <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla comparativa">
-        <table className="data-table">
-          <thead><tr><th scope="col">Municipio</th><th scope="col">Rendimiento esperado {r.anio}</th><th scope="col">Frente a su referencia</th></tr></thead>
-          <tbody>
+        <table role="table" className="data-table fichas">
+          <thead role="rowgroup">
+            <tr role="row">
+              {["Municipio", `Rendimiento esperado ${r.anio}`, "Frente a su referencia"].map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
             {data.filas.map((f) => (
-              <tr key={f.id} className={f.actual ? "current" : ""}>
-                <th scope="row">{f.municipio}{f.actual && <span className="tag-current">Tu consulta</span>}</th>
-                <td className="num">{tHa(f.rendimiento)} <span className="muted">t/ha</span></td>
-                <td className={`num ${f.cambio_pct == null ? "" : f.cambio_pct >= 0 ? "pos" : "neg"}`}>
+              <tr key={f.id} role="row" className={f.actual ? "current" : ""}>
+                <th role="rowheader" scope="row">{f.municipio}{f.actual && <span className="tag-current">Tu consulta</span>}</th>
+                <td role="cell" className="num" data-th="Esperado">{tHa(f.rendimiento)} <span className="muted">t/ha</span></td>
+                <td role="cell" className={`num doble ${f.cambio_pct == null ? "" : f.cambio_pct >= 0 ? "pos" : "neg"}`} data-th="Frente a su referencia">
                   {f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)} %`}
                   {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)} t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
                 </td>

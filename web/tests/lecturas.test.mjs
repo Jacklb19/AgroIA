@@ -90,8 +90,9 @@ test("la dirección se lee sin los valores vacíos y el aviso nombra lo que no e
 });
 
 test("solo se avisa de una cifra descartada si es posterior a la referencia", () => {
-  assert.match(cifraDescartada({ anio: 2025, valor: 37 }, 2024), /37,0 t\/ha en 2025, que el modelo no usó: el rendimiento o el área parecen un error de reporte\.$/);
+  assert.match(cifraDescartada({ anio: 2025, valor: 37 }, 2024), /37,00 t\/ha en 2025, que el modelo no usó: el rendimiento o el área parecen un error de reporte\.$/);
   /* Chontaduro en Orito: el rendimiento no cambió; lo que cayó fue el área. */
+  assert.match(cifraDescartada({ anio: 2025, valor: 1.75 }, 2024), /1,75 t\/ha/, "con los decimales de la API");
   assert.doesNotMatch(cifraDescartada({ anio: 2025, valor: 10 }, 2024), /descart|por parecer/);
   for (const [ultimo, anio] of [[{ anio: 2025, valor: 5 }, 2025], [null, 2025], [{ anio: 2025, valor: 5 }, null]]) assert.equal(cifraDescartada(ultimo, anio), "");
 });
