@@ -14,6 +14,7 @@ SEMI = "'Segoe UI Semibold', wf_segoe-ui_semibold, helvetica, arial, sans-serif"
 # Marco de todas las páginas
 X, ANCHO, GAP = 176, 1088, 12
 DER = X + ANCHO
+ANCHO_TELEFONO, BORDE = 324, 8      # el lienzo del teléfono en Power BI mide 324 de ancho y crece hacia abajo
 
 
 def ident(*partes):
@@ -124,6 +125,7 @@ class Pagina:
         self.nombre, self.titulo, self.detalle, self.fuente = nombre, titulo, detalle, fuente
         self.id = ident("pagina", nombre)
         self.visuales, self.sin_filtrar = [], []
+        self.leyendas = {}      # {mapa: texto con su leyenda}, para que vayan juntos en el teléfono
 
     def poner(self, clave, tipo, x, y, w, h, roles=None, objetos=None, marco=None, filtros=None, orden=None, extra=None):
         vid = ident(self.nombre, clave)
@@ -228,6 +230,39 @@ class Pagina:
             assert any(v["name"] == a for v in self.visuales), o
             self.sin_filtrar += [(a, v["name"]) for v in self.visuales if v["visual"]["visualType"] not in ("textbox", "shape", "pageNavigator")
                                  and v["name"] != a and v["name"] not in exentos and (a, v["name"]) not in self.sin_filtrar]
+
+    def telefono(self):
+        """
+        Posición de cada objeto en el diseño para teléfono: título, filtros, cifras de a dos y un gráfico por fila. El riel y el menú
+        no van: la aplicación de Power BI trae su propio menú de páginas.
+        """
+        ancho, medio = ANCHO_TELEFONO - 2 * BORDE, (ANCHO_TELEFONO - 3 * BORDE) / 2
+        de_tipo = {v["name"]: v["visual"]["visualType"] for v in self.visuales}
+        filtros = [n for n, t in de_tipo.items() if t == "slicer"]
+        tarjetas = [n for n, t in de_tipo.items() if t == "cardVisual"]
+        graficos = [n for n, t in de_tipo.items() if t not in ("slicer", "cardVisual", "textbox", "shape", "pageNavigator")]
+        lugar, y = {ident(self.nombre, "titulo"): (BORDE, BORDE, ancho, 92)}, 92 + 2 * BORDE
+
+        def de_a_dos(nombres, alto):
+            nonlocal y
+            for i, n in enumerate(nombres):
+                solo = i == len(nombres) - 1 and i % 2 == 0      # el último, si queda sin pareja, ocupa todo el ancho
+                lugar[n] = (BORDE + (i % 2) * (medio + BORDE), y, ancho if solo else medio, alto)
+                if i % 2 or solo:
+                    y += alto + BORDE
+
+        de_a_dos(filtros, 60)
+        de_a_dos(tarjetas, 84)
+        for n in graficos:
+            alto = 340 if de_tipo[n] in ("shapeMap", "tableEx") else 270
+            lugar[n] = (BORDE, y, ancho, alto)
+            if leyenda := self.leyendas.get(n):
+                lugar[leyenda] = (BORDE + 10, y + alto - 36, ancho - 20, 34)
+            y += alto + BORDE
+        lugar[ident(self.nombre, "pie")] = (BORDE, y, ancho, 44)
+        return {n: {"$schema": f"{ESQ}/visualContainerMobileState/2.0.0/schema.json",
+                    "position": {"x": round(x, 1), "y": round(arriba, 1), "z": i * 100, "height": alto, "width": round(w, 1), "tabOrder": i * 100}}
+                for i, (n, (x, arriba, w, alto)) in enumerate(lugar.items())}
 
     def json(self):
         d = {"$schema": f"{ESQ}/page/2.0.0/schema.json", "name": self.id, "displayName": self.nombre, "displayOption": "FitToPage",

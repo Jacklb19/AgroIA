@@ -68,6 +68,31 @@ def test_cada_tabla_tiene_consulta():
     assert archivos == set(exportar_datos.CONSULTAS) | {"calendario", "periodo", "insumo"}
 
 
+def test_el_telefono_muestra_todo_sin_encimar(proyecto):
+    """Cada página tiene su diseño: cada filtro, cifra y gráfico aparece una vez, cabe a lo ancho y no tapa a otro."""
+    paginas = list((proyecto / "Alpa.Report" / "definition" / "pages").glob("*/page.json"))
+    assert len(paginas) == len(informe.PAGINAS)
+    for p in (f() for f in informe.PAGINAS):      # los textos que sí van: título, pie y la leyenda de cada mapa
+        mapas = [v["name"] for v in p.visuales if v["visual"]["visualType"] == "shapeMap"]
+        assert set(p.leyendas) == set(mapas)
+        assert {ident(p.nombre, "titulo"), ident(p.nombre, "pie"), *p.leyendas.values()} <= set(p.telefono()), p.nombre
+    for pagina in paginas:
+        cajas = []
+        for f in pagina.parent.rglob("visual.json"):
+            tipo, movil = json.loads(f.read_text(encoding="utf-8"))["visual"]["visualType"], f.with_name("mobile.json")
+            if tipo != "textbox":
+                assert movil.exists() == (tipo not in ("shape", "pageNavigator")), f
+            if movil.exists():
+                p = json.loads(movil.read_text(encoding="utf-8"))["position"]
+                assert p["x"] >= 0 and p["y"] >= 0 and p["x"] + p["width"] <= 324, f
+                cajas.append((tipo, p["y"], p["x"], p["y"] + p["height"], p["x"] + p["width"]))
+        orden = [{"slicer": 1, "cardVisual": 2}.get(t, 3) for t, *_ in sorted(cajas, key=lambda c: c[1:3]) if t != "textbox"]
+        assert orden == sorted(orden), "primero los filtros, después las cifras y al final los gráficos"
+        fijas = [c for c in cajas if c[0] != "textbox"]
+        for i, a in enumerate(fijas):
+            assert not any(a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4] for b in fijas[i + 1:]), pagina
+
+
 def test_paginas_sin_objetos_fuera_del_lienzo_ni_encimados(proyecto):
     decorado = {"textbox", "shape", "pageNavigator"}
     for pagina in (proyecto / "Alpa.Report" / "definition" / "pages").glob("*/page.json"):

@@ -34,7 +34,7 @@ def cifras(p, *lista, primera=1.0):
 
 def mapa(p, clave, x, y, w, h, titulo, color, tips, leyenda, sub, alt):
     pie = 24
-    p.poner(clave, "shapeMap", x, y, w, h, {"Category": [proy("Municipio[Código]", activo=True)], "Tooltips": [proy(t, n) for t, n in tips]}, {
+    este = p.poner(clave, "shapeMap", x, y, w, h, {"Category": [proy("Municipio[Código]", activo=True)], "Tooltips": [proy(t, n) for t, n in tips]}, {
         "shape": [props(map={"geoJson": {"type": lit("packaged"), "name": lit("municipios_colombia.json"), "content": {"expr": {"ResourcePackageItem": {
             "PackageName": "RegisteredResources", "PackageType": 1, "ItemName": "municipios_colombia.json"}}}}}, projectionEnum="mercator")],
         "dataPoint": [{"properties": {"fill": {"solid": {"color": {"expr": modelo_campo(color)}}}},
@@ -42,8 +42,8 @@ def mapa(p, clave, x, y, w, h, titulo, color, tips, leyenda, sub, alt):
         "defaultColors": [props(defaultShow=True, defaultColor=BLANCO, borderColor=BLANCO, borderThickness=0)],
         "zoom": [props(autoZoom=True, selectionZoom=False, manualZoom=True)]},
         {**p._marco(titulo, alt, sub), "padding": [props(top=8, bottom=8 + pie, left=10, right=10)]})
-    p.texto(clave + "_leyenda", x + 12, y + h - pie - 2, w - 24, 20,
-            [[r for c, t in leyenda for r in (("■ ", {"fontSize": "11pt", "color": c}), (t + "    ", {"fontSize": "8pt", "color": GRIS}))]])
+    p.leyendas[este] = p.texto(clave + "_leyenda", x + 12, y + h - pie - 2, w - 24, 20,
+                               [[r for c, t in leyenda for r in (("■ ", {"fontSize": "11pt", "color": c}), (t + "    ", {"fontSize": "8pt", "color": GRIS}))]])
 
 
 def modelo_campo(m):
@@ -497,6 +497,8 @@ def escribir(destino: Path, servidor: str):
         escribir_json(d / "pages" / p.id / "page.json", p.json())
         for v in p.visuales:
             escribir_json(d / "pages" / p.id / "visuals" / v["name"] / "visual.json", v)
+        for nombre, estado in p.telefono().items():
+            escribir_json(d / "pages" / p.id / "visuals" / nombre / "mobile.json", estado)
     r = inf / "StaticResources"
     escribir_json(r / "RegisteredResources" / "Alpa.json", tema())
     for origen, a in ((AQUI / "recursos" / "municipios_colombia.json", r / "RegisteredResources"), (AQUI / "recursos" / "CY26SU04.json", r / "SharedResources" / "BaseThemes")):

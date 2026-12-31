@@ -79,7 +79,8 @@ CONSULTAS = {
         FROM v_cobertura_modelo ORDER BY 2, 1""",
     "clima": """
         SELECT codigo_divipola AS "Código", fecha AS "Fecha", precipitacion_mm AS "Lluvia",
-               precipitacion_normal_mm AS "Lluvia normal", spi_3 AS "SPI-3", clase_spi AS "Clase de lluvia",
+               precipitacion_normal_mm AS "Lluvia normal", spi_3 AS "SPI-3", CASE WHEN spi_3 <= -2 THEN 'Sequía extrema' WHEN spi_3 <= -1.5 THEN 'Sequía severa'
+                    WHEN spi_3 <= -1 THEN 'Sequía moderada' ELSE clase_spi END AS "Clase de lluvia",
                temperatura_media_c AS "Temperatura media", temperatura_max_c AS "Temperatura máxima",
                temperatura_min_c AS "Temperatura mínima", anomalia_temperatura_c AS "Diferencia de temperatura",
                humedad_relativa_pct AS "Humedad relativa", brillo_solar_horas_dia AS "Brillo solar"
