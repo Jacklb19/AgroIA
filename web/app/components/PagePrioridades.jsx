@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
 import { fmtNum, signed, tHa } from "@/lib/format";
@@ -177,10 +177,10 @@ export default function PagePrioridades() {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Prioridades" title="Qué revisar primero">
+        <Cabeza foto="caminante" title="Qué revisar primero">
           Los pronósticos de todo el país, ordenados para decidir dónde mirar antes. Filtra por departamento, cultivo, año o área y
           abre cada uno para ver su evidencia.
-        </SectionHead>
+        </Cabeza>
 
         <Tabs grupo="lista" etiqueta="Cómo ordenar" opciones={LISTAS} activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })} />
 

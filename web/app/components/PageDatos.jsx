@@ -12,7 +12,7 @@ import { Icon } from "./icons";
 import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { Estado, SectionHead, Source } from "./ui";
+import { Estado, Cabeza, Source } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtNum } from "@/lib/format";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
@@ -220,10 +220,10 @@ export default function PageDatos() {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Explorar datos" tone="blue" title="El agro colombiano en datos">
+        <Cabeza foto="maizal" title="El agro colombiano en datos">
           Empieza por el resumen: qué tan confiable es el modelo y qué se espera para cada cultivo. Luego revisa los precios de
           cada mes y de los insumos, y de cuándo es cada dato.
-        </SectionHead>
+        </Cabeza>
         <Tabs grupo="datos" etiqueta="Vistas de datos" opciones={TABS} activa={activa}
           onCambio={(id) => ponerDireccion({ vista: id === TABS[0].id ? "" : id })} />
         {TABS.map(({ id, Vista }) => <Panel key={id} grupo="datos" id={id} activa={activa}>{id === activa && <Vista />}</Panel>)}

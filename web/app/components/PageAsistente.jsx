@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, useRef, useEffect, Fragment } from "react";
 import { Icon } from "./icons";
-import { Fallo, SectionHead } from "./ui";
+import { Fallo, Cabeza } from "./ui";
 import { pedir } from "./useConsulta";
 
 const MAX_CARACTERES = 2000;      // el mismo tope que aplica la API por mensaje
@@ -313,10 +313,10 @@ export default function PageAsistente({ disponible }) {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Asistente con IA" tone="blue" title={disponible ? "Pregunta como le preguntarías a un asesor" : "Pronto podrás preguntar como a un asesor"}>
+        <Cabeza foto="dos" title={disponible ? "Pregunta como le preguntarías a un asesor" : "Pronto podrás preguntar como a un asesor"}>
           {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, precios del día, insumos, sequía, clima o los cultivos de un municipio. El asistente
           consulta los datos de la plataforma y responde en lenguaje sencillo.
-        </SectionHead>
+        </Cabeza>
 
         <div className="chat-layout">
           <aside className="chat-sidebar">

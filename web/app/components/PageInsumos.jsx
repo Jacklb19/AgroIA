@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ponerDireccion } from "./direccion";
 import { mesDeIso, plural } from "./lecturas";
 import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
-import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -53,10 +53,10 @@ export default function PageInsumos() {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Precios" title="¿Cuánto cuestan los insumos?">
+        <Cabeza foto="apuntes" title="¿Cuánto cuestan los insumos?">
           Fertilizantes, agroquímicos, herramientas, jornales y arriendos: el precio promedio en pesos que se reporta en cada
           departamento. Abre uno para ver cómo ha cambiado mes a mes.
-        </SectionHead>
+        </Cabeza>
         <SeccionesPrecios />
 
         <div className="card prior-filtros precios-filtros" role="search" aria-label="Buscar insumos">

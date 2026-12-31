@@ -720,11 +720,11 @@ test("el mapa de Inicio abre en sequía, con su mes, y se puede ver el pronósti
   };
   const p = await abrir("datos", "/", { respuestas: { "/api/mapa": mapa } });
   assert.match(await texto(p, "#mapa-sequia"), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
-  assert.match(await p.evaluar(() => document.querySelector("#mapa-sequia svg[role=img]").getAttribute("aria-label")), /lluvia de 4 municipios en noviembre de 2026/);
-  assert.equal(await p.evaluar(() => {
-    const svg = document.querySelector("#mapa-sequia svg[role=img]"), { width, height } = svg.viewBox.baseVal;
-    return [...svg.querySelectorAll(":scope > :not(defs)")].filter((e) => { const b = e.getBBox(); return b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > height; }).length;
-  }), 0, "todos los municipios caben en el mapa, también las islas");
+  assert.match(await p.evaluar(() => document.querySelector("#maqueta").getAttribute("aria-label")), /lluvia de 4 municipios en noviembre de 2026/);
+  await escribir(p, "#buscar-municipio", "providencia, prueba");
+  assert.match(await texto(p, ".buscar-municipio [role=status]"), /^Providencia, Prueba\. Tiene sequía extrema \(SPI-3 de −2,24\)\. No tiene pronóstico de cosecha/);
+  await escribir(p, "#buscar-municipio", "zzz");
+  assert.match(await texto(p, ".buscar-municipio [role=status]"), /^No hay un municipio con ese nombre/);
   const marcas = () => p.evaluar(() => [...document.querySelectorAll(".hero-panel .stack-legend i")]
     .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]));
   assert.deepEqual(await marcas(), Array(4).fill([true, true]), "las marcas de la leyenda son pequeñas y tienen color");

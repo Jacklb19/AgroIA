@@ -6,7 +6,7 @@ import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { mesDeIso, plural } from "./lecturas";
 import { Cambio, Comparacion, Recorte, rutaInsumo } from "./precios";
-import { Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import { Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
@@ -21,9 +21,9 @@ function Volver() {
 function SinSerie({ children }) {
   return (
     <>
-      <SectionHead principal eyebrow="Insumos" title="Precio de un insumo">
+      <Cabeza title="Precio de un insumo">
         {children} En la lista puedes buscar fertilizantes, agroquímicos, herramientas, jornales o arriendos y abrir la historia de su precio.
-      </SectionHead>
+      </Cabeza>
       <Link href="/precios/insumos" className="btn-primary">Buscar un insumo <Icon.arrow className="arrow" /></Link>
     </>
   );
@@ -71,7 +71,7 @@ function Serie({ insumo, departamento }) {
     return (
       <>
         <Volver />
-        <SectionHead principal eyebrow="Insumos" title="Precio de un insumo">Aquí verás su precio en cada departamento y cómo ha cambiado.</SectionHead>
+        <Cabeza title="Precio de un insumo">Aquí verás su precio en cada departamento y cómo ha cambiado mes a mes, en pesos de cada mes y sin descontar la inflación.</Cabeza>
         <Estado consulta={consulta} cargando="Cargando el precio…" fallo="No pudimos cargar este insumo." />
       </>
     );
@@ -83,9 +83,9 @@ function Serie({ insumo, departamento }) {
   return (
     <>
       <Volver />
-      <SectionHead principal eyebrow={tipo} title={nombre}>
+      <Cabeza title={nombre}>
         Precio promedio{presentacion && <> al por menor de la presentación de <strong>{presentacion}</strong></>}, en pesos, según lo que se reporta en cada departamento.
-      </SectionHead>
+      </Cabeza>
 
       <div className="card prior-filtros insumo-depto">
         <Filtro id="is-depto" etiqueta="Departamento" todos="Elige un departamento" valor={departamento}

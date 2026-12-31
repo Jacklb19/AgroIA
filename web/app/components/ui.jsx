@@ -1,14 +1,17 @@
 "use client";
 import { Icon } from "./icons";
 
-/* Encabezado de sección: etiqueta, título y bajada. `principal` marca el único h1 de la página. */
-export function SectionHead({ eyebrow, tone, title, children, principal = false }) {
-  const Titulo = principal ? "h1" : "h2";
+/* Encabezado de sección: título y bajada. */
+export function SectionHead({ title, children }) {
+  return <div className="section-head"><h2>{title}</h2>{children && <p>{children}</p>}</div>;
+}
+
+/* Cabeza de una página, con su único h1 y, si se da, una foto de `public/fotos`. */
+export function Cabeza({ title, foto, children }) {
   return (
-    <div className="section-head">
-      {eyebrow && <span className={`eyebrow ${tone || ""}`}>{eyebrow}</span>}
-      <Titulo>{title}</Titulo>
-      {children && <p>{children}</p>}
+    <div className="section-head cabeza">
+      {foto && <img src={`/fotos/${foto}.webp`} alt="" width="1920" height="1280" />}
+      <div><h1>{title}</h1>{children && <p>{children}</p>}</div>
     </div>
   );
 }

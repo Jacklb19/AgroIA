@@ -1,49 +1,63 @@
 "use client";
+import { useRef } from "react";
 import Link from "next/link";
-import { Icon } from "./icons";
-import { Movimientos } from "./InformePrecios";
 import { fechaDe } from "./lecturas";
-import { Boletin } from "./precios";
-import { Estado, Source } from "./ui";
+import { Boletin, Cambio, EnlaceSerie } from "./precios";
+import { useAvance, useSecuencia } from "./secuencia";
 import useConsulta from "./useConsulta";
+import { cop } from "@/lib/format";
 
-const VISIBLES = 3;
+const VISIBLES = 4, VUELTA = 36;     // 36 cuadros dan la vuelta completa a la mazorca
 
 /* Un producto que cambia en todo el país llenaría la lista: de cada uno queda el mercado donde más cambió. */
-const unoPorProducto = (cambios) => cambios.filter((c, i) => cambios.findIndex((x) => x.producto.nombre === c.producto.nombre) === i);
+const unoPorProducto = (cambios) => cambios.filter((c, i) => cambios.findIndex((x) => x.producto.nombre === c.producto.nombre) === i).slice(0, VISIBLES);
+
+function Filas({ titulo, vacio, cambios }) {
+  return (
+    <>
+      <h3>{titulo}</h3>
+      {!cambios.length && <p>{vacio}</p>}
+      <ol className="precios-filas">
+        {cambios.map((c) => (
+          <li key={`${c.producto.nombre}-${c.mercado.nombre}`}>
+            <span><strong><EnlaceSerie {...c} /></strong><small>{c.mercado.nombre}</small></span>
+            <span><strong><Cambio cambio={c} /></strong><small>de {cop(c.anterior)} a {cop(c.precio)} por kilo</small></span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/* La mazorca baja por la lista y gira con la página. */
+function Mazorca({ bloque }) {
+  const lienzo = useRef(null);
+  const ir = useSecuencia(lienzo, { ruta: "/relieve/mazorca", total: VUELTA });
+  useAvance(bloque, (avance) => ir(avance * (VUELTA - 1)));
+  return <div className="mazorca" aria-hidden="true"><img src="/relieve/mazorca/000.webp" alt="" width="420" height="750" loading="lazy" className="maqueta-base" /><canvas ref={lienzo} /></div>;
+}
 
 /* Lo que más cambió de precio en la última semana, en Inicio. Es un complemento: si no hay precios o fallan, no aparece. */
 export default function PreciosSemana() {
-  const consulta = useConsulta("/api/precios/informe");
-  const { informe, actualizacion } = consulta.datos ?? {};
+  const bloque = useRef(null);
+  const { informe, actualizacion } = useConsulta("/api/precios/informe").datos ?? {};
   const { subidas = [], bajadas = [] } = informe?.semana ?? {};
-  if (consulta.error || (consulta.datos && !subidas.length && !bajadas.length)) return null;
+  if (!subidas.length && !bajadas.length) return null;
   return (
-    <section className="section-tight precios-semana" aria-labelledby="precios-semana">
-      <div className="container">
-        <div className="card">
-          <div className="card-head">
-            <div>
-              <h2 id="precios-semana">Los precios que más cambiaron en la semana</h2>
-              <p className="panel-sub">
-                Precio por kilo en las centrales mayoristas{informe && `, entre los mercados que reportaron el ${fechaDe(informe.fecha)}`}. No es el que recibe quien produce. De cada producto sale el mercado donde más cambió.
-              </p>
-            </div>
-            <Link href="/precios" className="link-arrow small">Ver todos los precios <Icon.arrow className="arrow" /></Link>
-          </div>
-          <div className="card-body">
-            {!informe && <Estado consulta={consulta} cargando="Cargando los precios…" />}
-            {informe && (
-              <>
-                <Boletin actualizacion={actualizacion} />
-                <div className="movimientos-grid">
-                  <Movimientos titulo="Subieron" vacio="Ningún precio subió." cambios={unoPorProducto(subidas)} visibles={VISIBLES} />
-                  <Movimientos titulo="Bajaron" vacio="Ningún precio bajó." cambios={unoPorProducto(bajadas)} visibles={VISIBLES} />
-                </div>
-              </>
-            )}
-            <Source>SIPSA, DANE · cálculos de Alpa</Source>
-          </div>
+    <section ref={bloque} className="precios-semana" aria-labelledby="precios-semana">
+      <div className="marco">
+        <h2 id="precios-semana"><span>Los precios</span> <span>de la semana</span></h2>
+        <Mazorca bloque={bloque} />
+        <div className="precios-intro">
+          <Boletin actualizacion={actualizacion} />
+          <p>
+            Precio por kilo en las centrales mayoristas, entre los mercados que reportaron el {fechaDe(informe.fecha)}. No es el que recibe quien produce. De cada producto sale el mercado donde más cambió. Fuente: SIPSA, DANE.
+          </p>
+          <Link href="/precios" className="boton">Ver todos los precios</Link>
+        </div>
+        <div className="precios-lista">
+          <Filas titulo="Subieron" vacio="Ningún precio subió." cambios={unoPorProducto(subidas)} />
+          <Filas titulo="Bajaron" vacio="Ningún precio bajó." cambios={unoPorProducto(bajadas)} />
         </div>
       </div>
     </section>

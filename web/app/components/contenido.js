@@ -10,41 +10,20 @@ export const DOCS_URL = `${REPO_URL}/docs`;
    construir la web. Mientras no esté el .mp4, la sección no aparece. */
 export const VIDEO = { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subtitulos: "/video/alpa.vtt" };
 
+/* Caso piloto con el que abren Inicio y Predicción si está en los datos: maíz en El Espinal, Tolima. */
+export const PILOTO = { municipio: "73268", cultivo: /^ma[ií]z\b/i };
+
 export const PROBLEMA = [
-  {
-    icon: "cloudRain", tono: "amber", cifra: "El Niño",
-    titulo: "El clima golpea sin aviso útil",
-    texto: "El Niño y La Niña cambian cuánto llueve en el país y, con ello, el riesgo de perder cosechas. La señal se conoce con meses de antelación, pero casi nunca se traduce en cifras por municipio y cultivo.",
-  },
-  {
-    icon: "puzzle", tono: "blue", cifra: "Datos sueltos",
-    titulo: "La información está dispersa",
-    texto: "Clima, producción, precios y suelos viven en portales distintos (IDEAM, DANE, UPRA, NOAA, NASA…) que no se hablan entre sí. Cruzarlos a mano es inviable para un productor o un funcionario.",
-  },
-  {
-    icon: "compass", tono: "green", cifra: "Sin acceso",
-    titulo: "Las decisiones se toman a ojo",
-    texto: "Los modelos predictivos existen en artículos académicos, pero no en herramientas que un productor, un asesor técnico o una alcaldía puedan usar para decidir qué sembrar.",
-  },
+  ["El clima llega sin cifras.", "El Niño y La Niña se conocen con meses de antelación, pero casi nunca se traducen en un número para un municipio y un cultivo."],
+  ["La información está dispersa.", "Clima, producción, precios y suelos viven en portales distintos. Cruzarlos a mano no es viable para quien produce ni para quien asesora."],
+  ["Se decide a ojo.", "Los modelos que predicen cosechas se quedan en artículos académicos, lejos de una finca, una asociación o una alcaldía."],
 ];
 
 export const PARA_QUIEN = [
-  {
-    icon: "sprout", titulo: "Productores y asistentes técnicos",
-    texto: "Saber qué rendimiento esperar y qué tanto ha variado antes de invertir en la siembra.",
-  },
-  {
-    icon: "bank", titulo: "Gremios y crédito agropecuario",
-    texto: "Mirar con datos qué tan estable es cada cultivo en cada municipio y acompañar mejor a sus afiliados.",
-  },
-  {
-    icon: "building", titulo: "Gobernaciones y alcaldías",
-    texto: "Ver en qué municipios y cultivos se espera una caída y decidir cuáles revisar primero, con la evidencia a la vista.",
-  },
-  {
-    icon: "book", titulo: "Investigación y política pública",
-    texto: "Datos públicos ya reunidos y un proceso reproducible para estudios agronómicos y decisiones basadas en evidencia.",
-  },
+  ["Productores y asistentes técnicos", "Saber qué rendimiento esperar, y cuánto ha variado, antes de invertir en la siembra."],
+  ["Gremios y crédito agropecuario", "Ver qué tan estable es cada cultivo en cada municipio para acompañar mejor a sus afiliados."],
+  ["Gobernaciones y alcaldías", "Decidir qué municipios revisar primero, con la evidencia a la vista."],
+  ["Investigación y política pública", "Trabajar con datos públicos ya reunidos y un proceso que se puede repetir."],
 ];
 
 export const ENTIDADES = ["MinAgricultura", "UPRA", "DANE", "IDEAM", "NOAA", "NASA"];

@@ -33,16 +33,10 @@ export default function Nav() {
   return (
     <header className="nav" onKeyDown={onKeyDown}>
       <div className="container nav-inner">
-        <Link href="/" className="brand" aria-label="Alpa Inteligencia agroclimática, inicio">
-          <span className="brand-mark"><Icon.sprout size={20} /></span>
-          <span className="brand-text">
-            <strong>Alpa</strong>{" "}
-            <span>Inteligencia agroclimática</span>
-          </span>
-        </Link>
+        <Link href="/" className="brand" aria-label="Alpa, inicio"><Icon.sprout size={26} /> <strong>Alpa</strong></Link>
 
         <nav className="nav-links" aria-label="Principal">
-          {LINKS.map((l) => (
+          {LINKS.slice(1).map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -54,9 +48,7 @@ export default function Nav() {
           ))}
         </nav>
 
-        <Link href="/prediccion" className="nav-cta">
-          Probar predicción <Icon.arrow className="arrow" />
-        </Link>
+        <Link href="/prediccion" className="boton nav-cta">Consultar un pronóstico</Link>
 
         <button
           ref={boton}
@@ -78,7 +70,7 @@ export default function Nav() {
               {l.label}
             </Link>
           ))}
-          <Link href="/prediccion" className="nav-mobile-cta">Probar predicción</Link>
+          <Link href="/prediccion" className="boton">Consultar un pronóstico</Link>
         </nav>
       )}
     </header>

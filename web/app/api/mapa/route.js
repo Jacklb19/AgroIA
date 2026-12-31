@@ -12,7 +12,7 @@ export const GET = ruta("mapa", async (request) => {
     WITH pedido AS (SELECT COALESCE($1::int, ${ANIO_PROXIMO}) AS anio)
     SELECT pedido.anio, (
       SELECT json_agg(x) FROM (
-        SELECT m.nombre_municipio, m.nombre_departamento, m.latitud_centroide AS lat, m.longitud_centroide AS lon,
+        SELECT m.id_municipio, m.nombre_municipio, m.nombre_departamento, m.latitud_centroide AS lat, m.longitud_centroide AS lon,
                PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY p.rendimiento_predicho / ${REFERENCIA} - 1) AS cambio,
                COUNT(*) AS cultivos
         FROM pred_pronostico p JOIN dim_municipio m ON m.id_municipio = p.id_municipio
@@ -20,7 +20,7 @@ export const GET = ruta("mapa", async (request) => {
           AND ${REFERENCIA} > 0 AND m.latitud_centroide IS NOT NULL AND m.longitud_centroide IS NOT NULL
         GROUP BY m.id_municipio) x) AS filas, (
       SELECT json_build_object('anio', u.anio, 'mes', u.mes, 'filas', (
-        SELECT json_agg(json_build_object('nombre_municipio', m.nombre_municipio, 'nombre_departamento', m.nombre_departamento,
+        SELECT json_agg(json_build_object('id_municipio', m.id_municipio, 'nombre_municipio', m.nombre_municipio, 'nombre_departamento', m.nombre_departamento,
                           'lat', m.latitud_centroide, 'lon', m.longitud_centroide, 'spi_3', s.spi_3) ORDER BY m.id_municipio)
         FROM fact_clima_municipio s JOIN dim_municipio m ON m.id_municipio = s.id_municipio
         WHERE s.id_tiempo = u.id_tiempo AND m.latitud_centroide IS NOT NULL AND m.longitud_centroide IS NOT NULL))
@@ -33,6 +33,7 @@ export const GET = ruta("mapa", async (request) => {
   const puntos = (filas || []).map((r) => {
     const cambio = redondear(r.cambio * 100, 1);
     return {
+      id: r.id_municipio.trim(),
       municipio: titulo(r.nombre_municipio),
       departamento: titulo(r.nombre_departamento),
       lat: r.lat,
@@ -45,7 +46,7 @@ export const GET = ruta("mapa", async (request) => {
   const cuenta = (t) => puntos.filter((p) => p.tendencia === t).length;
   /* El nivel sale del valor guardado, para contar igual que Power BI. */
   const lugares = (lluvia?.filas || []).map((r) => ({
-    municipio: titulo(r.nombre_municipio), departamento: titulo(r.nombre_departamento), lat: r.lat, lon: r.lon,
+    id: r.id_municipio.trim(), municipio: titulo(r.nombre_municipio), departamento: titulo(r.nombre_departamento), lat: r.lat, lon: r.lon,
     spi_3: redondear(r.spi_3), nivel: nivelSequia(r.spi_3),
   }));
   const deNivel = (n) => lugares.filter((p) => p.nivel === n).length;

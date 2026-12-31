@@ -7,7 +7,7 @@ import { fechaCorta, fechaDe, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, SeccionesPrecios, rangoDelDia } from "./precios";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
+import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -129,10 +129,10 @@ export default function PagePrecios() {
   return (
     <section className="section page-top">
       <div className="container">
-        <SectionHead principal eyebrow="Precios" title="Precios en las centrales mayoristas">
+        <Cabeza foto="mazorcas" title="Precios en las centrales mayoristas">
           Precio por kilo al que se vende cada producto en las centrales de abastos del país. <strong>No es el que recibe quien
           produce</strong>: falta descontar el transporte, las pérdidas y los intermediarios.
-        </SectionHead>
+        </Cabeza>
         <SeccionesPrecios />
         <Tabs grupo="precios" etiqueta="Vistas de precios" opciones={VISTAS} activa={vista} onCambio={cambiar} />
         <Panel grupo="precios" id="buscar" activa={vista}>{vista === "buscar" && <Buscador />}</Panel>

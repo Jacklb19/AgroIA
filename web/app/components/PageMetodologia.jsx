@@ -4,7 +4,7 @@ import { CITA, DOCS_URL, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./conten
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
-import { Estado, SectionHead } from "./ui";
+import { Estado, Cabeza, SectionHead } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtCompact, fmtNum } from "@/lib/format";
 import { GLOSARIO } from "@/lib/glosario";
@@ -146,17 +146,16 @@ export default function PageMetodologia() {
       {/* ── Proceso ──────────────────────────────────────────── */}
       <section className="section page-top">
         <div className="container">
-          <SectionHead principal eyebrow="Cómo funciona" tone="blue" title="Del dato público al pronóstico, paso a paso">
+          <Cabeza foto="palmas" title="Del dato público al pronóstico, paso a paso">
             Todo el proceso es público y reproducible: las fuentes, el código y las métricas se pueden auditar.
-          </SectionHead>
+          </Cabeza>
           <ol className="process">
-            {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p, i) => {
+            {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p) => {
               const I = Icon[p.icon];
               return (
                 <li key={p.titulo} className={`process-step ${p.tono}`}>
                   <div className="process-top">
                     <span className="icon-chip"><I size={18} /></span>
-                    <span className="process-n">0{i + 1}</span>
                   </div>
                   <h2>{p.titulo}</h2>
                   <p>{p.texto}</p>
@@ -170,7 +169,7 @@ export default function PageMetodologia() {
       {/* ── El modelo ────────────────────────────────────────── */}
       <section className="section section-gray">
         <div className="container">
-          <SectionHead eyebrow="El modelo" tone="amber" title="Qué predice y qué tan bien lo hace">
+          <SectionHead title="Qué predice y qué tan bien lo hace">
             El modelo estima el rendimiento, en toneladas por hectárea, de un cultivo en un municipio para cada uno de los
             próximos años, con un rango estimado y los factores que más movieron el resultado.
           </SectionHead>
@@ -213,7 +212,7 @@ export default function PageMetodologia() {
       {/* ── Lluvia y El Niño ─────────────────────────────────── */}
       <section id="evidencia" className="section">
         <div className="container">
-          <SectionHead eyebrow="Evidencia" tone="blue" title="Cuánto cambia la lluvia con El Niño y La Niña">
+          <SectionHead title="Cuánto cambia la lluvia con El Niño y La Niña">
             {mayor} {dudosas}
           </SectionHead>
           <div className="lluvia-grid">
@@ -244,7 +243,7 @@ export default function PageMetodologia() {
       {/* ── Fuentes ──────────────────────────────────────────── */}
       <section id="fuentes" className="section section-gray">
         <div className="container">
-          <SectionHead eyebrow="Fuentes de datos" title="Datos abiertos que usa la plataforma">
+          <SectionHead title="Datos abiertos que usa la plataforma">
             {cargadas > 0 && `${cargadas} de ${fuentes.length} fuentes tienen datos cargados en la base de datos.`}
           </SectionHead>
           {!catalogo.datos && <Estado consulta={catalogo} cargando="Cargando fuentes…" fallo="No pudimos cargar la lista de fuentes." />}
@@ -281,7 +280,7 @@ export default function PageMetodologia() {
       {/* ── Limitaciones y transparencia ─────────────────────── */}
       <section className="section">
         <div className="container">
-          <SectionHead eyebrow="Limitaciones" tone="amber" title="Lo que el modelo no puede ver">
+          <SectionHead title="Lo que el modelo no puede ver">
             Conocer los límites es parte de usar bien la herramienta. Estas son las principales y lo que planeamos para superarlas.
           </SectionHead>
           <div className="limits-grid">
@@ -320,7 +319,7 @@ export default function PageMetodologia() {
       {/* ── Sostenibilidad + detalle técnico ─────────────────── */}
       <section className="section section-gray">
         <div className="container">
-          <SectionHead eyebrow="Público y sostenible" title="Hecho para durar más allá del equipo original" />
+          <SectionHead title="Hecho para durar más allá del equipo original" />
           <div className="grid-3">
             <div className="audience-card">
               <span className="icon-chip"><Icon.code size={18} /></span>

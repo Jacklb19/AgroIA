@@ -165,7 +165,7 @@ const SPEC = {
         "200": con("Un punto por municipio", objeto({
           fromDB: DE_BD, anio: nulo(entero),
           puntos: lista(objeto({
-            municipio: texto, departamento: texto, lat: numero, lon: numero, cambio: { ...numero, description: "Mediana de sus cultivos, en %" },
+            id: DIVIPOLA, municipio: texto, departamento: texto, lat: numero, lon: numero, cambio: { ...numero, description: "Mediana de sus cultivos, en %" },
             cultivos: entero, tendencia: { ...texto, enum: ["sube", "estable", "baja"], description: "estable: cambio de hasta 3 %" },
           })),
           resumen: objeto({ sube: entero, estable: entero, baja: entero, total: entero }),
@@ -173,7 +173,7 @@ const SPEC = {
             ...oNulo(objeto({
               anio: entero, mes: entero,
               puntos: lista(objeto({
-                municipio: texto, departamento: texto, lat: numero, lon: numero, spi_3: numero,
+                id: DIVIPOLA, municipio: texto, departamento: texto, lat: numero, lon: numero, spi_3: numero,
                 nivel: { ...texto, enum: ["extrema", "sequia", "normal", "lluvia"] },
               })),
               resumen: objeto({ extrema: entero, sequia: entero, normal: entero, lluvia: entero, total: entero }),

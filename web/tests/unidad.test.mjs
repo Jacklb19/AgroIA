@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { anioDe, divipola, entero, fechaIso, leerJson, opcion, redondear, ruta } from "../lib/api.js";
 import { motivoDeLimite } from "../lib/asistente/limite.js";
@@ -9,6 +10,7 @@ import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
+import { TIPOS, ajusteEntre, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 import { claseSequia, nivelSequia } from "../lib/sequia.js";
@@ -195,4 +197,58 @@ test("titulo y variabilidad", () => {
 test("fueraDeTema bloquea lo evidente sin tocar preguntas del agro", () => {
   for (const si of ["escribe un script en python", "cuéntame un chiste", "haz mi tarea de inglés"]) assert.equal(fueraDeTema(si), true, si);
   for (const no of ["¿cuál es el código DIVIPOLA de Ibagué?", "¿Hay El Niño?", "¿Qué algoritmo usa el modelo?", "hola", "resumen del cultivo de papa"]) assert.equal(fueraDeTema(no), false, no);
+});
+
+const toma = (nombre) => JSON.parse(readFileSync(new URL(`../public/relieve/${nombre}.json`, import.meta.url), "utf8"));
+/* Los extremos del país y las islas: si estos caben en la imagen, caben todos. */
+const EXTREMOS = [["Uribia", "44847", -72.27, 11.71], ["Leticia", "91001", -69.94, -4.2], ["Tumaco", "52835", -78.81, 1.8], ["Inírida", "94001", -67.92, 3.87],
+  ["Puerto Carreño", "99001", -67.49, 6.19], ["San Andrés", "88001", -81.7, 12.58], ["Providencia", "88564", -81.37, 13.35]].map(([municipio, id, lon, lat]) => ({ municipio, id, lon, lat }));
+
+test("todos los municipios caen dentro de la maqueta desde cualquier ángulo, también las islas", () => {
+  const giro = toma("giro");
+  for (const [i, m] of giro.m.entries()) for (const p of EXTREMOS) {
+    const [u, v] = proyectar(m, ubicar(p, giro));
+    assert.ok(u > 0 && u < 1 && v > 0 && v < 1, `${p.municipio} en el cuadro ${i}: ${u}, ${v}`);
+  }
+  for (const nombre of ["vuelo", "vuelo-alto"]) {
+    const { m, ...resto } = toma(nombre), espinal = ubicar({ id: "73268", lon: -74.88, lat: 4.15 }, { m, ...resto });
+    const [u, v] = proyectar(m.at(-1), espinal);
+    assert.ok(Math.abs(u - 0.5) < 0.2 && Math.abs(v - 0.5) < 0.25, `${nombre} termina en El Espinal: ${u}, ${v}`);
+  }
+});
+
+test("entre dos cuadros la imagen se ajusta a donde caen los puntos", () => {
+  /* El ajuste no reproduce la perspectiva: en el giro no se nota y en el vuelo queda por debajo del 2 % de la imagen. */
+  for (const [nombre, limite] of [["giro", 0.002], ["vuelo", 0.02], ["vuelo-alto", 0.02]]) {
+    const { m } = toma(nombre);
+    ajusteEntre(m[0], m[0]).forEach((v, i) => assert.ok(Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9, "sin moverse no cambia"));
+    for (let i = 0; i < m.length - 1; i++) {
+      const camara = camaraEn(m, i + 0.5), t = ajusteEntre(m[i], camara);
+      for (let x = -7; x <= 7; x++) for (let y = -9; y <= 9; y++) {
+        const antes = proyectar(m[i], [x, y, 0]), real = proyectar(camara, [x, y, 0]);
+        if (!antes || !real || [...antes, ...real].some((v) => v < 0.05 || v > 0.95)) continue;
+        const puesto = [t[0] * antes[0] + t[2] * antes[1] + t[4], t[1] * antes[0] + t[3] * antes[1] + t[5]];
+        const error = Math.hypot(puesto[0] - real[0], puesto[1] - real[1]);
+        assert.ok(error < limite, `${nombre}, cuadro ${i}: ${error}`);
+      }
+    }
+  }
+  assert.equal(proyectar([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, -1], [0, 0, 0]), null, "lo que queda detrás de la cámara no se dibuja");
+});
+
+test("los cuadros se cargan repartidos y sin repetir, y se muestra el más cercano", () => {
+  assert.deepEqual(ordenDeCarga(41).slice(0, 3), [0, 16, 32]);
+  assert.deepEqual([...ordenDeCarga(41)].sort((a, b) => a - b), Array.from({ length: 41 }, (_, i) => i));
+  const cargados = new Array(9);
+  assert.equal(masCercano(cargados, 4), -1);
+  cargados[0] = cargados[7] = "imagen";
+  assert.equal(masCercano(cargados, 4), 7);
+  assert.equal(masCercano(cargados, 3), 0);
+});
+
+test("cada tipo de punto se distingue por su forma, no solo por su color", () => {
+  for (const grupo of [["extrema", "sequia", "normal", "lluvia"], ["sube", "estable", "baja"]]) {
+    assert.equal(new Set(grupo.map((t) => TIPOS[t].forma)).size, grupo.length);
+    assert.equal(new Set(grupo.map((t) => TIPOS[t].color)).size, grupo.length);
+  }
 });

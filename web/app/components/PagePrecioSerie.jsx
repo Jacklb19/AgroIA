@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { diaCorto, fechaCorta, fechaDe, lecturaPronostico, lecturaPrueba, numero, plural } from "./lecturas";
 import { Aviso, Boletin, Cambio, Comparacion, Recorte, rangoDelDia, rutaSerie } from "./precios";
 import Termino from "./Termino";
-import { Descarga, Estado, SectionHead, Source } from "./ui";
+import { Descarga, Estado, Cabeza, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
@@ -88,9 +88,9 @@ const EN_LA_CENTRAL = "Precio al que se vende en la central mayorista, no el que
 function SinSerie({ children }) {
   return (
     <>
-      <SectionHead principal eyebrow="Precios" title="Precio de un producto">
+      <Cabeza title="Precio de un producto">
         {children} En la lista puedes buscar cualquier producto, ver qué precio reportó cada central mayorista en los últimos 30 días y abrir su historia.
-      </SectionHead>
+      </Cabeza>
       <Link href="/precios" className="btn-primary">Buscar un precio <Icon.arrow className="arrow" /></Link>
     </>
   );
@@ -106,7 +106,7 @@ function Serie({ producto, mercado, dias }) {
     return (
       <>
         <Volver />
-        <SectionHead principal eyebrow="Precios" title={titulo}>{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</SectionHead>
+        <Cabeza title={titulo}>{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</Cabeza>
         <Estado consulta={consulta} cargando="Cargando el precio…" fallo="No pudimos cargar este precio." />
       </>
     );
@@ -119,7 +119,7 @@ function Serie({ producto, mercado, dias }) {
   return (
     <>
       <Volver />
-      <SectionHead principal eyebrow={ultimo.producto.grupo} title={titulo}>{EN_LA_CENTRAL}</SectionHead>
+      <Cabeza title={titulo}>{EN_LA_CENTRAL}</Cabeza>
       <Boletin actualizacion={actualizacion} />
       {parada > SIN_REPORTAR && (
         <Aviso>Este mercado no reporta este producto desde el {fechaDe(ultimo.fecha)}. El último boletín es del {fechaDe(actualizacion.fecha)}.</Aviso>

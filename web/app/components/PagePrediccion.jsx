@@ -5,19 +5,17 @@ import ConfidenceBar from "./charts/ConfidenceBar";
 import ForecastReview from "./ForecastReview";
 import SerieChart from "./charts/SerieChart";
 import TourOverlay from "./TourOverlay";
+import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { NO_USADA, cifraDescartada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Estado, Fallo, SectionHead, RiskBadge } from "./ui";
+import { AvisoEnlace, Estado, Fallo, Cabeza, RiskBadge } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtNum, signed, tHa } from "@/lib/format";
 import { labelFeature } from "@/lib/labels";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
-
-/* Caso piloto con el que abre la página si está en los datos: maíz en El Espinal, Tolima. */
-const PILOTO = { municipio: "73268", cultivo: /^ma[ií]z\b/i };
 
 const TOUR_STEPS = [
   { refKey: "muni",      placement: "right", title: "Elige el municipio",
@@ -381,10 +379,10 @@ export default function PagePrediccion() {
       {tourActive && <TourOverlay steps={TOUR_STEPS} refs={tourRefs} onClose={() => setTourActive(false)} />}
       <section className="section page-top">
         <div className="container">
-          <SectionHead principal eyebrow="Predicción" title="¿Cuánto rendirá tu cultivo?">
+          <Cabeza foto="manos" title="¿Cuánto rendirá tu cultivo?">
             Elige el municipio, el cultivo y el año. Consulta el rendimiento estimado, su rango y la evidencia disponible
             en la ficha de revisión.
-          </SectionHead>
+          </Cabeza>
 
           {caidas.length > 0 && (
             <Fallo reintentar={() => caidas.forEach((c) => c.reintentar())}>El servicio de predicción no está disponible. {caidas[0].error}</Fallo>
