@@ -17,6 +17,8 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 1. Mapa de sequía en Inicio
 
+**Hecho el 31 de diciembre de 2026.** 675 de 1.122 municipios en sequía en noviembre, 222 de ellos extrema: la misma cuenta en la página, en SQL y en Supabase, y la misma regla de Power BI. San Andrés y Providencia van en un recuadro. Dice qué pasa sin datos y con la base caída.
+
 **Por qué.** El mapa de hoy muestra el cambio mediano del rendimiento y sale «estable» en los 1.102 municipios. La sequía sí distingue: en noviembre de 2026, 675 de los 1.122 municipios tenían un SPI-3 de −1 o menos, y 222 estaban en sequía extrema.
 
 - `/api/mapa` agrega por municipio el último SPI-3, su clase y su mes. Hoy solo trae los que tienen pronóstico: la sequía va para los 1.122.
@@ -26,6 +28,8 @@ Primero lo que más se nota en una demostración del concurso.
 - **Listo cuando:** el conteo coincide con SQL y con Power BI, y funciona sin datos y con la base caída.
 
 ### 2. «Qué revisar primero» con sequía y área
+
+**Hecho el 31 de diciembre de 2026.** Con 20 hectáreas quedan 8.973 de los 16.269 pronósticos de 2026, y 9.848 son de municipios con sequía. Las dos listas tardan menos de 0,6 segundos con los datos completos. `/api/prediccion` y `/api/prioridades` dan la misma prioridad.
 
 **Por qué.** La regla marca 8 de 32.538 pronósticos, algunos de 12 hectáreas. En 2026, 37 caen 10 % o más, y ninguno tiene 50 hectáreas o más. El rendimiento por sí solo no ordena lo importante.
 
@@ -37,6 +41,8 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 3. Asistente con precios diarios e insumos
 
+**Hecho el 31 de diciembre de 2026, sin respuestas reales.** Tres herramientas: `precio_del_dia`, `precio_insumo` y `municipios_en_sequia`. Usan las mismas consultas que la API. Falta la clave para probarlas con un modelo de lenguaje.
+
 **Por qué.** `buscar_precios` usa los precios mensuales. No conoce los de cada día, su pronóstico ni los insumos en pesos.
 
 - Herramientas nuevas en `web/lib/asistente/herramientas.js`: precio de hoy de un producto por mercado, con su cambio y su pronóstico; precio de un insumo por departamento; y municipios en sequía.
@@ -46,6 +52,8 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 4. Rango del precio diario
 
+**Hecho el 31 de diciembre de 2026.** Contiene el precio el 79,6 % de las veces, y entre 78,6 % y 81,0 % en cada anticipación. No hizo falta ampliar los cuantiles: el rango aprendía de tres cortes como mucho, y con doce se corrige. Por mes va de 73 % a 84 % ([detalle](precios.md#qué-tan-bueno-es)).
+
 **Por qué.** El rango contiene el precio 72 de cada 100 veces y busca 80. Empeora con los días: 75 % a un día y 70 % a diez.
 
 - En `models/train_precio_forecast.py`, ampliar los cuantiles por anticipación con los errores de cortes anteriores, y medirlo en cortes que no se usaron para decidir la ampliación.
@@ -54,6 +62,8 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 5. Informe de Power BI en el teléfono
 
+**Diseño hecho el 31 de diciembre de 2026; falta verlo en la aplicación.** Al hacerlo se supo que «Publicar en la web» no usa el diseño para teléfono: solo se ve en la aplicación de Power BI, con cuenta. Por eso no cumple lo último que buscaba este bloque. La salida sería un segundo informe con páginas verticales y su propio enlace público: lo decide Steven.
+
 - Diseño para teléfono de las once páginas, generado desde `powerbi/informe.py`: primero las cifras, después un gráfico por fila y los filtros arriba.
 - Comprobar con `python -m powerbi.validar` y `python -m powerbi.medir`.
 - **Necesita a Steven:** subir el archivo y elegir «Reemplazar».
@@ -61,11 +71,15 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 6. Más historia
 
+**Medido, sin cargar.** Las cosechas de 2006 a 2018 no empalman con las de 2019 en adelante: al cambiar de fuente, el 48 % de los rendimientos cambia más de 25 % ([detalle](datos.md#producción-eva)). Quedan pendientes cargarlas en una tabla aparte, probar si ayudan al modelo y todo lo de los precios de 2013 a 2022.
+
 - **Cosechas de 2007 a 2018 (EVA).** Otra metodología y otros nombres de cultivo: se carga con su propia fuente, sin mezclarla con la serie de 2019 a 2025 hasta comprobar los empalmes. Solo entra al modelo si mejora el error fuera de muestra.
 - **Precios mensuales de 2013 a 2022 (SIPSA)** y los meses de abastecimiento que ahora sí publique el DANE.
 - Vigilar el tamaño: el plan gratis de Supabase da 500 MB y la base ya ocupa 326. La copia incrustada pesa 43 MB.
 
 ### 7. Detalles de la página
+
+**Hecho el 31 de diciembre de 2026.** Cada precio de Inicio ya decía su mercado; ahora también explica por qué sale ese.
 
 - Inicio dice de qué mercado es cada precio.
 - Explicar mejor «Están más lejos de su promedio de los 45 días anteriores de lo que suelen variar».
@@ -80,6 +94,8 @@ Primero lo que más se nota en una demostración del concurso.
 | Cambiar la contraseña de la base en Supabase por una larga y ponerla en `NUBE_DB_PASSWORD` | Steven |
 | Clave del asistente en Vercel, y volver a publicar | Steven |
 | Secretos de GitHub para las cargas programadas | Steven o quien administre el repositorio |
+| Subir a Power BI el informe nuevo y elegir «Reemplazar» ([pasos](../../powerbi/README.md#publicar-en-powerbicom)) | Steven |
+| Decidir si se hace un segundo informe de Power BI para el teléfono | Steven |
 | Fusionar el PR 19 (la base nueva ya está cargada) | Equipo |
 | Validar la regla de revisión | Personal técnico del piloto |
 | Licencia del repositorio y qué hacer con las conversaciones antiguas | Equipo |

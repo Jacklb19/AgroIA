@@ -19,17 +19,18 @@ Principios que no se negocian:
 2. **Cada cifra visible** se puede rastrear hasta su tabla y su fecha.
 3. **NaN ≠ 0**: no hay `fillna(0)` en variables del modelo. Se evalúa fuera de muestra y siempre contra repetir la última cifra.
 4. **Los errores internos no salen al cliente.**
-5. Si el modelo no gana, se dice. Pasa en el error medio del rendimiento y en 14 de los 36 productos con precio diario.
+5. Si el modelo no gana, se dice. Pasa en el error medio del rendimiento y en 12 de los 36 productos con precio diario.
 
 ## 2. Qué se ha hecho
 
 - **Datos**: EVA 2019-2025, clima mensual 2007-2026 (CHIRPS y NASA POWER ajustados con el IDEAM), El Niño, precios mensuales y diarios, abastecimiento, insumos en pesos y en índice, aptitud del suelo y censo. `validate.auditar_nulos` no encuentra huecos inesperados.
 - **Modelo de rendimiento**: 32.538 pronósticos de 2026 y 2027 con tres escenarios. Cifras y límites en `docs/modelo_pronostico.md`.
-- **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio.
+- **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio. El rango contiene el precio 8 de cada 10 veces.
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
-- **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
-- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Está en la cuenta de Steven, con enlace público en «Explorar datos» y actualización diaria a las 3:00 a. m.
+- **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Inicio abre con el mapa de sequía; «Qué revisar primero» (`/prioridades`) filtra por área y tiene una lista de municipios con sequía. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
+- **Asistente**: doce herramientas que solo leen la base, con las mismas consultas de la API (`web/lib/preciosBd.js`, `web/lib/insumosBd.js`). Sin clave de un modelo, la página dice que no está activo.
+- **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Trae diseño para teléfono, que solo se ve en la aplicación de Power BI. Está en la cuenta de Steven, con enlace público en «Explorar datos» y actualización diaria a las 3:00 a. m.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
 
 ## 3. Mapa del repo
@@ -69,7 +70,7 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 2. Clave del asistente (`ANTHROPIC_API_KEY` o `GROQ_API_KEY`) en Vercel y prueba con respuestas reales.
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
-5. El rango del precio diario contiene el precio 7 de cada 10 veces y busca 8: falta calibrarlo.
+5. Subir a Power BI el informe con el diseño para teléfono (Steven) y decidir si se hace otro, vertical, para la página en el teléfono.
 6. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
 
 ## 7. Decisiones del usuario
@@ -79,4 +80,5 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 - 30 dic 2026: el informe de Power BI se publica con «Publicar en la web»: cualquiera con el enlace ve el informe y sus datos, que son abiertos.
 - 30 dic 2026: aprobado el plan de mejoras completo. Se empieza el 31 de diciembre a la 1 p. m., trayendo antes los cambios del equipo.
 - 30 dic 2026: la base en la nube va en Supabase, en el proyecto nuevo `alpa-colombia` (`qkvtujygnajhjazyvcbl`). El otro proyecto de esa cuenta es de otra aplicación: no se toca.
+- 31 dic 2026: Steven pidió seguir el plan bloque por bloque, con una revisión independiente de cada uno «hasta que esté 10/10».
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.
