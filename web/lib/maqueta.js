@@ -1,5 +1,5 @@
 /* La maqueta 3D del relieve: sus cuadros se dibujan en Blender (arte/relieve) y aquí se calcula dónde cae cada municipio
-   en cada cuadro, para pintar encima los datos del día. */
+   en cada cuadro, para pintar encima el último dato. */
 
 /* Color y forma de cada tipo de punto. La leyenda usa los mismos. */
 export const TIPOS = {
@@ -19,26 +19,33 @@ export function ubicar(p, { lon0, lat0, alto, alturas, islas }) {
   return [lon - lon0, lat - lat0, (alturas[p.id] ?? 0) * alto + 0.015];
 }
 
-const llano = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const sinArticulo = (t) => llano(t).replace(/^(el|la|los|las) /, "");
-export const nombreDe = (p) => `${p.municipio}, ${p.departamento}`;
+const llano = (t) => t.normalize("NFD").replace(/\p{M}|\./gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const sinArticulo = (t) => t.replace(/^(el|la|los|las) /, "");
+export const nombreDe = ({ municipio, departamento }) => (municipio === departamento ? municipio : `${municipio}, ${departamento}`);
+
+/* Qué tanto se parece lo escrito a un nombre: 0 si es igual, 1 si empieza con esas palabras completas, 2 si las lleva adentro,
+   3 si empieza así y 4 si así empieza otra de sus palabras. Null si no se parece. */
+function parecido(escrito, nombre, departamento) {
+  if (escrito.length < 2) return null;
+  const todo = `${nombre} ${departamento}`, i = ` ${todo}`.indexOf(` ${escrito}`);
+  if (i < 0 || i > nombre.length) return null;
+  if (escrito === nombre || escrito === todo) return 0;
+  return (`${todo} `[i + escrito.length] === " " ? 1 : 3) + (i > 0);
+}
 
 /* Municipios que se llaman como lo que se escribió, con o sin tildes, artículo y departamento: «el espinal», «cali», «saldana,
-   tolima». `elegido` es el único que coincide con el nombre o con una de sus palabras completas («Santiago de Cali»); si hay
-   varios es null y `opciones` trae los primeros. */
+   tolima». `elegido` es el único que coincide mejor; si hay varios es null. `opciones` trae los primeros y `total`, cuántos hay. */
 export function buscarMunicipio(lugares, texto, limite = 5) {
-  const buscado = sinArticulo(texto), niveles = [[], [], [], []];
-  if (buscado.length < 2) return { elegido: null, opciones: [] };
+  const escrito = llano(texto), niveles = [[], [], [], [], []];
   for (const p of lugares) {
-    const nombre = sinArticulo(p.municipio), todo = `${nombre} ${llano(p.departamento)}`;
-    const i = ` ${todo}`.indexOf(` ${buscado}`);
-    if (i < 0 || i > nombre.length) continue;
-    const completa = `${todo} `[i + buscado.length] === " ";
-    niveles[buscado === nombre || buscado === todo ? 0 : completa ? 1 : i === 0 ? 2 : 3].push(p);
+    const nombre = llano(p.municipio), departamento = llano(p.departamento);
+    const casos = [parecido(escrito, nombre, departamento), parecido(sinArticulo(escrito), sinArticulo(nombre), departamento)].filter((n) => n !== null);
+    if (casos.length) niveles[Math.min(...casos)].push(p);
   }
-  const mejores = niveles[0].length ? niveles[0] : niveles[1].length ? niveles[1] : niveles.flat();
-  const opciones = niveles.flatMap((n) => n.sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), "es")));
-  return { elegido: mejores.length === 1 ? mejores[0] : null, opciones: opciones.slice(0, limite) };
+  const [iguales, empiezan, contienen, ...parciales] = niveles;
+  const mejores = [iguales, [...empiezan, ...contienen], parciales.flat()].find((n) => n.length) ?? [];
+  const todos = niveles.flatMap((n) => n.sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), "es")));
+  return { elegido: mejores.length === 1 ? mejores[0] : null, opciones: todos.slice(0, limite), total: todos.length };
 }
 
 /* Proyecta un punto con las filas x, y, w de la cámara de un cuadro. Devuelve la posición de 0 a 1 desde arriba a la

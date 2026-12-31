@@ -6,7 +6,7 @@ Propuesta de rediseño en la rama `alpa/rediseno`. La página publicada no cambi
 
 La portada es el relieve real de Colombia, hecho en Blender, con la sequía medida en cada municipio encima. Se gira con la mano y se busca el municipio propio. Al bajar, la cámara vuela del país al Tolima y de ahí a El Espinal, el municipio piloto, y termina en su pronóstico de maíz.
 
-La forma del continente sale de altitudes medidas y los puntos son los datos del día que responde `/api/mapa`, a la altitud de su propio lugar. El color del suelo sale de la lluvia habitual en tierra baja; desde los 700 m pasa poco a poco a depender de la altitud: páramo, roca y nieve.
+La forma del continente sale de altitudes medidas y los puntos son el último dato que responde `/api/mapa`, a la altitud de su propio lugar. El color del suelo sale de la lluvia habitual en tierra baja; desde los 700 m pasa poco a poco a depender de la altitud: páramo, roca y nieve.
 
 No todo es exacto, y la página lo dice junto a la maqueta y en «Cómo funciona»:
 
@@ -45,7 +45,7 @@ Contraste medido entre texto y fondo. La norma WCAG AA pide 4,5:
 
 ## Letras
 
-Newsreader para los títulos e Inter para todo lo demás. Los títulos de Inicio y los de cada página caben en dos líneas en cualquier pantalla, y nada que se lea baja de 13 px.
+Newsreader para los títulos e Inter para todo lo demás. Los títulos de Inicio y los de cada página caben en dos líneas desde 360 px de ancho, y nada que se lea baja de 13 px.
 
 ## Movimiento
 
@@ -55,7 +55,7 @@ Todo está escrito a mano en CSS y JavaScript, sin librerías: la política de s
 - Las imágenes se piden al acercarse a ellas. De la maqueta se cargan primero las del vaivén y el resto solo si alguien la gira más.
 - El giro automático tiene botón de pausa. En pausa, la página no vuelve a dibujar nada.
 - Los tres pasos (reunir, aprender, decidir) comparten una pantalla fija: al bajar se enciende cada uno.
-- Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. La maqueta se puede girar con la mano.
+- Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. La maqueta se puede girar con la mano, y solo entonces se descargan sus otros cuadros.
 
 ## Cómo se rehace el relieve
 

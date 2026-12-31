@@ -51,7 +51,8 @@ function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
   const enPantalla = useRef([]);
 
   const ir = useSecuencia(lienzo, {
-    ruta: RUTA, total: CUADROS, m: giro.m, desde: Math.floor(CENTRO - VAIVEN), hasta: Math.ceil(CENTRO + VAIVEN),
+    ruta: RUTA, total: CUADROS, m: giro.m, fijo: quieto === null ? null : false,
+    desde: quieto ? CENTRO : Math.floor(CENTRO - VAIVEN), hasta: quieto ? CENTRO : Math.ceil(CENTRO + VAIVEN),
     pintar(ctx, m, caja) {
       const talla = caja.escala * Math.min(1.2, Math.max(0.78, caja.ancho / caja.escala / 820));
       /* Los puntos aparecen de norte a sur la primera vez. */
@@ -75,9 +76,13 @@ function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
       const [x, y, p] = marca;
       rodear(ctx, x, y, 9 * talla, 2.5 * caja.escala);
       marcar(ctx, p.tipo, [[x, y]], 5 * talla);
-      const { clientWidth: ancho } = lienzo.current, { offsetWidth: w } = rotulo.current;
-      const izquierda = Math.min(x / caja.escala + 16, ancho - w - 8);
-      rotulo.current.style.transform = `translate(${Math.round(izquierda)}px, ${Math.round(y / caja.escala - 54)}px)`;
+      /* El rótulo va a la derecha del punto. Si no cabe en la portada se corre, y sube para no taparlo. */
+      const zona = lienzo.current.getBoundingClientRect(), portada = lienzo.current.closest(".portada").getBoundingClientRect();
+      const { offsetWidth: w, offsetHeight: h } = rotulo.current;
+      const derecha = x / caja.escala + 16, tope = portada.right - zona.left - w - 8;
+      const izquierda = Math.max(portada.left - zona.left + 8, Math.min(derecha, tope));
+      const arriba = Math.max(portada.top - zona.top + 8, y / caja.escala - h + (derecha > tope ? -14 : 3));
+      rotulo.current.style.transform = `translate(${Math.round(izquierda)}px, ${Math.round(arriba)}px)`;
     },
   });
 
@@ -178,30 +183,36 @@ function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
 }
 
 /* Busca un municipio y dice cómo está. Es lo mismo que muestra la maqueta, en palabras. */
-function Buscador({ texto, onTexto, elegido, opciones, sequia, pronostico, anio }) {
-  const de = (lista) => elegido && lista.find((p) => p.id === elegido.id);
+function Buscador({ texto, onTexto, elegido, opciones, total, sequia, pronostico, anio }) {
+  const respuesta = useRef(null), lista = useRef(null);
+  const de = (capa) => elegido && capa.find((p) => p.id === elegido.id);
   const lluvia = de(sequia), cosecha = de(pronostico);
   const pendiente = !elegido && texto.trim().length > 1;
+  /* Si hay varios, Entrar lleva a la lista: no se elige uno por la persona. */
   const buscar = (e) => {
     e.preventDefault();
-    if (!elegido && opciones.length) onTexto(nombreDe(opciones[0]));
+    lista.current?.querySelector("button").focus();
+  };
+  const elegir = (p) => {
+    onTexto(nombreDe(p));
+    respuesta.current.focus();
   };
   return (
     <form className="buscar-municipio" role="search" onSubmit={buscar}>
       <label htmlFor="buscar-municipio">Busca tu municipio</label>
       <input id="buscar-municipio" value={texto} placeholder="Por ejemplo, Saldaña" autoComplete="off" enterKeyHint="search" onChange={(e) => onTexto(e.target.value)} />
-      <p role="status">
+      <p ref={respuesta} role="status" tabIndex={-1}>
         {elegido ? (
           <>
-            <strong>{nombreDe(elegido)}.</strong>{" "}
+            <strong>{nombreDe(elegido).replace(/\.$/, "")}.</strong>{" "}
             {lluvia && `Tiene ${EN_PALABRAS[lluvia.nivel]} (SPI-3 de ${signed(lluvia.spi_3, 2)}). `}
             {cosecha ? `En ${anio}, ${cosechaDe(cosecha)}. ` : "No tiene pronóstico de cosecha. "}
             {cosecha && <Link href={`/prediccion?municipio=${cosecha.id}`}>Ver sus pronósticos</Link>}
           </>
-        ) : !pendiente ? "Escribe al menos dos letras." : opciones.length ? "¿Cuál de estos?" : "No hay un municipio con ese nombre en los datos."}
+        ) : !pendiente ? "Escribe al menos dos letras." : total > opciones.length ? `${fmtNum(total, 0)} municipios coinciden. Escribe más letras o elige uno:` : total ? "¿Cuál de estos?" : "No hay un municipio con ese nombre en los datos."}
       </p>
       {pendiente && opciones.length > 0 && (
-        <ul>{opciones.map((p) => <li key={p.id}><button type="button" onClick={() => onTexto(nombreDe(p))}>{nombreDe(p)}</button></li>)}</ul>
+        <ul ref={lista}>{opciones.map((p) => <li key={p.id}><button type="button" onClick={() => elegir(p)}>{nombreDe(p)}</button></li>)}</ul>
       )}
     </form>
   );
@@ -286,7 +297,7 @@ export default function MapaInicio({ consulta, nota }) {
   return (
     <>
       <Maqueta puntos={capas[vista]} etiqueta={etiquetas[vista] ?? "Maqueta del relieve de Colombia"} elegido={enVista} onElegir={tocar}>
-        {consulta.datos && <Buscador texto={texto} onTexto={setTexto} elegido={elegido} opciones={busqueda.opciones} sequia={capas.sequia} pronostico={capas.pronostico} anio={anio} />}
+        {consulta.datos && <Buscador texto={texto} onTexto={setTexto} elegido={elegido} opciones={busqueda.opciones} total={busqueda.total} sequia={capas.sequia} pronostico={capas.pronostico} anio={anio} />}
       </Maqueta>
       <div className="hero-panel">
         <Tabs grupo="mapa" etiqueta="Qué muestra la maqueta" opciones={VISTAS} activa={vista} onCambio={setVista} />

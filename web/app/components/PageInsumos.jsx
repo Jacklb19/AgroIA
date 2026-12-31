@@ -27,7 +27,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
       <td role="cell" data-th="Mes">{mesDeIso(mes)}</td>
       {departamento
         ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
-        : <td role="cell" data-th="Departamentos">{departamentos}</td>}
+        : <td role="cell" className="doble" data-th="Departamentos">{departamentos}</td>}
     </tr>
   );
 }

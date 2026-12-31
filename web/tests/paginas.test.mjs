@@ -757,14 +757,53 @@ test("el buscador de Inicio nunca deja a la vista otro municipio", { skip: omiti
   assert.deepEqual([await respuesta(), await opciones(), await senalado()], ["¿Cuál de estos?", ["Dos Quebradas, Prueba", "Dos Ríos, Prueba"], null]);
   await pulsar(p, ".buscar-municipio li button", "Dos Ríos");
   assert.match(await respuesta(), /^Dos Ríos, Prueba\. Tiene sequía moderada o severa \(SPI-3 de −1,00\)\. En 2026, de sus 9 cultivos, 2 bajarían y 1 subiría más de 3 %\./);
-  assert.deepEqual(await opciones(), []);
+  assert.deepEqual([await opciones(), await p.evaluar(() => document.activeElement.getAttribute("role"))], [[], "status"], "el foco pasa a la respuesta");
   await escribir(p, "#buscar-municipio", "dos");
   await p.evaluar(() => document.querySelector(".buscar-municipio").requestSubmit());
   await p.reposo();
-  assert.match(await respuesta(), /^Dos Quebradas, Prueba\./, "Entrar elige el primero de la lista");
+  assert.deepEqual([await respuesta(), await p.evaluar(() => document.activeElement.innerText)], ["¿Cuál de estos?", "Dos Quebradas, Prueba"], "Entrar lleva a la lista, no elige");
   await escribir(p, "#buscar-municipio", "zzz");
   assert.deepEqual([await respuesta(), await senalado()], ["No hay un municipio con ese nombre en los datos.", null]);
   await p.cerrar();
+});
+
+test("nada invisible tapa la maqueta y el rótulo cabe en el teléfono", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { ancho: 1440, alto: 900, respuestas: { "/api/mapa": MAPA } });
+  const debajo = await p.evaluar(() => {
+    const [a, b] = [".buscar-municipio", ".maqueta-giro"].map((s) => document.querySelector(s).getBoundingClientRect());
+    return document.elementFromPoint((a.right + b.left) / 2, a.top + 8).id;
+  });
+  assert.equal(debajo, "maqueta", "entre los dos controles se puede tomar la maqueta");
+  await p.cerrar();
+  const t = await abrir("datos", "/", { ancho: 390, alto: 844, respuestas: { "/api/mapa": MAPA } });
+  for (const nombre of ["San Andrés, Prueba", "Providencia, Prueba", "Dos Ríos, Prueba"]) {
+    await escribir(t, "#buscar-municipio", nombre);
+    const { left, right } = await t.evaluar(async () => {
+      await new Promise((r) => setTimeout(r, 120));
+      const { left, right } = document.querySelector(".rotulo").getBoundingClientRect();
+      return { left, right };
+    });
+    assert.ok(left >= 0 && right <= 390 && right > left, `${nombre}: de ${left} a ${right}`);
+  }
+  await t.cerrar();
+});
+
+test("en un teléfono de 320 px no se corta el texto de Inicio", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { ancho: 320, alto: 640 });
+  const cortados = await p.evaluar(() => [...document.querySelectorAll(".confianza :is(h2, p, dt, dd), .usos :is(strong, span)")]
+    .filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => e.innerText));
+  assert.deepEqual(cortados, []);
+  await p.cerrar();
+});
+
+test("las cifras del rango se leen en cualquier ancho", { skip: omitir }, async () => {
+  for (const ancho of [390, 920, 1024, 1280, 1440]) {
+    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto: 900 });
+    await pulsar(p, ".form-card [type=submit]");
+    const altura = await p.evaluar(() => { const e = document.querySelector(".ci-block svg"); return 13 * e.getScreenCTM().a; });
+    assert.ok(altura >= 12.5, `a ${ancho} px la letra mide ${altura}`);
+    await p.cerrar();
+  }
 });
 
 test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros que no se ven", { skip: omitir }, async () => {
@@ -774,6 +813,8 @@ test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros q
     return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /relieve\/(vuelo|vuelo-alto|mazorca)\//.test(r));
   });
   assert.ok(cuadros.every((r) => r.endsWith("/000.webp")), cuadros.join());
+  const giro = () => p.evaluar(() => performance.getEntriesByType("resource").filter((e) => /relieve\/giro\/\d+\.webp/.test(e.name)).length);
+  assert.equal(await giro(), 1, "de la maqueta, solo la imagen que se ve");
   const visibles = await p.evaluar(() => [...document.querySelectorAll(".vuelo-paradas li, .pasos li p")].map((e) => getComputedStyle(e).opacity));
   assert.deepEqual(visibles, Array(6).fill("1"), "todo se lee sin moverse");
   await p.cerrar();

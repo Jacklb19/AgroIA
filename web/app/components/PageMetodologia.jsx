@@ -91,33 +91,37 @@ function Precision({ consulta }) {
           </p>
         </div>
       </div>
-      {grupos.length > 0 && (
-        <div className="table-scroll" tabIndex={0} role="group" aria-label="Comparación con métodos simples">
-          <table className="data-table compact">
-            <thead><tr><th scope="col">Método</th><th scope="col"><Termino id="error_medio">Error medio (t/ha)</Termino></th><th scope="col"><Termino id="rmse">Error grande, RMSE (t/ha)</Termino></th></tr></thead>
-            {grupos.map((g) => (
-              <tbody key={g.titulo}>
-                <tr className="grupo"><th scope="rowgroup" colSpan={3}>{g.titulo} · {plural(g.n, "caso", "casos")}</th></tr>
-                {g.filas.map((f) => (
-                  <tr key={f.metodo} className={f.propio ? "current" : ""}>
-                    <th scope="row">{f.metodo}</th>
-                    <td className="num">{fmtNum(f.mae, 2)}</td>
-                    <td className="num">{fmtNum(f.rmse, 2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
+      <div className="model-grid">
+        {grupos.length > 0 && (
+          <div className="table-scroll" tabIndex={0} role="group" aria-label="Comparación con métodos simples">
+            <table className="data-table compact">
+              <thead><tr><th scope="col">Método</th><th scope="col"><Termino id="error_medio">Error medio (t/ha)</Termino></th><th scope="col"><Termino id="rmse">Error grande, RMSE (t/ha)</Termino></th></tr></thead>
+              {grupos.map((g) => (
+                <tbody key={g.titulo}>
+                  <tr className="grupo"><th scope="rowgroup" colSpan={3}>{g.titulo} · {plural(g.n, "caso", "casos")}</th></tr>
+                  {g.filas.map((f) => (
+                    <tr key={f.metodo} className={f.propio ? "current" : ""}>
+                      <th scope="row">{f.metodo}</th>
+                      <td className="num">{fmtNum(f.mae, 2)}</td>
+                      <td className="num">{fmtNum(f.rmse, 2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        )}
+        <div>
+          {cobertura && <PorAnio cobertura={cobertura} />}
+          <p className="fine-print">
+            {anios.length > 0 && `Medido con cosechas de ${enLista(anios)}, después de entrenar solo con los años anteriores. Esos resultados estaban a la vista mientras se comparaban diseños, así que no es una prueba completamente ciega. `}
+            {proximo && `La primera será la EVA de ${proximo}: el pronóstico ya quedó emitido, con su fecha de corte. `}
+            {grupos.length > 0 && `${balance(grupos[0])} ${sobreRepetidas(metricas)} `}
+            Lo que agrega el modelo es un rango con aciertos medidos, algo que repetir la cifra no da.
+            Versión {version.id}{entrenado && `, entrenada el ${entrenado}`}.
+          </p>
         </div>
-      )}
-      {cobertura && <PorAnio cobertura={cobertura} />}
-      <p className="fine-print">
-        {anios.length > 0 && `Medido con cosechas de ${enLista(anios)}, después de entrenar solo con los años anteriores. Esos resultados estaban a la vista mientras se comparaban diseños, así que no es una prueba completamente ciega. `}
-        {proximo && `La primera será la EVA de ${proximo}: el pronóstico ya quedó emitido, con su fecha de corte. `}
-        {grupos.length > 0 && `${balance(grupos[0])} ${sobreRepetidas(metricas)} `}
-        Lo que agrega el modelo es un rango con aciertos medidos, algo que repetir la cifra no da.
-        Versión {version.id}{entrenado && `, entrenada el ${entrenado}`}.
-      </p>
+      </div>
     </>
   );
 }
@@ -174,7 +178,7 @@ export default function PageMetodologia() {
             próximos años, con un rango estimado y los factores que más movieron el resultado.
           </SectionHead>
 
-          <div className="model-grid">
+          <div className="model-bloques">
             <div>
               <h3 className="sub-title">Qué información usa</h3>
               <div className="var-grid">
@@ -188,16 +192,13 @@ export default function PageMetodologia() {
                   );
                 })}
               </div>
-              {importancia.length > 0 && (
-                <p className="callout">
-                  <Icon.info size={16} />
-                  <span>Lo que más pesa en el modelo actual: <strong>{enLista(importancia)}</strong>.</span>
-                </p>
-              )}
-              <h3 className="sub-title spaced">Sin caja negra</h3>
-              <p className="body-text">
-                Cada pronóstico muestra cuánto sumó o restó cada factor (contribuciones del propio modelo, equivalentes a SHAP).
-                Lo verás en la página de Predicción, en el panel “Por qué este resultado”.
+              <p className="callout">
+                <Icon.info size={16} />
+                <span>
+                  {importancia.length > 0 && <>Lo que más pesa en el modelo actual: <strong>{enLista(importancia)}</strong>. </>}
+                  Cada pronóstico muestra cuánto sumó o restó cada factor (contribuciones del propio modelo, equivalentes a SHAP), en
+                  el panel “Por qué este resultado” de Predicción.
+                </span>
               </p>
             </div>
 
@@ -250,15 +251,17 @@ export default function PageMetodologia() {
           {catalogo.datos && (
             <div className="card">
               <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de fuentes">
-                <table className="data-table">
-                  <thead><tr><th scope="col">Conjunto de datos</th><th scope="col">Entidad</th><th scope="col">Estado</th><th scope="col">Enlace</th></tr></thead>
-                  <tbody>
+                <table role="table" className="data-table fichas">
+                  <thead role="rowgroup">
+                    <tr role="row">{["Conjunto de datos", "Entidad", "Estado", "Enlace"].map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr>
+                  </thead>
+                  <tbody role="rowgroup">
                     {fuentes.map((f) => (
-                      <tr key={f.id}>
-                        <th scope="row">{f.titulo}</th>
-                        <td>{f.entidad}</td>
-                        <td><Carga fuente={f} /></td>
-                        <td>
+                      <tr key={f.id} role="row">
+                        <th role="rowheader" scope="row">{f.titulo}</th>
+                        <td role="cell" className="ancha">{f.entidad}</td>
+                        <td role="cell" className="doble"><Carga fuente={f} /></td>
+                        <td role="cell">
                           {/^https?:\/\//.test(f.uri)
                             ? <a href={f.uri} target="_blank" rel="noopener noreferrer" className="ext-link" aria-label={`Ver fuente: ${f.titulo}`}>Ver fuente <Icon.external /></a>
                             : <span className="muted">Sin enlace público</span>}
@@ -327,7 +330,7 @@ export default function PageMetodologia() {
               <h3 className="sub-title">Qué es exacto y qué no</h3>
               <p className="body-text">
                 La altura está exagerada 22 veces para que se vea. En tierra baja, el color del suelo sale de la lluvia habitual; con la altura pasa a
-                páramo, roca y nieve. Los municipios van en su sitio y con los datos del día.
+                páramo, roca y nieve. Los municipios van en su sitio y con el último dato disponible.
               </p>
               <h3 className="sub-title spaced">Las islas</h3>
               <p className="body-text">

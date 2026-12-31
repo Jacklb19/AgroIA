@@ -10,7 +10,7 @@ import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
-import { TIPOS, ajusteEntre, buscarMunicipio, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
+import { TIPOS, ajusteEntre, buscarMunicipio, camaraEn, nombreDe, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 import { claseSequia, nivelSequia } from "../lib/sequia.js";
@@ -227,11 +227,15 @@ test("cada municipio lleva la altitud de su propio lugar", () => {
 test("un municipio se encuentra como lo escribe la gente, y si hay varios se preguntan", () => {
   const lugares = [["Santiago de Cali", "Valle del Cauca"], ["California", "Santander"], ["Calima", "Valle del Cauca"], ["Espinal", "Tolima"], ["Saldaña", "Tolima"],
     ["Bogotá, D.C.", "Bogotá, D.C."], ["Cartagena de Indias", "Bolívar"], ["Cartagena del Chairá", "Caquetá"], ["Villanueva", "Casanare"], ["Villanueva", "La Guajira"],
-    ["El Carmen", "Norte de Santander"], ["El Carmen de Bolívar", "Bolívar"]].map(([municipio, departamento], id) => ({ id, municipio, departamento }));
-  const elegido = (t) => { const p = buscarMunicipio(lugares, t).elegido; return p && `${p.municipio}, ${p.departamento}`; };
-  const opciones = (t) => buscarMunicipio(lugares, t).opciones.map((p) => `${p.municipio}, ${p.departamento}`);
+    ["El Carmen", "Norte de Santander"], ["El Carmen de Bolívar", "Bolívar"], ["La Plata", "Huila"], ["Elías", "Huila"], ["San Luis", "Tolima"], ["Cerro de San Antonio", "Magdalena"]].map(([municipio, departamento], id) => ({ id, municipio, departamento }));
+  const elegido = (t) => { const p = buscarMunicipio(lugares, t).elegido; return p && nombreDe(p); };
+  const opciones = (t) => buscarMunicipio(lugares, t).opciones.map(nombreDe);
   assert.equal(elegido("Cali"), "Santiago de Cali, Valle del Cauca", "una palabra completa pesa más que un comienzo");
-  assert.equal(elegido("bogota"), "Bogotá, D.C., Bogotá, D.C.");
+  for (const t of ["bogota", "Bogota DC", "Bogotá, D.C."]) assert.equal(elegido(t), "Bogotá, D.C.", t);
+  assert.equal(elegido("la p"), "La Plata, Huila", "el artículo también cuenta mientras se escribe");
+  assert.deepEqual([elegido("el"), opciones("el").includes("Elías, Huila")], [null, true], "«el» no es Elías");
+  assert.deepEqual(opciones("san"), ["San Luis, Tolima", "Cerro de San Antonio, Magdalena", "Santiago de Cali, Valle del Cauca"], "primero los que empiezan así");
+  assert.deepEqual([buscarMunicipio(lugares, "ca", 2).opciones.length, buscarMunicipio(lugares, "ca", 2).total > 2], [2, true], "dice cuántos hay");
   assert.equal(elegido("El Espinal"), "Espinal, Tolima", "el artículo no estorba");
   assert.equal(elegido("saldana, tolima"), "Saldaña, Tolima");
   assert.equal(elegido("sald"), "Saldaña, Tolima", "basta el comienzo si no hay otro");
