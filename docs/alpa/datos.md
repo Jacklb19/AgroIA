@@ -48,6 +48,17 @@ Se suman los semestres y las variedades de un mismo cultivo y año. El rendimien
 
 La EVA repite muchas cifras de un año a otro: el 56 % de los rendimientos de 2025 es idéntico al anterior. Es una característica de la fuente y afecta lo que un modelo puede aprender. Ver [Modelo de pronóstico](../modelo_pronostico.md).
 
+**Las cosechas de antes de 2019 no se unen a esta serie.** El Ministerio de Agricultura publica aparte las de 2006 a 2018 ([`2pnw-mmge`](https://www.datos.gov.co/d/2pnw-mmge), 206.068 filas), con otra metodología. Medido el 31 de diciembre de 2026 con los 10.852 casos que están en los dos años del empalme:
+
+| Paso | Rendimientos que cambian más de 25 % |
+|---|---:|
+| 2016 a 2017, dentro de la serie vieja | 28 % |
+| 2017 a 2018, dentro de la serie vieja | 10 % |
+| **2018 a 2019, de una serie a otra** | **48 %** |
+| 2019 a 2020, dentro de la nueva | 27 % |
+
+Hay cultivos que saltan casi todos a la vez: la mediana del café sube 16 %; la del fríjol, 14 %; la del maíz, 12 %, y la de la arveja, 34 %. Un salto así, justo en el cambio de fuente, apunta al método y no al campo: unirlas confundiría una cosa con la otra.
+
 ### Clima de cada municipio
 
 El IDEAM publica en abierto lluvia de estaciones automáticas, que cubren pocos municipios, y las normales de 1991 a 2020. No publica series mensuales de temperatura. Por eso el clima municipal es una **estimación** en la cabecera, y así se presenta:
