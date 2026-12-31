@@ -36,7 +36,8 @@ MIN_OBSERVACIONES = 180     # con menos precios no se pronostica la serie
 HUECO_MAXIMO = 3            # días hábiles sin dato que se completan con el último precio
 ORIGENES = 750              # unos tres años de historia para entrenar
 PASO = 2                    # se entrena con un origen de cada dos: los días seguidos son casi iguales
-CORTES = 4
+CORTES = 12                 # un año escaso de mercado: con cuatro, el rango aprendía de muy pocos meses y se quedaba corto
+CORTES_PREVIOS = 4          # lo publicado se prueba desde el corte que ya tiene estos detrás
 VENTANA = 20                # días hábiles que se miden en cada corte
 VIGENCIA = "7 days"         # cada cuánto se repite la validación; el modelo se reajusta en cada pronóstico
 MIN_CASOS = 100             # casos por producto y horizonte para calcular su propio rango y no usar el de todos
@@ -118,8 +119,10 @@ def _ajustar(muestras: pd.DataFrame, L: pd.DataFrame):
     return XGBRegressor(**PARAMS).fit(_x(muestras, L), muestras["cambio"])
 
 
-def _origenes_de_entrenamiento(L: pd.DataFrame) -> np.ndarray:
-    return np.arange(max(max(CAMBIOS), len(L) - ORIGENES), len(L) - 1, PASO)
+def _origenes_de_entrenamiento(L: pd.DataFrame, hasta: int | None = None) -> np.ndarray:
+    """Los últimos ORIGENES días conocidos en la fila `hasta`; si falta, en la última."""
+    fin = len(L) - 1 if hasta is None else hasta
+    return np.arange(max(max(CAMBIOS), fin + 1 - ORIGENES), fin, PASO)
 
 
 # ── Validación ──────────────────────────────────────────────────────────
@@ -148,17 +151,17 @@ def _errores(grupos) -> pd.DataFrame:
 def validar(L: pd.DataFrame, rasgos: dict, panel: pd.DataFrame) -> dict:
     """Métricas fuera de muestra, por producto y por horizonte, y los errores con que se calculan los rangos."""
     T = len(L)
-    entrenamiento = construir_muestras(L, rasgos, _origenes_de_entrenamiento(L), panel)
     prueba = construir_muestras(L, rasgos, np.arange(T - CORTES * VENTANA, T - 1), panel)
     cortes = []
     for k in range(CORTES):
         corte = T - (CORTES - k) * VENTANA - 1                                                 # último día que se conoce
-        conocido = entrenamiento[entrenamiento["origen"] + entrenamiento["h"] <= corte]        # el precio futuro ya había ocurrido
+        conocido = construir_muestras(L, rasgos, _origenes_de_entrenamiento(L, corte), panel)
+        conocido = conocido[conocido["origen"] + conocido["h"] <= corte]                       # el precio futuro ya había ocurrido
         medir = prueba[prueba["origen"].between(corte + 1, corte + VENTANA)]
         if conocido.empty or medir.empty:
             continue
         estimado = _ajustar(conocido, L).predict(_x(medir, L))
-        cortes.append(medir[["h", "id_producto", "cambio"]].assign(error=medir["cambio"] - estimado, corte=k))
+        cortes.append(medir[["origen", "h", "id_producto", "cambio"]].assign(error=medir["cambio"] - estimado, corte=k))
         logger.info("Validación %s de %s: entrena hasta %s con %s casos y mide %s", k + 1, CORTES, L.index[corte].date(), len(conocido), len(medir))
     if not cortes:
         raise ErrorCarga("No hay historia suficiente para validar el pronóstico de precios.")
@@ -201,21 +204,25 @@ def desde_que_dia(casos: pd.DataFrame) -> dict:
 def probar_lo_publicado(casos: pd.DataFrame) -> dict | None:
     """
     Error y cobertura de lo que se habría publicado en cada corte, decidiendo solo con los anteriores: elegir dónde usar el modelo y
-    medirlo con los mismos casos lo haría ver mejor de lo que es. El primer corte no tiene con qué decidir. La cobertura debería ser 0,8.
+    medirlo con los mismos casos lo haría ver mejor de lo que es. Los primeros CORTES_PREVIOS solo sirven para aprender. La cobertura debería
+    ser 0,8; `por_corte` deja ver cuánto cambia de un mes a otro.
     """
     partes = []
-    for k in sorted(casos["corte"].unique())[1:]:
+    for k in sorted(casos["corte"].unique())[CORTES_PREVIOS:]:
         corte = casos[casos["corte"] == k].reset_index(drop=True)
-        d = decidir(_aprender(casos[casos["corte"] < k]), corte)
+        antes = casos[casos["corte"] < k]
+        antes = antes[antes["origen"] + antes["h"] < corte["origen"].min()]      # al empezar el corte, esos precios ya se conocían
+        d = decidir(_aprender(antes), corte)
         error = corte["error"].where(d["con_modelo"], corte["cambio"])
-        partes.append(pd.DataFrame({"h": corte["h"], "mae_log_publicado": error.abs(), "mae_log_naive": corte["cambio"].abs(),
+        partes.append(pd.DataFrame({"h": corte["h"], "corte": k, "mae_log_publicado": error.abs(), "mae_log_naive": corte["cambio"].abs(),
                                     "cobertura_p10_p90": error.between(d["p10"], d["p90"]), "parte_con_modelo": d["con_modelo"]}))
     if not partes:
         return None
     t = pd.concat(partes)
-    total = t.drop(columns="h").mean().to_dict()
+    total = t.drop(columns=["h", "corte"]).mean().to_dict()
     return {"n": len(t), **total, "mejora": 1 - total["mae_log_publicado"] / total["mae_log_naive"],
-            "por_horizonte": t.groupby("h").mean().reset_index().to_dict("records")}
+            "por_horizonte": t.drop(columns="corte").groupby("h").mean().reset_index().to_dict("records"),
+            "por_corte": t.groupby("corte")["cobertura_p10_p90"].agg(n="size", cobertura_p10_p90="mean").reset_index().to_dict("records")}
 
 
 def decidir(aprendido: dict, casos: pd.DataFrame) -> pd.DataFrame:

@@ -85,13 +85,36 @@ def test_cada_corte_entrena_con_lo_que_ya_habia_ocurrido(monkeypatch):
 def test_lo_publicado_se_prueba_con_casos_que_no_sirvieron_para_decidir(monkeypatch):
     """En los primeros cortes el modelo acierta siempre y en el último falla: se habría publicado, y el error tiene que verse."""
     monkeypatch.setattr(tf, "MIN_CASOS", 1)
-    casos = pd.DataFrame({"h": 1, "id_producto": 10, "corte": [0, 1, 2], "cambio": 0.1, "error": [0.01, -0.01, 0.3]})
+    monkeypatch.setattr(tf, "CORTES_PREVIOS", 1)
+    casos = pd.DataFrame({"h": 1, "id_producto": 10, "origen": [0, 20, 40], "corte": [0, 1, 2], "cambio": 0.1, "error": [0.01, -0.01, 0.3]})
     prueba = tf.probar_lo_publicado(casos)
     dia, = prueba.pop("por_horizonte")
+    assert prueba.pop("por_corte") == [{"corte": 1, "n": 1, "cobertura_p10_p90": 0.0}, {"corte": 2, "n": 1, "cobertura_p10_p90": 0.0}]
     assert dia.pop("h") == 1 and dia == pytest.approx({c: prueba[c] for c in dia}) and len(dia) == 4
     assert prueba == pytest.approx({"n": 2, "mae_log_publicado": 0.155, "mae_log_naive": 0.1, "mejora": -0.55, "parte_con_modelo": 1,
                                     "cobertura_p10_p90": 0.0})
     assert tf.probar_lo_publicado(casos.head(1)) is None
+
+
+def test_el_rango_no_aprende_de_precios_que_aun_no_se_conocian(monkeypatch):
+    """El último caso del primer corte se cumple dentro del segundo: su error enorme no puede ensanchar el rango."""
+    monkeypatch.setattr(tf, "MIN_CASOS", 1)
+    monkeypatch.setattr(tf, "CORTES_PREVIOS", 1)
+    casos = pd.DataFrame({"h": 5, "id_producto": 10, "origen": [1, 2, 19, 20, 21], "corte": [0, 0, 0, 1, 1], "cambio": [0.1, -0.1, 9, 0.5, 0.05],
+                          "error": [0.1, -0.1, 9, 0.5, 0.05]})
+    assert tf.probar_lo_publicado(casos)["cobertura_p10_p90"] == 0.5
+
+
+def test_el_rango_resiste_que_unos_meses_sean_mas_movidos(monkeypatch):
+    """Los errores cambian de tamaño de un corte a otro, como en el mercado: en conjunto contiene cerca de 8 de cada 10."""
+    monkeypatch.setattr(tf, "MIN_CASOS", 10)
+    azar = np.random.default_rng(1)
+    n = tf.CORTES * 600
+    cambio = azar.standard_t(4, n) * 0.05 * np.repeat(np.tile([1.2, 0.8, 1.0], tf.CORTES // 3), 600)
+    casos = pd.DataFrame({"h": np.arange(n) % 2 + 1, "id_producto": 10, "origen": np.arange(n), "corte": np.repeat(np.arange(tf.CORTES), 600), "cambio": cambio, "error": cambio * 1.1})
+    prueba = tf.probar_lo_publicado(casos)
+    assert len(prueba["por_corte"]) == tf.CORTES - tf.CORTES_PREVIOS and prueba["n"] == 600 * len(prueba["por_corte"])
+    assert 0.76 <= prueba["cobertura_p10_p90"] <= 0.84
 
 
 @pytest.mark.parametrize("mejoras, desde, confianza", [

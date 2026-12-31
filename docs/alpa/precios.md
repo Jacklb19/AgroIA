@@ -34,25 +34,26 @@ Se puede repetir cuantas veces haga falta: si no hay nada nuevo, no cambia ningu
 
 Un solo modelo XGBoost para todas las series estima cuánto cambia cada precio de uno a diez días de mercado. Se compara siempre con lo más sencillo que se puede hacer: **repetir el último precio**.
 
-- La validación avanza en el tiempo: cuatro cortes de 20 días de mercado, y en cada uno el modelo solo conoce lo anterior.
+- La validación avanza en el tiempo: doce cortes de 20 días de mercado, casi un año, y en cada uno el modelo solo conoce lo anterior. Los cuatro primeros solo sirven para aprender; lo publicado se mide en los otros ocho.
 - En cada producto, el modelo se publica **desde un día en adelante**: el primero a partir del cual reduce el error al menos 5 % en conjunto, sin que ningún día falle más que repetir el último precio. Antes de ese día, y en los productos donde no existe, se publica el último precio con confianza `baja`.
 - El rango sale de los errores de la validación y busca contener el precio 8 de cada 10 veces.
-- La validación se repite cada semana. Los demás días el modelo solo se reajusta con los precios nuevos.
+- La validación se repite cada semana y tarda unos 20 minutos. Los demás días el modelo solo se reajusta con los precios nuevos.
 
 ### Qué tan bueno es
 
-Medido el 30 de diciembre de 2026 con 198.063 casos que no sirvieron para decidir dónde usar el modelo. Es el error absoluto medio, calculado sobre logaritmos, que en estos tamaños es casi un porcentaje del precio:
+Medido el 31 de diciembre de 2026 con 557.709 casos que no sirvieron para decidir dónde usar el modelo. Es el error absoluto medio, calculado sobre logaritmos, que en estos tamaños es casi un porcentaje del precio:
 
 | Anticipación | Error de lo publicado | Repetir el último precio | El rango contuvo el precio |
 |---|---:|---:|---:|
-| 1 día | 5,60 % | 5,60 % | 75 % |
-| 5 días | 9,81 % | 9,99 % | 73 % |
-| 10 días | 12,91 % | 13,38 % | 70 % |
-| **Todos** | **9,86 %** | **10,08 %** | **72 %** |
+| 1 día | 5,29 % | 5,31 % | 81,0 % |
+| 5 días | 8,94 % | 9,15 % | 79,6 % |
+| 10 días | 11,64 % | 12,17 % | 78,6 % |
+| **Todos** | **9,03 %** | **9,33 %** | **79,6 %** |
 
-- **La ventaja es pequeña: 2,3 %**, y cambia con los datos: el día anterior era 1,6 %. A un día no hay ninguna. Donde sí se usó el modelo, un tercio de los casos, el error bajó 5,7 %.
-- El rango se queda corto: contiene el precio 7 de cada 10 veces, no 8.
-- 22 de los 36 productos usan el modelo en algún día. En los otros 14 no aportó, y se publica el último precio.
+- **La ventaja es pequeña: 3,3 %**, y cambia con los datos. A un día casi no hay. El modelo se usó en algo más de la mitad de los casos.
+- El rango contiene el precio 8 de cada 10 veces, como busca. No todos los meses: en los ocho cortes va de 73 % a 84 %, y los más bajos son de octubre y de diciembre, cuando los precios se mueven más.
+- Hasta el 30 de diciembre contenía 7 de cada 10. Aprendía de tres cortes como mucho, y tres meses tranquilos no enseñan cómo es uno movido. Se probó también un rango que se ensancha con la volatilidad de cada serie: en conjunto daba lo mismo, pero dejaba siete productos fuera del 70 a 90 %, y se descartó.
+- 24 de los 36 productos usan el modelo en algún día. En los otros 12 no aportó, y se publica el último precio.
 - El modelo no conoce el clima, los paros ni el cierre de vías. Un salto por esas causas no lo anticipa.
 
 Las cifras de la versión vigente están en `model_version.metricas_json` (`publicado`, con el detalle de cada día, `backtest` y `por_producto`) y en la vista `v_metricas_precios`. Una versión nueva las cambia un poco.

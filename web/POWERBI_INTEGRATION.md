@@ -85,7 +85,7 @@ AVERAGEX ( VALUES ( v_dashboard_agro[codigo_divipola] ), CALCULATE ( MAX ( v_das
 | `v_precios_mayoristas` | Grafica **por producto**. Un promedio por cultivo no se compara entre antes y después de **febrero de 2023**: ese mes pasa de 35 a 197 productos, y el maíz, de 1.535 a 2.667 pesos por kilogramo solo por eso. También salta donde faltan productos: abril de 2023, agosto y diciembre de 2024, y abril de 2025 |
 | `v_precios_diarios` | Hay un hueco en los fines de semana y en los días sin mercado: no es un cero. `precio_min_cop_kg` puede venir vacío; `rango_publicado` dice qué trajo la fuente |
 | `v_pronostico_precios` | Trae diez filas por mercado y producto. Muestra siempre el rango y `metodo`: «Repetir el último precio» significa que ahí el modelo no aporta |
-| `v_pronostico_precios` | El rango contuvo el precio 7 de cada 10 veces en la prueba. [Qué tan bueno es](../docs/alpa/precios.md#qué-tan-bueno-es) |
+| `v_pronostico_precios` | El rango contuvo el precio 8 de cada 10 veces en la prueba. [Qué tan bueno es](../docs/alpa/precios.md#qué-tan-bueno-es) |
 | `v_metricas_precios` | Con `mejora_pct` negativa, el modelo falla más que repetir el último precio |
 | `v_abastecimiento` | Faltan meses enteros (2021 y otros 15). Un total anual solo se compara entre años con los mismos meses. [Lista completa](../docs/alpa/datos.md#precios-y-abastecimiento) |
 | `v_monitor_climatico` | Faltan 10 meses en los que el IDEAM perdió lecturas, y otros tienen muy pocas estaciones: diciembre de 2023 tiene una y abril de 2024, dos. Muestra al lado `DISTINCTCOUNT ( v_monitor_climatico[nombre_estacion] )`. Para una serie sin cortes, `v_clima_municipal`. [Lista completa](../docs/alpa/datos.md#lluvia-medida-en-estaciones) |
