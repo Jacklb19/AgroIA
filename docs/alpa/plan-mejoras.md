@@ -29,7 +29,7 @@ Primero lo que más se nota en una demostración del concurso.
 
 ### 2. «Qué revisar primero» con sequía y área
 
-**Hecho el 31 de diciembre de 2026.** Con 20 hectáreas quedan 8.973 de los 16.269 pronósticos de 2026, y 9.848 son de municipios con sequía. Las dos listas tardan menos de 0,6 segundos con los datos completos. `/api/prediccion` y `/api/prioridades` dan la misma prioridad.
+**Hecho el 31 de diciembre de 2026.** Con 20 hectáreas quedan 8.973 de los 16.269 pronósticos de 2026. Sin filtro de área, 9.848 de los 16.269 son de municipios con sequía. En la base local, con todos los datos, las dos listas tardan menos de 0,6 segundos; en la página, cerca de uno. `/api/prediccion` y `/api/prioridades` dan la misma prioridad.
 
 **Por qué.** La regla marca 8 de 32.538 pronósticos, algunos de 12 hectáreas. En 2026, 37 caen 10 % o más, y ninguno tiene 50 hectáreas o más. El rendimiento por sí solo no ordena lo importante.
 

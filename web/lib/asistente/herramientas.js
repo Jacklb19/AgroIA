@@ -126,12 +126,15 @@ async function buscarNombre(texto, consulta, nombreDe) {
   return parecidas;
 }
 
+/* «Mercado de Cali» o «Cali, Colombia» preguntan por Cali; «Colombia» sola, por todo el país. */
+const DE_RELLENO = new Set(["colombia", "pais", "mercado", "mercados", "plaza", "central", "abastos", "ciudad"]);
+
 /* Precios de un lugar. Un departamento se busca por su nombre exacto: «Cauca» no es Valle del Cauca. Una ciudad, por todas sus
    palabras en cualquier orden: «Cali, Valle del Cauca» es «Cali, Cavasa». */
 async function preciosEn(filas, texto) {
   const departamento = await departamentoLlamado(texto);
   if (departamento) return filas.filter((f) => f.mercado.departamento === departamento.nombre);
-  const palabras = clave(texto).replace(/^santiago de /, "").split(" ").filter((p) => p && !VACIAS.has(p));
+  const palabras = clave(texto).replace(/^santiago de /, "").split(" ").filter((p) => p && !VACIAS.has(p) && !DE_RELLENO.has(p));
   return filas.filter((f) => {
     const lugar = new Set(clave(`${f.mercado.nombre} ${f.mercado.departamento ?? ""}`).split(" "));
     return palabras.every((p) => lugar.has(p));
@@ -151,6 +154,21 @@ async function pronosticoDe({ producto, mercado }) {
     ...(ultimo.sin_cambio && { aviso: "El modelo no acierta más que suponer que el precio sigue igual: se repite el último precio. No es un pronóstico de estabilidad." }),
     el_rango_contuvo_el_precio_pct: pronostico.prueba?.dentro_del_rango_pct ?? null,
   };
+}
+
+/* Precio promedio del último mes de los productos de un cultivo, y el de hace un año. Trae muchos más productos que el de cada
+   día: maíz y arroz solo están aquí. */
+function preciosDelMes(nombre) {
+  return consultar(`
+    WITH ${CULTIVO(1)}, precio AS (
+      SELECT r.nombre_producto AS producto, t.fecha, AVG(p.precio_promedio_cop_kg) AS cop, COUNT(DISTINCT p.id_central)::int AS mercados
+      FROM fact_precios_mayoristas p JOIN dim_producto_mayorista r USING (id_producto) JOIN dim_tiempo t USING (id_tiempo)
+      WHERE r.id_cultivo IN (SELECT id_cultivo FROM cult) GROUP BY 1, 2
+    )
+    SELECT a.producto, to_char(a.fecha, 'YYYY-MM') AS mes, ROUND(a.cop)::float8 AS precio_promedio_cop_kg, a.mercados,
+           ROUND(h.cop)::float8 AS hace_un_anio_cop_kg
+    FROM precio a LEFT JOIN precio h ON h.producto = a.producto AND h.fecha = a.fecha - INTERVAL '1 year'
+    WHERE a.fecha = (SELECT MAX(fecha) FROM precio) ORDER BY a.mercados DESC, a.producto LIMIT 10`, [nombre]);
 }
 
 const NO_ES_DE_LA_FINCA = "Es el precio al que se vende en la central mayorista (SIPSA, DANE), no el que recibe quien produce: dilo siempre, con la fecha de cada precio.";
@@ -295,16 +313,7 @@ export const HERRAMIENTAS = [
     async ejecutar(args) {
       const nombre = clave(args.cultivo);
       if (!nombre) return sinDatos("Falta el cultivo.");
-      const filas = await consultar(`
-        WITH ${CULTIVO(1)}, precio AS (
-          SELECT r.nombre_producto AS producto, t.fecha, AVG(p.precio_promedio_cop_kg) AS cop, COUNT(DISTINCT p.id_central)::int AS mercados
-          FROM fact_precios_mayoristas p JOIN dim_producto_mayorista r USING (id_producto) JOIN dim_tiempo t USING (id_tiempo)
-          WHERE r.id_cultivo IN (SELECT id_cultivo FROM cult) GROUP BY 1, 2
-        )
-        SELECT a.producto, to_char(a.fecha, 'YYYY-MM') AS mes, ROUND(a.cop)::float8 AS precio_promedio_cop_kg, a.mercados,
-               ROUND(h.cop)::float8 AS hace_un_anio_cop_kg
-        FROM precio a LEFT JOIN precio h ON h.producto = a.producto AND h.fecha = a.fecha - INTERVAL '1 year'
-        WHERE a.fecha = (SELECT MAX(fecha) FROM precio) ORDER BY a.mercados DESC, a.producto LIMIT 10`, [nombre]);
+      const filas = await preciosDelMes(nombre);
       return filas.length
         ? { precios: filas, nota: "Precio al que se vende en las centrales de abastos (SIPSA, DANE). No es lo que recibe quien produce en la finca." }
         : sinDatos("No hay precios mayoristas para ese cultivo.");
@@ -321,6 +330,13 @@ export const HERRAMIENTAS = [
       if (!clave(args.producto)) return sinDatos("Falta el producto.");
       const filas = await buscarNombre(args.producto, (buscar) => listaPrecios({ buscar, orden: "precio" }), (f) => f.producto.nombre);
       if (!filas.length) {
+        const mensuales = await preciosDelMes(clave(args.producto));
+        if (mensuales.length) {
+          return {
+            precios_del_mes: mensuales,
+            nota: `Ese producto no está entre los que el DANE reporta cada día: es el promedio del mes, no el precio de hoy. Dilo y menciona el mes. No hay pronóstico de este precio. ${NO_ES_DE_LA_FINCA}`,
+          };
+        }
         /* «Tomate chonto» no está, pero sí «Tomate»: se ofrece en lugar de decir solo que no. */
         const parecidas = await buscarNombre(clave(args.producto).split(" ")[0], (buscar) => listaPrecios({ buscar }), (f) => f.producto.nombre);
         const nombres = [...new Set(parecidas.map((f) => f.producto.nombre))];

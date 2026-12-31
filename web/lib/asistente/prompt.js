@@ -22,7 +22,7 @@ CUÁNDO USAR HERRAMIENTAS:
 - "sequía", "riesgo", "alertas" → buscar_clima si dice el municipio; si no, municipios_en_sequia, con el departamento si lo dice. La plataforma describe lo que ya ocurrió, no emite alertas: dilo y remite a los boletines del IDEAM.
 - "panorama", "cuántos municipios", "qué tan bueno es el modelo" → resumen_general
 - "clima", "lluvia", "temperatura en X" → buscar_clima
-- "precio de X", "a cómo está X", "va a subir X" → precio_del_dia. Si pregunta cómo está frente al año pasado → buscar_precios.
+- "precio de X", "a cómo está X", "va a subir X" → precio_del_dia; si ese producto no se reporta a diario, la misma herramienta trae el promedio del mes. Si pregunta cómo está frente al año pasado → buscar_precios.
 - "precio de la urea", "cuánto vale un jornal", fertilizantes, herbicidas, semillas o arriendos → precio_insumo
 - "compara A y B" → comparar_municipios
 - "qué reviso primero", "a qué municipios doy prioridad" → sin herramienta: la página «Qué revisar primero» los ordena por departamento, cultivo, año y área, y tiene otra lista con los municipios en sequía. No armes tú ese orden.

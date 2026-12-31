@@ -128,6 +128,12 @@ test("precio_del_dia dice lo mismo que la API, con su fecha y su pronóstico", a
     assert.deepEqual((await herramienta("precio_del_dia", { producto: "papa parda", mercado })).precios?.map((p) => p.departamento), [departamento], mercado);
   }
   assert.ok((await herramienta("precio_del_dia", { producto: "papa parda", mercado: "Valle del Cauca" })).precios.length);
+  for (const mercado of ["mercado de Cali", "Cali, Colombia"]) assert.equal((await herramienta("precio_del_dia", { producto: "papa parda", mercado })).precios.length, 1, mercado);
+  assert.equal((await herramienta("precio_del_dia", { producto: "papa parda", mercado: "Colombia" })).precios.length, filas.length, "todo el país");
+  /* El maíz no se reporta a diario: sale el del mes, y se dice. */
+  const maiz = await herramienta("precio_del_dia", { producto: "maíz" });
+  assert.deepEqual(maiz.precios_del_mes.map((p) => [p.producto, p.mes]), [["Maíz amarillo", "2026-11"]]);
+  assert.match(maiz.nota, /es el promedio del mes, no el precio de hoy/);
   const parecido = await herramienta("precio_del_dia", { producto: "papa sabanera" });
   assert.ok(parecido.sin_datos && parecido.productos_parecidos.includes("Papa parda"));
   const lejos = await herramienta("precio_del_dia", { producto: "papa", mercado: "Leticia" });
