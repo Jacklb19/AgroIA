@@ -653,21 +653,19 @@ test("una dirección que no existe responde 404 con la página de Alpa, también
   }
 });
 
-test("el tablero se carga solo al pedirlo y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
+test("el tablero se carga solo en una pantalla ancha y, sin dirección, la página dice que está en preparación", { skip: omitir }, async () => {
   const p = await abrir("datos", "/datos?vista=tablero");
   const panel = "[role=tabpanel]:not([hidden])";
-  const marcos = () => p.evaluar(() => [...document.querySelectorAll("iframe")].map((m) => m.src));
+  const marcos = (pagina) => pagina.evaluar(() => [...document.querySelectorAll("iframe")].map((m) => m.src));
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".tablero-paginas h3")].map((h) => h.innerText)), TABLERO.paginas.map((x) => x.nombre));
-  assert.deepEqual(await marcos(), []);
   if (TABLERO.url) {
     assert.ok(TABLERO.url.startsWith("https://app.powerbi.com/"), "la política de contenido solo deja incrustar páginas de Power BI");
-    assert.equal(await p.evaluar(() => document.querySelector(".tablero-acciones a").href), TABLERO.url);
-    await pulsar(p, `${panel} button`, "Cargar el informe aquí");
-    assert.deepEqual(await marcos(), [TABLERO.url]);
-    assert.equal(await p.evaluar(() => document.activeElement.innerText.trim()), "Abrir en otra pestaña", "el foco no debe perderse con el botón");
+    const aparte = (pagina) => pagina.evaluar(() => { const a = document.querySelector(".tablero-head a"); return [a.innerText.trim(), a.href, a.target]; });
+    assert.deepEqual(await aparte(p), ["Abrir en otra pestaña", TABLERO.url, "_blank"]);
+    assert.deepEqual(await marcos(p), [TABLERO.url]);
     const t = await abrir("datos", "/datos?vista=tablero", { ancho: 375, alto: 812 });
-    assert.deepEqual(await t.evaluar(() => [...document.querySelectorAll(".tablero-acciones > *")].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim())),
-      ["Abrir en otra pestaña"], "en el teléfono no se ofrece incrustarlo: no se alcanza a leer");
+    assert.deepEqual(await marcos(t), [], "en el teléfono vertical no se carga: no se alcanza a leer");
+    assert.deepEqual(await aparte(t), ["Abrir en otra pestaña", TABLERO.url, "_blank"]);
     await t.cerrar();
   } else {
     assert.match(await texto(p, panel), /Lo estamos preparando[\s\S]*Qué va a traer/);

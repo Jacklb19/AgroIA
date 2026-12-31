@@ -656,8 +656,8 @@ a:hover .arrow, button:hover .arrow { transform: translateX(3px); }
 .tablero { padding: 24px; }
 .tablero h2, .tablero-titulo { font-size: 18px; font-weight: 700; letter-spacing: -0.016em; }
 .tablero .body-text { margin-top: 6px; max-width: 720px; }
-.tablero-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.tablero-acciones > * { min-height: 44px; }
+.tablero-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.tablero-head .btn-outline { min-height: 44px; }
 .tablero-telefono { display: none; }
 .tablero-marco { position: relative; aspect-ratio: 16 / 9; margin-top: 18px; overflow: hidden; border: 1px solid var(--ink-200); border-radius: var(--radius); background: var(--ink-50); }
 .tablero-marco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
@@ -1234,8 +1234,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visibl
   .card-head > .link-arrow { margin: 0; }
   .tablero { padding: 18px; }
   .tablero-telefono { display: block; margin-top: 10px; font-size: 13px; color: var(--ink-600); }
-  .tablero-acciones .btn-primary { display: none; }     /* a este ancho el informe incrustado no se alcanza a leer */
-  .tablero-acciones .btn-outline { background: var(--green-600); border-color: var(--green-600); color: white; }
+  .tablero-marco { display: none; }     /* a este ancho el informe no se alcanza a leer */
+  .tablero-head .btn-outline { background: var(--green-600); border-color: var(--green-600); color: white; }
   .tablero-paginas { grid-template-columns: minmax(0, 1fr); }
   .precio-cambios { gap: 8px; }
   .precio-cambios > div { padding: 10px; }

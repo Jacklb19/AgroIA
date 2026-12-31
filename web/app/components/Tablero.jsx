@@ -1,39 +1,39 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { TABLERO } from "./tableros";
 
 const TARDA_MS = 15_000;
 
-/* El informe pesa y viene de otro sitio: se carga solo cuando se pide, y siempre se puede abrir aparte. */
+/* El informe se carga solo al abrir la pestaña. En un teléfono vertical no se carga, porque no se alcanza a leer: queda el
+   enlace, y aparece al girarlo. */
 function Informe({ url }) {
-  const [abierto, setAbierto] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [estado, setEstado] = useState("cargando");     // "cargando" → "tarda" → "listo"
-  const enlace = useRef(null);
   useEffect(() => {
-    if (!abierto) return;
-    enlace.current.focus();     // el botón que tenía el foco desaparece al abrir
+    const ancha = window.matchMedia("(min-width: 641px)");
+    const revisar = () => { if (ancha.matches) setVisible(true); };
+    revisar();
+    ancha.addEventListener("change", revisar);
+    return () => ancha.removeEventListener("change", revisar);
+  }, []);
+  useEffect(() => {
+    if (!visible) return;
     const espera = setTimeout(() => setEstado((e) => (e === "listo" ? e : "tarda")), TARDA_MS);
     return () => clearTimeout(espera);
-  }, [abierto]);
+  }, [visible]);
   return (
     <>
-      <div className="tablero-acciones">
-        {!abierto && <button type="button" className="btn-primary" onClick={() => setAbierto(true)}><Icon.play /> Cargar el informe aquí</button>}
-        <a ref={enlace} href={url} target="_blank" rel="noopener noreferrer" className="btn-outline"><Icon.maximize /> Abrir en otra pestaña</a>
+      <p className="tablero-telefono">Gira el teléfono para verlo aquí: el informe se lee mejor con la pantalla horizontal.</p>
+      <div className="tablero-marco">
+        {estado !== "listo" && (
+          <div className="tablero-espera" role="status">
+            <div className="lupa spin"><Icon.refresh size={24} /></div>
+            {estado === "tarda" ? "Está tardando más de lo normal. Prueba a abrirlo en otra pestaña." : "Cargando el informe de Power BI…"}
+          </div>
+        )}
+        {visible && <iframe title="Informe de Alpa en Power BI" className={estado === "listo" ? "" : "cargando"} src={url} allowFullScreen onLoad={() => setEstado("listo")} />}
       </div>
-      <p className="tablero-telefono">Gira el teléfono: el informe se lee mejor con la pantalla horizontal.</p>
-      {abierto && (
-        <div className="tablero-marco">
-          {estado !== "listo" && (
-            <div className="tablero-espera" role="status">
-              <div className="lupa spin"><Icon.refresh size={24} /></div>
-              {estado === "tarda" ? "Está tardando más de lo normal. Prueba a abrirlo en otra pestaña." : "Cargando el informe de Power BI…"}
-            </div>
-          )}
-          <iframe title="Informe de Alpa en Power BI" className={estado === "listo" ? "" : "cargando"} src={url} allowFullScreen onLoad={() => setEstado("listo")} />
-        </div>
-      )}
     </>
   );
 }
@@ -43,7 +43,10 @@ export default function Tablero() {
   return (
     <div className="fade-in">
       <div className="card tablero">
-        <h2>Informe interactivo en Power BI</h2>
+        <div className="tablero-head">
+          <h2>Informe interactivo en Power BI</h2>
+          {url && <a href={url} target="_blank" rel="noopener noreferrer" className="btn-outline"><Icon.maximize /> Abrir en otra pestaña</a>}
+        </div>
         <p className="body-text">
           {url
             ? "Los datos de Alpa en un solo informe, para filtrar y cruzar por tu cuenta. Se cambia de página con el menú de la izquierda."
