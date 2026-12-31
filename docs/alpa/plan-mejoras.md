@@ -5,10 +5,10 @@ Aprobado por Steven el 30 de diciembre de 2026. Se empieza el 31 de diciembre a 
 ## Cómo se trabaja
 
 1. **Traer lo que haya hecho el equipo:** `git fetch --all --prune`, revisar `main`, el PR 19 (comentarios incluidos) y las ramas nuevas, y unir en `alpa/integracion` lo que corresponda. Los PR de Dependabot se revisan aparte: casi todos parten de versiones que esta rama ya superó.
-2. **Traer los datos nuevos:** `python run_prices.py` y, si salió algo, `python run_pipeline.py`. Después `python -m validate.auditar_nulos`.
+2. **Traer los datos nuevos:** `python run_prices.py` y, si salió algo, `python run_pipeline.py`. Después `python -m validate.auditar_nulos`. Desde el 30 de diciembre la página lee de Supabase: los datos nuevos y las migraciones también van allí, conectando el ETL a esa base (`load.subir` solo sirve para una base vacía).
 3. **Un bloque a la vez:** código, prueba nueva, pruebas completas, commit, subida y GitHub en verde.
 4. **Una revisión independiente por bloque.** Se corrige y se repite hasta que no queden fallos.
-5. **Publicar** en Vercel (`docs/alpa/vercel.md`), correr `npm run test:api` contra la página y mirarla en escritorio y en teléfono.
+5. **Publicar** en Vercel sin las opciones `DB_COPIA` (`docs/alpa/vercel.md`), correr `npm run test:api` contra la página y mirarla en escritorio y en teléfono.
 6. `main` solo cambia por PR, y lo fusiona el equipo.
 
 ## Orden
@@ -77,10 +77,10 @@ Primero lo que más se nota en una demostración del concurso.
 
 | Qué | Quién |
 |---|---|
-| `NUBE_DB_PASSWORD` y `ALPA_WEB_PASSWORD` en `.env`; después `DB_*` en Vercel | Steven |
+| Cambiar la contraseña de la base en Supabase por una larga y ponerla en `NUBE_DB_PASSWORD` | Steven |
 | Clave del asistente en Vercel, y volver a publicar | Steven |
 | Secretos de GitHub para las cargas programadas | Steven o quien administre el repositorio |
-| Fusionar el PR 19, después de cargar la base nueva | Equipo |
+| Fusionar el PR 19 (la base nueva ya está cargada) | Equipo |
 | Validar la regla de revisión | Personal técnico del piloto |
 | Licencia del repositorio y qué hacer con las conversaciones antiguas | Equipo |
 | Cuenta y pago de Huawei Cloud | Equipo |
