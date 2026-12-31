@@ -222,3 +222,7 @@ infra/ecs/rds-ca.pem
 web/public/datos/
 powerbi/**/.pbi/
 *.pbix
+
+# Rediseño: notas de trabajo y la maqueta armada, que se rehace con arte/relieve/preparar.py
+.taste-skill/
+arte/relieve/maqueta.npz
