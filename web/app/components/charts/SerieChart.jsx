@@ -56,11 +56,11 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" strokeDasharray="2 4" />
-            <text x={pad.l - 8} y={y(v) + 3} fontSize="10.5" fill="#6b7280" textAnchor="end">{fmtNum(v, decimales)}</text>
+            <text x={pad.l - 8} y={y(v) + 3} fontSize="13" fill="#6b7280" textAnchor="end">{fmtNum(v, decimales)}</text>
           </g>
         ))}
         {data.map((r, i) => (w > 420 || (hasta - r.anio) % 2 === 0) && (
-          <text key={r.anio} x={x(i)} y={h - 9} fontSize="10.5" fill={r.pronostico != null ? "#1e4d7b" : "#6b7280"} textAnchor="middle" fontWeight={r.pronostico != null ? 600 : 400}>{r.anio}</text>
+          <text key={r.anio} x={x(i)} y={h - 9} fontSize="13" fill={r.pronostico != null ? "#1e4d7b" : "#6b7280"} textAnchor="middle" fontWeight={r.pronostico != null ? 600 : 400}>{r.anio}</text>
         ))}
         {banda && <polygon points={banda} fill="#1e4d7b" opacity="0.08" stroke="#1e4d7b" strokeOpacity="0.25" strokeDasharray="3 3" />}
         {unir && <path d={unir} stroke="#1e4d7b" strokeWidth="2" strokeDasharray="5 4" fill="none" />}

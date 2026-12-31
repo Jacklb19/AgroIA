@@ -313,12 +313,12 @@ export default function PageAsistente({ disponible }) {
   return (
     <section className="section page-top">
       <div className="container">
-        <Cabeza foto="dos" title={disponible ? "Pregunta como le preguntarías a un asesor" : "Pronto podrás preguntar como a un asesor"}>
+        <Cabeza foto="dos" title={disponible ? "Pregúntale a los datos" : "Pronto podrás preguntar"}>
           {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, precios del día, insumos, sequía, clima o los cultivos de un municipio. El asistente
           consulta los datos de la plataforma y responde en lenguaje sencillo.
         </Cabeza>
 
-        <div className="chat-layout">
+        <div className={`chat-layout ${disponible ? "" : "inactivo"}`}>
           <aside className="chat-sidebar">
             <div className="chat-sidebar-card">
               <h2 className="cs-title"><Icon.sparkles size={14} /> Qué puede hacer</h2>

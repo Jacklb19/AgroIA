@@ -35,18 +35,18 @@ function IndiceChart({ serie }) {
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" strokeDasharray="2 4" />
-            <text x={pad.l - 8} y={y(v) + 3} fontSize="10.5" fill="#6b7280" textAnchor="end">{v}</text>
+            <text x={pad.l - 8} y={y(v) + 3} fontSize="13" fill="#6b7280" textAnchor="end">{v}</text>
           </g>
         ))}
         {serie.map((d, i) => d.mes === 1 && (w > 500 || serie.length < 48 || d.anio % 2 === 0) && (
-          <text key={d.periodo} x={x(i)} y={h - 8} fontSize="10.5" fill="#6b7280" textAnchor="middle">{d.anio}</text>
+          <text key={d.periodo} x={x(i)} y={h - 8} fontSize="13" fill="#6b7280" textAnchor="middle">{d.anio}</text>
         ))}
         <path d={path("agroquimicos")} stroke="#1e4d7b" strokeWidth="2" strokeDasharray="6 3" fill="none" />
         <path d={path("fertilizantes")} stroke="#d97706" strokeWidth="2.5" fill="none" />
         {maximo != null && (
           <>
             <circle cx={x(pico)} cy={y(maximo)} r="4.5" fill="#d97706" stroke="white" strokeWidth="1.5" />
-            <text x={Math.max(mitad, Math.min(x(pico), w - mitad))} y={y(maximo) - 10} fontSize="11" fontWeight="600" fill="#b45309" textAnchor="middle">
+            <text x={Math.max(mitad, Math.min(x(pico), w - mitad))} y={y(maximo) - 10} fontSize="13" fontWeight="600" fill="#b45309" textAnchor="middle">
               Máximo: {fmtNum(maximo, 0)} ({meses[pico]})
             </text>
           </>

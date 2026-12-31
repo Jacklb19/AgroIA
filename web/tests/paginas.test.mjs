@@ -709,28 +709,31 @@ test("Inicio muestra lo que más cambió de precio y, sin precios, no deja un hu
   }
 });
 
-test("el mapa de Inicio abre en sequía, con su mes, y se puede ver el pronóstico", { skip: omitir }, async () => {
-  /* Respuesta fija: las pruebas de la API cambian la lluvia de esta misma base mientras corren. */
-  const punto = (municipio, lon, lat, spi_3, nivel) => ({ municipio, departamento: "Prueba", lon, lat, spi_3, nivel });
-  const mapa = {
-    fromDB: true, anio: 2026, puntos: [{ municipio: "Uno", departamento: "Prueba", lat: 4, lon: -74, cambio: 1, cultivos: 2, tendencia: "estable" }],
-    resumen: { sube: 0, estable: 1, baja: 0, total: 1 },
+/* Respuesta fija: las pruebas de la API cambian la lluvia de esta misma base mientras corren. */
+const MAPA = (() => {
+  const punto = (id, municipio, lon, lat, spi_3, nivel) => ({ id, municipio, departamento: "Prueba", lon, lat, spi_3, nivel });
+  const pronostico = (id, municipio, cultivos, bajan, suben) => ({ id, municipio, departamento: "Prueba", lat: 4, lon: -74, cambio: 0, cultivos, bajan, suben, tendencia: "estable" });
+  return {
+    fromDB: true, anio: 2026, resumen: { sube: 0, estable: 3, baja: 0, total: 3 },
+    puntos: [pronostico("00001", "Uno", 2, 0, 0), pronostico("00002", "Dos Ríos", 9, 2, 1), pronostico("00003", "Dos Quebradas", 1, 0, 1)],
     sequia: { anio: 2026, mes: 11, resumen: { extrema: 2, sequia: 1, normal: 1, lluvia: 0, total: 4 },
-      puntos: [punto("San Andrés", -81.71, 12.58, -2.2, "extrema"), punto("Providencia", -81.37, 13.35, -2.24, "extrema"), punto("Dos", -74, 5, -1, "sequia"), punto("Tres", -75, 6, 0, "normal")] },
+      puntos: [punto("88001", "San Andrés", -81.71, 12.58, -2.2, "extrema"), punto("88564", "Providencia", -81.37, 13.35, -2.24, "extrema"),
+        punto("00002", "Dos Ríos", -74, 5, -1, "sequia"), punto("00003", "Dos Quebradas", -75, 6, 0, "normal")] },
   };
-  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": mapa } });
+})();
+
+test("el mapa de Inicio abre en sequía, con su mes, y el pronóstico dice dónde bajan cultivos", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA } });
   assert.match(await texto(p, "#mapa-sequia"), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
-  assert.match(await p.evaluar(() => document.querySelector("#maqueta").getAttribute("aria-label")), /lluvia de 4 municipios en noviembre de 2026/);
-  await escribir(p, "#buscar-municipio", "providencia, prueba");
-  assert.match(await texto(p, ".buscar-municipio [role=status]"), /^Providencia, Prueba\. Tiene sequía extrema \(SPI-3 de −2,24\)\. No tiene pronóstico de cosecha/);
-  await escribir(p, "#buscar-municipio", "zzz");
-  assert.match(await texto(p, ".buscar-municipio [role=status]"), /^No hay un municipio con ese nombre/);
+  const nombre = () => p.evaluar(() => document.querySelector("#maqueta").getAttribute("aria-label"));
+  assert.match(await nombre(), /lluvia de 4 municipios en noviembre de 2026/);
   const marcas = () => p.evaluar(() => [...document.querySelectorAll(".hero-panel .stack-legend i")]
     .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]));
   assert.deepEqual(await marcas(), Array(4).fill([true, true]), "las marcas de la leyenda son pequeñas y tienen color");
   await pulsar(p, "#mapa-pronostico-tab");
   assert.deepEqual(await marcas(), Array(3).fill([true, true]));
-  assert.match(await texto(p, "#mapa-pronostico"), /^Pronóstico de cosecha 2026[\s\S]*Estable/);
+  assert.match(await texto(p, "#mapa-pronostico"), /^Pronóstico de cosecha 2026[\s\S]*Algún cultivo baja\s+1[\s\S]*Sin cambios claros\s+1[\s\S]*En 1 municipio de 3 bajaría al menos un cultivo/);
+  assert.match(await nombre(), /3 municipios: en 1 bajaría/);
   await revisar(p, "Inicio con el pronóstico");
   await p.cerrar();
   const v = await abrir("vacia", "/");
@@ -739,6 +742,60 @@ test("el mapa de Inicio abre en sequía, con su mes, y se puede ver el pronósti
   const c = await abrir("caida", "/");
   assert.match(await texto(c, "#mapa-sequia"), /El mapa no está disponible/);
   await c.cerrar();
+});
+
+test("el buscador de Inicio nunca deja a la vista otro municipio", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA } });
+  const respuesta = () => texto(p, ".buscar-municipio [role=status]");
+  const opciones = () => p.evaluar(() => [...document.querySelectorAll(".buscar-municipio li")].map((e) => e.innerText));
+  const senalado = () => p.evaluar(async () => { await new Promise((r) => setTimeout(r, 120)); const e = document.querySelector(".rotulo"); return e.hidden ? null : e.innerText.split("\n")[0]; });
+  await escribir(p, "#buscar-municipio", "providencia, prueba");
+  assert.match(await respuesta(), /^Providencia, Prueba\. Tiene sequía extrema \(SPI-3 de −2,24\)\. No tiene pronóstico de cosecha/);
+  await escribir(p, "#buscar-municipio", "dos");
+  assert.deepEqual([await respuesta(), await opciones(), await senalado()], ["¿Cuál de estos?", ["Dos Quebradas, Prueba", "Dos Ríos, Prueba"], null]);
+  await pulsar(p, ".buscar-municipio li button", "Dos Ríos");
+  assert.match(await respuesta(), /^Dos Ríos, Prueba\. Tiene sequía moderada o severa \(SPI-3 de −1,00\)\. En 2026, de sus 9 cultivos, 2 bajarían y 1 subiría más de 3 %\./);
+  assert.deepEqual(await opciones(), []);
+  await escribir(p, "#buscar-municipio", "dos");
+  await p.evaluar(() => document.querySelector(".buscar-municipio").requestSubmit());
+  await p.reposo();
+  assert.match(await respuesta(), /^Dos Quebradas, Prueba\./, "Entrar elige el primero de la lista");
+  await escribir(p, "#buscar-municipio", "zzz");
+  assert.deepEqual([await respuesta(), await senalado()], ["No hay un municipio con ese nombre en los datos.", null]);
+  await p.cerrar();
+});
+
+test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros que no se ven", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA } });     // el navegador de pruebas pide menos movimiento
+  const cuadros = await p.evaluar(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
+    return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /relieve\/(vuelo|vuelo-alto|mazorca)\//.test(r));
+  });
+  assert.ok(cuadros.every((r) => r.endsWith("/000.webp")), cuadros.join());
+  const visibles = await p.evaluar(() => [...document.querySelectorAll(".vuelo-paradas li, .pasos li p")].map((e) => getComputedStyle(e).opacity));
+  assert.deepEqual(visibles, Array(6).fill("1"), "todo se lee sin moverse");
+  await p.cerrar();
+});
+
+test("con el teclado se llega al pronóstico del final del vuelo y se ve", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { movimientoReducido: false });
+  const { opacidad, dentro } = await p.evaluar(async () => {
+    const enlace = document.querySelector(".vuelo-paradas a");
+    enlace.focus();
+    await new Promise((r) => setTimeout(r, 1200));
+    const { top, bottom } = enlace.getBoundingClientRect();
+    return { opacidad: getComputedStyle(enlace.closest("li")).opacity, dentro: top >= 0 && bottom <= innerHeight };
+  });
+  assert.deepEqual([opacidad, dentro], ["1", true]);
+  await p.cerrar();
+});
+
+test("en el teléfono acostado se llega a todo el menú", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { ancho: 740, alto: 360 });
+  await pulsar(p, ".nav-hamburger");
+  const abajo = await p.evaluar(() => { const e = [...document.querySelectorAll(".nav-mobile a")].at(-1); e.scrollIntoView(); return e.getBoundingClientRect().bottom; });
+  assert.ok(abajo <= 360, `el último enlace termina en ${abajo}`);
+  await p.cerrar();
 });
 
 test("Inicio muestra el video solo si está publicado y, si no se puede reproducir, lo dice", { skip: omitir }, async () => {

@@ -1,39 +1,57 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { TIPOS, ajusteEntre, camaraEn, masCercano, ordenDeCarga } from "@/lib/maqueta";
 
 export const nombreDeCuadro = (i) => `${String(i).padStart(3, "0")}.webp`;
 
-/* Verdadero si la persona pidió menos movimiento. En el servidor y en el primer dibujo es `true`: el movimiento se suma. */
-export function useQuieto() {
-  const [quieto, setQuieto] = useState(true);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const leer = () => setQuieto(media.matches);
-    leer();
-    media.addEventListener("change", leer);
-    return () => media.removeEventListener("change", leer);
-  }, []);
-  return quieto;
-}
+const MENOS_MOVIMIENTO = "(prefers-reduced-motion: reduce)";
+const alCambiar = (avisar) => {
+  const media = window.matchMedia(MENOS_MOVIMIENTO);
+  media.addEventListener("change", avisar);
+  return () => media.removeEventListener("change", avisar);
+};
+
+/* Verdadero si la persona pidió menos movimiento. En el servidor todavía no se sabe y es `null`: nada se mueve ni se pide. */
+export const useQuieto = () => useSyncExternalStore(alCambiar, () => window.matchMedia(MENOS_MOVIMIENTO).matches, () => null);
 
 /* Una imagen 3D hecha de cuadros sobre un <canvas>. Con las cámaras `m`, la imagen se ajusta a los puntos intermedios.
    `pintar(ctx, camara, caja)` dibuja encima; `caja` dice dónde quedó la imagen. Los cuadros se piden al acercarse a la
-   pantalla. Devuelve `ir(cuadro)`, que acepta decimales. */
-export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", pintar }) {
-  const estado = useRef({ cuadro: 0, dibujar: () => {} });
+   pantalla: primero los de `rango` y el resto si hace falta; con `fijo`, solo el primero. Devuelve `ir(cuadro)`, que acepta
+   decimales. */
+export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", desde = 0, hasta = total - 1, fijo = false, pintar }) {
+  const estado = useRef({ cuadro: desde, dibujar: () => {} });
   const encima = useRef(pintar);
   encima.current = pintar;
 
   useEffect(() => {
+    if (fijo === null) return;
     const canvas = lienzo.current;
     const ctx = canvas.getContext("2d");
     const cargados = new Array(total);
-    let pendiente = 0, cerrado = false;
+    let pendiente = 0, cerrado = false, cargando = 0;
+
+    /* En el teléfono, o con ahorro de datos, basta la mitad de los cuadros: el ajuste cubre los de en medio. */
+    const ligera = window.innerWidth < 700 || navigator.connection?.saveData;
+    const todos = fijo ? [0] : ordenDeCarga(total).filter((i) => !ligera || i % 2 === 0);
+    const orden = todos.filter((i) => i >= desde && i <= hasta), resto = todos.filter((i) => i < desde || i > hasta);
+    const cargar = async () => {
+      cargando++;
+      while (!cerrado && orden.length) {
+        const i = orden.shift();
+        const imagen = new Image();
+        imagen.src = `${ruta}/${nombreDeCuadro(i)}`;
+        try { await imagen.decode(); } catch { continue; }
+        cargados[i] = imagen;
+        if (!cerrado) pedirDibujo();
+      }
+      cargando--;
+    };
+    const pedirCuadros = () => { while (cargando < 4 && orden.length) cargar(); };
 
     const dibujar = () => {
       pendiente = 0;
       const pedido = Math.min(total - 1, Math.max(0, estado.current.cuadro));
+      if (resto.length && (pedido < desde || pedido > hasta)) { orden.push(...resto.splice(0)); pedirCuadros(); }
       const k = masCercano(cargados, Math.round(pedido));
       const { width: W, height: H } = canvas;
       if (k < 0 || !W || !H) return;
@@ -52,36 +70,24 @@ export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", pinta
     const pedirDibujo = () => { pendiente ||= requestAnimationFrame(dibujar); };
     estado.current.dibujar = pedirDibujo;
 
+    /* Cambiar el tamaño borra el lienzo: se vuelve a dibujar enseguida, sin esperar al siguiente cuadro. */
     const medir = new ResizeObserver(() => {
       const densidad = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(canvas.clientWidth * densidad);
       canvas.height = Math.round(canvas.clientHeight * densidad);
-      pedirDibujo();
+      dibujar();
     });
     medir.observe(canvas);
 
-    /* En el teléfono, o con ahorro de datos, basta la mitad de los cuadros: el ajuste cubre los de en medio. */
-    const ligera = m && (canvas.clientWidth < 700 || navigator.connection?.saveData);
-    const orden = ordenDeCarga(total).filter((i) => !ligera || i % 2 === 0);
-    const cargar = async () => {
-      while (!cerrado && orden.length) {
-        const i = orden.shift();
-        const imagen = new Image();
-        imagen.src = `${ruta}/${nombreDeCuadro(i)}`;
-        try { await imagen.decode(); } catch { continue; }
-        cargados[i] = imagen;
-        if (!cerrado) pedirDibujo();
-      }
-    };
     const cerca = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       cerca.disconnect();
-      for (let n = 0; n < 4; n++) cargar();
-    }, { rootMargin: "160% 0px" });
+      pedirCuadros();
+    }, { rootMargin: "60% 0px" });
     cerca.observe(canvas);
 
     return () => { cerrado = true; cancelAnimationFrame(pendiente); medir.disconnect(); cerca.disconnect(); };
-  }, [lienzo, ruta, total, m, encaje]);
+  }, [lienzo, ruta, total, m, encaje, desde, hasta, fijo]);
 
   /* Los datos que van encima pueden cambiar sin que cambie el cuadro. */
   useEffect(() => estado.current.dibujar());
@@ -93,11 +99,13 @@ export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", pinta
   return ir.current;
 }
 
-/* Llama a `alAvanzar(0..1)` con la parte recorrida de un bloque alto cuyo contenido queda fijo en la pantalla. */
-export function useAvance(bloque, alAvanzar) {
+/* Llama a `alAvanzar(0..1)` con la parte recorrida de un bloque alto cuyo contenido queda fijo en la pantalla. Si la persona
+   pidió menos movimiento, no sigue la página. */
+export function useAvance(bloque, alAvanzar, quieto) {
   const llamar = useRef(alAvanzar);
   llamar.current = alAvanzar;
   useEffect(() => {
+    if (quieto !== false) return;
     let pendiente = 0;
     const medir = () => {
       pendiente = 0;
@@ -109,20 +117,30 @@ export function useAvance(bloque, alAvanzar) {
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
     return () => { cancelAnimationFrame(pendiente); window.removeEventListener("scroll", pedir); window.removeEventListener("resize", pedir); };
-  }, [bloque]);
+  }, [bloque, quieto]);
 }
 
-/* Dibuja la marca de un tipo de punto en el lienzo. */
-export function marcar(ctx, tipo, x, y, r) {
+const TRAZOS = {
+  circulo: (ctx, x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 2 * Math.PI); },
+  rombo: (ctx, x, y, r) => { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); },
+  arriba: (ctx, x, y, r) => { ctx.moveTo(x, y - r); ctx.lineTo(x - r, y + r * 0.75); ctx.lineTo(x + r, y + r * 0.75); ctx.closePath(); },
+  abajo: (ctx, x, y, r) => { ctx.moveTo(x, y + r); ctx.lineTo(x - r, y - r * 0.75); ctx.lineTo(x + r, y - r * 0.75); ctx.closePath(); },
+};
+
+/* Dibuja de una vez todas las marcas de un tipo de punto: `lugares` trae las posiciones [x, y] en el lienzo. */
+export function marcar(ctx, tipo, lugares, r) {
   const { color, forma } = TIPOS[tipo];
   ctx.beginPath();
-  if (forma === "circulo") ctx.arc(x, y, r, 0, 2 * Math.PI);
-  else if (forma === "rombo") { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); }
-  else {
-    const k = forma === "arriba" ? -r : r;
-    ctx.moveTo(x, y + k); ctx.lineTo(x - r, y - k * 0.75); ctx.lineTo(x + r, y - k * 0.75);
-  }
-  ctx.closePath();
+  for (const [x, y] of lugares) TRAZOS[forma](ctx, x, y, r);
   ctx.fillStyle = color;
   ctx.fill();
+}
+
+/* El aro blanco que señala un municipio. */
+export function rodear(ctx, x, y, r, grosor) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.lineWidth = grosor;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
 }

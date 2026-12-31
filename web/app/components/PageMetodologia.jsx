@@ -1,6 +1,6 @@
 "use client";
 import LluviaEnso from "./charts/LluviaEnso";
-import { CITA, DOCS_URL, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
+import { CITA, DOCS_URL, FOTOS, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
@@ -316,23 +316,59 @@ export default function PageMetodologia() {
         </div>
       </section>
 
+      {/* ── El relieve de Inicio y las fotos ─────────────────── */}
+      <section id="relieve" className="section section-gray">
+        <div className="container">
+          <SectionHead title="El relieve y las fotos">
+            La maqueta de Inicio se hizo con altitudes medidas por la NASA (SRTM). Es una ilustración: no entra en el pronóstico.
+          </SectionHead>
+          <div className="lluvia-grid">
+            <div>
+              <h3 className="sub-title">Qué es exacto y qué no</h3>
+              <p className="body-text">
+                La altura está exagerada 22 veces para que se vea. En tierra baja, el color del suelo sale de la lluvia habitual; con la altura pasa a
+                páramo, roca y nieve. Los municipios van en su sitio y con los datos del día.
+              </p>
+              <h3 className="sub-title spaced">Las islas</h3>
+              <p className="body-text">
+                San Andrés y Providencia están a unos 700 km de la costa. En la maqueta van cerca y ampliadas, con su contorno real pero con el
+                relieve y el color aproximados.
+              </p>
+              <h3 className="sub-title spaced">La imagen hecha con inteligencia artificial</h3>
+              <p className="body-text">
+                Es una sola: el valle donde termina el recorrido de Inicio. Se hizo a partir de este relieve y la página lo dice sobre la imagen.
+              </p>
+            </div>
+            <div>
+              <h3 className="sub-title">Fotos</h3>
+              <p className="body-text">
+                Todas son de Neil Palmer para el Centro Internacional de Agricultura Tropical (CIAT), tomadas en Colombia. Están recortadas y se
+                comparten con la misma licencia, <a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer" className="enlace-serie">CC BY-SA 2.0</a>.
+              </p>
+              <ul className="creditos">
+                {FOTOS.map(([donde, titulo, archivo]) => (
+                  <li key={archivo}><a href={`https://commons.wikimedia.org/wiki/File:${archivo}`} target="_blank" rel="noopener noreferrer" className="enlace-serie">{titulo}</a> <span>{donde}</span></li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── Sostenibilidad + detalle técnico ─────────────────── */}
-      <section className="section section-gray">
+      <section className="section">
         <div className="container">
           <SectionHead title="Hecho para durar más allá del equipo original" />
           <div className="grid-3">
-            <div className="audience-card">
-              <span className="icon-chip"><Icon.code size={18} /></span>
+            <div className="razon">
               <h3>Código público</h3>
               <p>El pipeline de datos, los modelos y esta web están en GitHub, todavía sin una licencia de uso. El pronóstico se reentrena con un solo comando.</p>
             </div>
-            <div className="audience-card">
-              <span className="icon-chip"><Icon.database size={18} /></span>
+            <div className="razon">
               <h3>Solo datos públicos</h3>
               <p>No depende de datos privados. Cualquier entidad puede descargarlos si cita las fuentes y respeta sus licencias.</p>
             </div>
-            <div className="audience-card">
-              <span className="icon-chip"><Icon.layers size={18} /></span>
+            <div className="razon">
               <h3>Bajo costo de operación</h3>
               <p>El modelo se entrena en un computador común y la web corre en servicios pequeños en la nube.</p>
             </div>

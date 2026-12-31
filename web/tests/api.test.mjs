@@ -242,6 +242,17 @@ test("el mapa cuenta la sequía del último mes en todos los municipios, igual q
   }
 });
 
+test("el mapa cuenta cuántos cultivos bajan o suben en cada municipio, igual que SQL", async () => {
+  const { puntos } = (await pedir("/api/mapa")).cuerpo;
+  const filas = await consultar(`
+    SELECT TRIM(id_municipio) AS id, COUNT(*)::int AS cultivos, COUNT(*) FILTER (WHERE razon < 0.97)::int AS bajan, COUNT(*) FILTER (WHERE razon > 1.03)::int AS suben
+    FROM (SELECT p.id_municipio, p.rendimiento_predicho / p.referencia_t_ha AS razon FROM pred_pronostico p JOIN model_version v USING (id_version)
+          WHERE v.nombre_modelo = 'xgboost_pronostico' AND v.activo AND p.tipo = 'pronostico' AND p.escenario = 'Neutral' AND p.anio = 2026 AND p.referencia_t_ha > 0) x
+    GROUP BY 1 ORDER BY 1`);
+  const conteo = ({ id, cultivos, bajan, suben }) => ({ id, cultivos, bajan, suben });
+  assert.deepEqual(puntos.map(conteo).sort((a, b) => a.id.localeCompare(b.id)), filas.map(conteo));
+});
+
 test("el resumen dice qué departamentos no tienen ningún pronóstico", async () => {
   const { municipios_sin_pronostico, departamentos_sin_pronostico } = (await pedir("/api/resumen")).cuerpo;
   assert.deepEqual([municipios_sin_pronostico, departamentos_sin_pronostico], [5, ["Valle del Cauca"]]);

@@ -3,9 +3,11 @@ import { consultar } from "@/lib/db";
 import { ANIO_PROXIMO, CAMBIO_ESTABLE_PCT, REFERENCIA, VERSION_ACTIVA, titulo } from "@/lib/modelo";
 import { nivelSequia } from "@/lib/sequia";
 
+const CAMBIO = `p.rendimiento_predicho / ${REFERENCIA} - 1`, ESTABLE = CAMBIO_ESTABLE_PCT / 100;
+
 /* Cambio mediano esperado por municipio en ?anio= (por defecto, el próximo sin dato oficial) frente al último rendimiento
-   que el modelo aceptó, sobre todos los cultivos del municipio. Aparte, en `sequia`, la lluvia del último mes con datos en
-   todos los municipios, tengan pronóstico o no. */
+   que el modelo aceptó, sobre todos los cultivos del municipio, y cuántos de ellos bajan o suben más de CAMBIO_ESTABLE_PCT.
+   Aparte, en `sequia`, la lluvia del último mes con datos en todos los municipios, tengan pronóstico o no. */
 export const GET = ruta("mapa", async (request) => {
   const valor = parametros(request).get("anio");
   const [{ anio, filas, lluvia }] = await consultar(`
@@ -13,8 +15,8 @@ export const GET = ruta("mapa", async (request) => {
     SELECT pedido.anio, (
       SELECT json_agg(x) FROM (
         SELECT m.id_municipio, m.nombre_municipio, m.nombre_departamento, m.latitud_centroide AS lat, m.longitud_centroide AS lon,
-               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY p.rendimiento_predicho / ${REFERENCIA} - 1) AS cambio,
-               COUNT(*) AS cultivos
+               PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${CAMBIO}) AS cambio, COUNT(*) AS cultivos,
+               COUNT(*) FILTER (WHERE ${CAMBIO} < -${ESTABLE}) AS bajan, COUNT(*) FILTER (WHERE ${CAMBIO} > ${ESTABLE}) AS suben
         FROM pred_pronostico p JOIN dim_municipio m ON m.id_municipio = p.id_municipio
         WHERE p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico' AND p.escenario = 'Neutral' AND p.anio = pedido.anio
           AND ${REFERENCIA} > 0 AND m.latitud_centroide IS NOT NULL AND m.longitud_centroide IS NOT NULL
@@ -40,6 +42,8 @@ export const GET = ruta("mapa", async (request) => {
       lon: r.lon,
       cambio,
       cultivos: r.cultivos,
+      bajan: r.bajan,
+      suben: r.suben,
       tendencia: cambio > CAMBIO_ESTABLE_PCT ? "sube" : cambio < -CAMBIO_ESTABLE_PCT ? "baja" : "estable",
     };
   });

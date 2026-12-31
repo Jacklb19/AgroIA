@@ -6,6 +6,7 @@ Tomas: `giro` (la maqueta gira con la mano), `vuelo` y `vuelo-alto` (del país a
 Cada cuadro sale en PNG con transparencia, y `camaras.json` guarda cómo se proyecta un punto de la maqueta en cada uno:
 con eso la página dibuja encima los municipios con sus datos del día.
 """
+import hashlib
 import json
 import math
 import sys
@@ -22,7 +23,7 @@ CUADROS, LADO, MUESTRAS = (int(v) for v in (resto + ["41", "1200", "96"][len(res
 SALIDA = Path(SALIDA)
 
 LON0, LAT0 = -73.6, 4.4         # centro de la maqueta
-ALTO = 1.15 / 5700              # unidades por metro: unas 23 veces la altura real, para que el relieve se lea
+ALTO = 1.15 / 5700              # unidades por metro: 22 veces la altura real, para que el relieve se lea
 FONDO = -0.95                   # hasta dónde baja el corte de tierra
 
 
@@ -277,7 +278,11 @@ def exageracion(t):
 def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     s, camara = escena()
-    camaras = []
+    camaras, registro = [], SALIDA / "camaras.json"
+    # Un cuadro ya dibujado se conserva solo si el relieve, el tamaño y la cámara son los mismos.
+    huella = [hashlib.md5((AQUI / "maqueta.npz").read_bytes()).hexdigest(), LADO, MUESTRAS]
+    antes = json.loads(registro.read_text()) if registro.exists() else {}
+    previas = antes["m"] if antes.get("huella") == huella else []
     for i in range(CUADROS):
         t = i / (CUADROS - 1) if CUADROS > 1 else 0.35
         ancho, alto = toma(camara, t)
@@ -291,13 +296,13 @@ def main():
         m = camara.calc_matrix_camera(bpy.context.evaluated_depsgraph_get(), x=ancho, y=alto) @ camara.matrix_world.inverted() @ Matrix.Diagonal((1, 1, exageracion(t), 1))
         camaras.append([round(m[f][c], 5) for f in (0, 1, 3) for c in range(4)])
         ruta = SALIDA / f"{i:03d}.png"
-        if ruta.exists():
+        if ruta.exists() and previas[i:i + 1] == [camaras[i]]:
             continue
         s.render.filepath = str(ruta)
         inicio = time.time()
         bpy.ops.render.render(write_still=True)
         print(f"cuadro {i} en {time.time() - inicio:.1f} s", flush=True)
-    (SALIDA / "camaras.json").write_text(json.dumps({"lon0": LON0, "lat0": LAT0, "alto": ALTO, "m": camaras}))
+        registro.write_text(json.dumps({"lon0": LON0, "lat0": LAT0, "alto": ALTO, "huella": huella, "m": camaras + previas[i + 1:]}))
 
 
 main()

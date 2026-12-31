@@ -19,6 +19,28 @@ export function ubicar(p, { lon0, lat0, alto, alturas, islas }) {
   return [lon - lon0, lat - lat0, (alturas[p.id] ?? 0) * alto + 0.015];
 }
 
+const llano = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const sinArticulo = (t) => llano(t).replace(/^(el|la|los|las) /, "");
+export const nombreDe = (p) => `${p.municipio}, ${p.departamento}`;
+
+/* Municipios que se llaman como lo que se escribió, con o sin tildes, artículo y departamento: «el espinal», «cali», «saldana,
+   tolima». `elegido` es el único que coincide con el nombre o con una de sus palabras completas («Santiago de Cali»); si hay
+   varios es null y `opciones` trae los primeros. */
+export function buscarMunicipio(lugares, texto, limite = 5) {
+  const buscado = sinArticulo(texto), niveles = [[], [], [], []];
+  if (buscado.length < 2) return { elegido: null, opciones: [] };
+  for (const p of lugares) {
+    const nombre = sinArticulo(p.municipio), todo = `${nombre} ${llano(p.departamento)}`;
+    const i = ` ${todo}`.indexOf(` ${buscado}`);
+    if (i < 0 || i > nombre.length) continue;
+    const completa = `${todo} `[i + buscado.length] === " ";
+    niveles[buscado === nombre || buscado === todo ? 0 : completa ? 1 : i === 0 ? 2 : 3].push(p);
+  }
+  const mejores = niveles[0].length ? niveles[0] : niveles[1].length ? niveles[1] : niveles.flat();
+  const opciones = niveles.flatMap((n) => n.sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), "es")));
+  return { elegido: mejores.length === 1 ? mejores[0] : null, opciones: opciones.slice(0, limite) };
+}
+
 /* Proyecta un punto con las filas x, y, w de la cámara de un cuadro. Devuelve la posición de 0 a 1 desde arriba a la
    izquierda, o null si queda detrás de la cámara. */
 export function proyectar(m, [x, y, z]) {

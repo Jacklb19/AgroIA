@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import LluviaEnso from "./charts/LluviaEnso";
 import { ENTIDADES, PARA_QUIEN, PROBLEMA } from "./contenido";
@@ -8,6 +8,7 @@ import MapaInicio from "./MapaInicio";
 import PreciosSemana from "./PreciosSemana";
 import Vuelo from "./Vuelo";
 import { confianza, lecturaLluvia, porQueAnio } from "./lecturas";
+import { useAvance, useQuieto } from "./secuencia";
 import useAparecer from "./useAparecer";
 import useConsulta from "./useConsulta";
 import { fmtNum } from "@/lib/format";
@@ -53,14 +54,23 @@ function Video({ src, portada, subtitulos }) {
   );
 }
 
-/* Un paso a pantalla completa: el verbo se queda quieto mientras su foto pasa por detrás. */
-function Paso({ verbo, foto, lado, children }) {
+const PASOS = [["Reunir", "apuntes"], ["Aprender", "espigas"], ["Decidir", "caminante"]];
+
+/* Los tres pasos en una sola pantalla: al bajar se enciende cada verbo, con su explicación y su foto. */
+function Pasos({ textos }) {
+  const bloque = useRef(null), quieto = useQuieto();
+  const [paso, setPaso] = useState(0);
+  useAvance(bloque, (avance) => setPaso(Math.min(PASOS.length - 1, Math.floor(avance * PASOS.length))), quieto);
   return (
-    <li className="paso" data-lado={lado}>
-      <img src={`/fotos/${foto}.webp`} alt="" width="1920" height="1280" loading="lazy" />
-      <h3>{verbo}</h3>
-      <p>{children}</p>
-    </li>
+    <section ref={bloque} className="pasos" aria-labelledby="pasos-titulo">
+      <div className="pasos-escena">
+        {PASOS.map(([verbo, foto], i) => <img key={verbo} src={`/fotos/${foto}.webp`} alt="" width="1920" height="1280" loading="lazy" data-activo={i === paso} />)}
+        <div className="marco">
+          <h2 id="pasos-titulo" className="solo-lector">Cómo funciona Alpa</h2>
+          <ol>{PASOS.map(([verbo], i) => <li key={verbo} data-activo={i === paso}><h3>{verbo}</h3><p>{textos[i]}</p></li>)}</ol>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -103,14 +113,11 @@ export default function PageInicio({ video }) {
 
       <Vuelo mapa={mapa} />
 
-      <section className="pasos" aria-labelledby="pasos-titulo">
-        <h2 id="pasos-titulo" className="solo-lector">Cómo funciona Alpa</h2>
-        <ol>
-          <Paso verbo="Reunir" foto="apuntes" lado="derecha">Juntamos la producción oficial, el clima y la aptitud del suelo de cada municipio. El índice de El Niño y los precios se consultan aparte.</Paso>
-          <Paso verbo="Aprender" foto="espigas">Un modelo de aprendizaje automático (XGBoost) aprende de las cosechas registradas{desde && ` de ${desde} a ${hasta}`}. Para medirlo, solo ve los años anteriores al que pronostica.</Paso>
-          <Paso verbo="Decidir" foto="caminante" lado="izquierda">Recibes el rendimiento esperado, su rango y qué tan estable ha sido el cultivo. La decisión es tuya.</Paso>
-        </ol>
-      </section>
+      <Pasos textos={[
+        "Juntamos la producción oficial, el clima y la aptitud del suelo de cada municipio. El índice de El Niño y los precios se consultan aparte.",
+        `Un modelo de aprendizaje automático (XGBoost) aprende de las cosechas registradas${desde ? ` de ${desde} a ${hasta}` : ""}. Para medirlo, solo ve los años anteriores al que pronostica.`,
+        "Recibes el rendimiento esperado, su rango y qué tan estable ha sido el cultivo. La decisión es tuya.",
+      ]} />
 
       <section className="fuentes" aria-labelledby="fuentes-titulo">
         <div className="fuentes-cinta" aria-hidden="true"><div>{[...ENTIDADES, ...ENTIDADES].map((e, i) => <span key={i}>{e}</span>)}</div></div>
@@ -144,7 +151,7 @@ export default function PageInicio({ video }) {
       <section className="lluvia-inicio" aria-labelledby="lluvia-titulo">
         <div className="marco">
           <div>
-            <h2 id="lluvia-titulo" data-aparece>Con El Niño llueve menos</h2>
+            <h2 id="lluvia-titulo" data-aparece><span>Con El Niño</span> <span>llueve menos</span></h2>
             <div className="lluvia-texto" data-aparece>
               <p>{mayor} {dudosas}</p>
               <p>En los rendimientos que reportan los municipios ese efecto casi no se ve, y todavía hay pocos años para medirlo. Por eso El Niño es un escenario aparte y no entra en el pronóstico.</p>
@@ -159,8 +166,8 @@ export default function PageInicio({ video }) {
 
       <section className="para-quien" aria-labelledby="para-quien-titulo">
         <div className="para-quien-panel">
-          <div className="para-quien-foto"><img src="/fotos/llano.webp" alt="Maizal joven en los Llanos Orientales de Colombia" width="1920" height="1275" loading="lazy" /></div>
-          <div>
+          <div className="para-quien-foto"><img src="/fotos/dos.webp" alt="Dos hombres con sombrero revisan unos papeles junto a un arrozal" width="1920" height="1280" loading="lazy" data-desliza /></div>
+          <div className="para-quien-texto">
             <h2 id="para-quien-titulo" data-aparece><span>Para quien decide</span> <span>sobre el campo</span></h2>
             <div className="para-quien-lista">
               {PARA_QUIEN.map(([titulo, texto]) => <div key={titulo} data-aparece><h3>{titulo}</h3><p>{texto}</p></div>)}

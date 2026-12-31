@@ -3,7 +3,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { fechaDe } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie } from "./precios";
-import { useAvance, useSecuencia } from "./secuencia";
+import { useAvance, useQuieto, useSecuencia } from "./secuencia";
 import useConsulta from "./useConsulta";
 import { cop } from "@/lib/format";
 
@@ -31,9 +31,9 @@ function Filas({ titulo, vacio, cambios }) {
 
 /* La mazorca baja por la lista y gira con la página. */
 function Mazorca({ bloque }) {
-  const lienzo = useRef(null);
-  const ir = useSecuencia(lienzo, { ruta: "/relieve/mazorca", total: VUELTA });
-  useAvance(bloque, (avance) => ir(avance * (VUELTA - 1)));
+  const lienzo = useRef(null), quieto = useQuieto();
+  const ir = useSecuencia(lienzo, { ruta: "/relieve/mazorca", total: VUELTA, fijo: quieto });
+  useAvance(bloque, (avance) => ir(avance * (VUELTA - 1)), quieto);
   return <div className="mazorca" aria-hidden="true"><img src="/relieve/mazorca/000.webp" alt="" width="420" height="750" loading="lazy" className="maqueta-base" /><canvas ref={lienzo} /></div>;
 }
 

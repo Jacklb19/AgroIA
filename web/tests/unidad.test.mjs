@@ -10,7 +10,7 @@ import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
-import { TIPOS, ajusteEntre, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
+import { TIPOS, ajusteEntre, buscarMunicipio, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 import { claseSequia, nivelSequia } from "../lib/sequia.js";
@@ -215,6 +215,31 @@ test("todos los municipios caen dentro de la maqueta desde cualquier ángulo, ta
     const [u, v] = proyectar(m.at(-1), espinal);
     assert.ok(Math.abs(u - 0.5) < 0.2 && Math.abs(v - 0.5) < 0.25, `${nombre} termina en El Espinal: ${u}, ${v}`);
   }
+});
+
+test("cada municipio lleva la altitud de su propio lugar", () => {
+  const { alturas } = toma("giro");
+  for (const [municipio, id, de, a] of [["Ciénaga", "47189", 0, 60], ["Bogotá", "11001", 2500, 2650], ["El Espinal", "73268", 280, 360], ["Leticia", "91001", 60, 130]]) {
+    assert.ok(alturas[id] >= de && alturas[id] <= a, `${municipio}: ${alturas[id]} m`);
+  }
+});
+
+test("un municipio se encuentra como lo escribe la gente, y si hay varios se preguntan", () => {
+  const lugares = [["Santiago de Cali", "Valle del Cauca"], ["California", "Santander"], ["Calima", "Valle del Cauca"], ["Espinal", "Tolima"], ["Saldaña", "Tolima"],
+    ["Bogotá, D.C.", "Bogotá, D.C."], ["Cartagena de Indias", "Bolívar"], ["Cartagena del Chairá", "Caquetá"], ["Villanueva", "Casanare"], ["Villanueva", "La Guajira"],
+    ["El Carmen", "Norte de Santander"], ["El Carmen de Bolívar", "Bolívar"]].map(([municipio, departamento], id) => ({ id, municipio, departamento }));
+  const elegido = (t) => { const p = buscarMunicipio(lugares, t).elegido; return p && `${p.municipio}, ${p.departamento}`; };
+  const opciones = (t) => buscarMunicipio(lugares, t).opciones.map((p) => `${p.municipio}, ${p.departamento}`);
+  assert.equal(elegido("Cali"), "Santiago de Cali, Valle del Cauca", "una palabra completa pesa más que un comienzo");
+  assert.equal(elegido("bogota"), "Bogotá, D.C., Bogotá, D.C.");
+  assert.equal(elegido("El Espinal"), "Espinal, Tolima", "el artículo no estorba");
+  assert.equal(elegido("saldana, tolima"), "Saldaña, Tolima");
+  assert.equal(elegido("sald"), "Saldaña, Tolima", "basta el comienzo si no hay otro");
+  assert.equal(elegido("el carmen"), "El Carmen, Norte de Santander");
+  assert.equal(elegido("Villanueva"), null);
+  assert.deepEqual(opciones("villanueva"), ["Villanueva, Casanare", "Villanueva, La Guajira"]);
+  assert.deepEqual([elegido("cartagena"), opciones("cartagena")], [null, ["Cartagena de Indias, Bolívar", "Cartagena del Chairá, Caquetá"]]);
+  for (const t of ["", "c", "zzz", "tolima", " , "]) assert.deepEqual([elegido(t), opciones(t)], [null, []], `«${t}»`);
 });
 
 test("entre dos cuadros la imagen se ajusta a donde caen los puntos", () => {

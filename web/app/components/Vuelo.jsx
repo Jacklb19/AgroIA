@@ -1,9 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PILOTO } from "./contenido";
 import { mesDe, plural } from "./lecturas";
-import { marcar, nombreDeCuadro, useAvance, useSecuencia } from "./secuencia";
+import { marcar, nombreDeCuadro, rodear, useAvance, useQuieto, useSecuencia } from "./secuencia";
 import useConsulta from "./useConsulta";
 import { fmtNum, tHa } from "@/lib/format";
 import { TIPOS, proyectar, ubicar } from "@/lib/maqueta";
@@ -14,28 +14,22 @@ const TOMAS = { "vuelo": acostado, "vuelo-alto": dePie };
 const VACIO = [];
 
 /* Los cuadros del vuelo con los municipios encima. Al acercarse quedan solo los del Tolima y, al final, El Espinal. */
-function Toma({ nombre, puntos, mandos, avance }) {
+function Toma({ nombre, puntos, mandos, avance, quieto }) {
   const lienzo = useRef(null);
   const toma = TOMAS[nombre];
   mandos.current[nombre] = useSecuencia(lienzo, {
-    ruta: `/relieve/${nombre}`, total: toma.m.length, m: toma.m, encaje: "cover",
+    ruta: `/relieve/${nombre}`, total: toma.m.length, m: toma.m, encaje: "cover", fijo: quieto,
     pintar(ctx, m, caja) {
       const t = avance.current;
       const talla = caja.escala * Math.min(1, Math.max(0.6, lienzo.current.clientWidth / 1200)) * (1 + 1.6 * t);
-      for (const p of puntos) {
-        const cerca = p.departamento === "Tolima";
-        const alfa = p.id === PILOTO.municipio ? 1 : cerca ? Math.min(1, (0.92 - t) * 6) : Math.min(1, (0.55 - t) * 5);
-        const lugar = alfa > 0 && proyectar(m, ubicar(p, toma));
-        if (!lugar) continue;
-        ctx.globalAlpha = alfa;
-        const x = caja.x + lugar[0] * caja.ancho, y = caja.y + lugar[1] * caja.alto;
-        marcar(ctx, p.nivel, x, y, TIPOS[p.nivel].r * talla);
-        if (p.id === PILOTO.municipio && t > 0.3) {
-          ctx.beginPath();
-          ctx.arc(x, y, 11 * talla, 0, 2 * Math.PI);
-          ctx.lineWidth = 2.5 * caja.escala;
-          ctx.strokeStyle = "#ffffff";
-          ctx.stroke();
+      for (const [alfa, lista] of [[(0.55 - t) * 5, puntos.pais], [(0.92 - t) * 6, puntos.tolima], [1, puntos.piloto]]) {
+        if (alfa <= 0) continue;
+        ctx.globalAlpha = Math.min(1, alfa);
+        for (const tipo of Object.keys(TIPOS)) {
+          const lugares = lista.filter((p) => p.nivel === tipo).map((p) => proyectar(m, ubicar(p, toma))).filter(Boolean)
+            .map(([u, v]) => [caja.x + u * caja.ancho, caja.y + v * caja.alto]);
+          marcar(ctx, tipo, lugares, TIPOS[tipo].r * talla);
+          if (lista === puntos.piloto && t > 0.3) for (const [x, y] of lugares) rodear(ctx, x, y, 11 * talla, 2.5 * caja.escala);
         }
       }
       ctx.globalAlpha = 1;
@@ -53,6 +47,7 @@ function Toma({ nombre, puntos, mandos, avance }) {
 export default function Vuelo({ mapa }) {
   const bloque = useRef(null), final = useRef(null), mandos = useRef({}), recorrido = useRef(0);
   const [parada, setParada] = useState(0);
+  const quieto = useQuieto();
   const cultivos = useConsulta(`/api/cultivos?muni=${PILOTO.municipio}`);
   const cultivo = cultivos.datos?.find?.((c) => PILOTO.cultivo.test(c.nombre));
   const { anio, sequia } = mapa.datos ?? {};
@@ -63,15 +58,27 @@ export default function Vuelo({ mapa }) {
     for (const [nombre, ir] of Object.entries(mandos.current)) ir(t * (TOMAS[nombre].m.length - 1));
     final.current.style.opacity = Math.min(1, Math.max(0, (avance - 0.74) / 0.12));
     setParada(avance < 0.3 ? 0 : avance < 0.72 ? 1 : 2);
-  });
+  }, quieto);
+
+  /* Con el teclado se llega al enlace antes que con la página: el vuelo baja hasta él. */
+  const bajar = () => {
+    if (quieto || parada === 2) return;
+    const { top, height } = bloque.current.getBoundingClientRect();
+    window.scrollBy({ top: top + (height - window.innerHeight) * 0.9, behavior: "instant" });
+  };
 
   const puntos = sequia?.puntos ?? VACIO;
   const tolima = puntos.filter((p) => p.departamento === "Tolima");
+  const grupos = useMemo(() => ({
+    pais: puntos.filter((p) => p.departamento !== "Tolima"),
+    tolima: puntos.filter((p) => p.departamento === "Tolima" && p.id !== PILOTO.municipio),
+    piloto: puntos.filter((p) => p.id === PILOTO.municipio),
+  }), [puntos]);
   const secos = (lista) => lista.filter((p) => p.nivel === "extrema" || p.nivel === "sequia").length;
   return (
     <section ref={bloque} className="vuelo" aria-labelledby="vuelo-titulo">
       <div className="vuelo-escena" data-parada={parada}>
-        {Object.keys(TOMAS).map((nombre) => <Toma key={nombre} nombre={nombre} puntos={puntos} mandos={mandos} avance={recorrido} />)}
+        {Object.keys(TOMAS).map((nombre) => <Toma key={nombre} nombre={nombre} puntos={grupos} mandos={mandos} avance={recorrido} quieto={quieto} />)}
         <div ref={final} className="vuelo-final">
           <img src="/relieve/valle.webp" alt="" width="1672" height="941" loading="lazy" />
           <p>Ilustración hecha con inteligencia artificial a partir de este relieve</p>
@@ -91,7 +98,7 @@ export default function Vuelo({ mapa }) {
             {pronostico?.yhat != null
               ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y ${tHa(pronostico.high)}. `
               : "Aquí empezó Alpa. "}
-            {cultivo && anio && <Link href={`/prediccion?municipio=${PILOTO.municipio}&cultivo=${cultivo.id}&anio=${anio}`}>Ver este pronóstico</Link>}
+            {cultivo && anio && <Link href={`/prediccion?municipio=${PILOTO.municipio}&cultivo=${cultivo.id}&anio=${anio}`} onFocus={bajar}>Ver este pronóstico</Link>}
           </li>
         </ol>
       </div>

@@ -26,7 +26,20 @@ export const PARA_QUIEN = [
   ["Investigación y política pública", "Trabajar con datos públicos ya reunidos y un proceso que se puede repetir."],
 ];
 
-export const ENTIDADES = ["MinAgricultura", "UPRA", "DANE", "IDEAM", "NOAA", "NASA"];
+export const ENTIDADES = ["MinAgricultura", "UPRA", "DANE", "IDEAM", "NOAA", "NASA", "CHIRPS"];
+
+/* Fotografías de Neil Palmer para el CIAT (CC BY-SA 2.0): dónde se usa cada una y su página en Wikimedia Commons. */
+export const FOTOS = [
+  ["Inicio, el problema", "NP Llanos65", "NP_Llanos65_lo_(5853396061).jpg"],
+  ["Inicio y precios de insumos", "Biofortified Rice 12", "Biofortified_Rice_12_lo_(5038151860).jpg"],
+  ["Inicio, Aprender", "NP Llanos5", "NP_Llanos5_lo_(5853381845).jpg"],
+  ["Inicio y Qué revisar primero", "NP Llanos11", "NP_Llanos11_lo_(5853934368).jpg"],
+  ["Inicio y Asistente", "Biofortified Rice 15", "Biofortified_Rice_15_lo_(5038154432).jpg"],
+  ["Predicción", "QPM harvest7", "QPM_harvest7_(4426465439).jpg"],
+  ["Precios", "NP 2DU colombia 17", "NP_2DU_colombia_17_lo_(5244850992).jpg"],
+  ["Explorar datos", "NP Llanos67", "NP_Llanos67_lo_(5853948240).jpg"],
+  ["Cómo funciona", "Rice 18", "Rice_18_lo_(5038157502).jpg"],
+];
 
 export const LIMITACIONES = [
   {

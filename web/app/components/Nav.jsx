@@ -48,8 +48,6 @@ export default function Nav() {
           ))}
         </nav>
 
-        <Link href="/prediccion" className="boton nav-cta">Consultar un pronóstico</Link>
-
         <button
           ref={boton}
           type="button"
@@ -70,7 +68,6 @@ export default function Nav() {
               {l.label}
             </Link>
           ))}
-          <Link href="/prediccion" className="boton">Consultar un pronóstico</Link>
         </nav>
       )}
     </header>

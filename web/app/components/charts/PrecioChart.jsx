@@ -49,7 +49,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
 
   const valores = puntos.flatMap((p) => (p.pronostico && p.rango ? [p.precio, ...p.rango] : [p.precio]));
   const alturas = escala(Math.min(...valores) * 0.98, Math.max(...valores) * 1.02);
-  const w = ancho, h = ancho < 500 ? 250 : 320, pad = { l: Math.max(56, 14 + 7 * cop(alturas.at(-1)).length), r: 18, t: 22, b: 30 };
+  const w = ancho, h = ancho < 500 ? 250 : 320, pad = { l: Math.max(56, 14 + 8 * cop(alturas.at(-1)).length), r: 18, t: 22, b: 30 };
   const [minY, maxY] = [alturas[0], alturas.at(-1)], [desde, hasta] = [puntos[0].t, puntos.at(-1).t];
   const x = (t) => pad.l + ((t - desde) * (w - pad.l - pad.r)) / (hasta - desde);
   const y = (v) => pad.t + (1 - (v - minY) / (maxY - minY)) * (h - pad.t - pad.b);
@@ -81,7 +81,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
   const actual = p ?? ultimo ?? puntos.at(-1);
 
   return (
-    <div className="serie-chart precio-chart" ref={ref}>
+    <div className="serie-chart" ref={ref}>
       <div className="precio-lienzo" role="slider" tabIndex={0} aria-label={`Precio por ${mensual ? "mes" : "día"} de ${titulo}. Usa las flechas para recorrerlo.`}
         aria-valuemin={0} aria-valuemax={puntos.length - 1} aria-valuenow={puntos.indexOf(actual)} aria-valuetext={decir(actual)}
         onPointerMove={alPuntero} onPointerDown={alPuntero} onPointerLeave={(e) => e.pointerType === "mouse" && setActivo(null)}
@@ -90,11 +90,11 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
           {alturas.map((v) => (
             <g key={v}>
               <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" />
-              <text x={pad.l - 8} y={y(v) + 3.5} fontSize="11" fill="#6b7280" textAnchor="end">{cop(v)}</text>
+              <text x={pad.l - 8} y={y(v) + 3.5} fontSize="13" fill="#6b7280" textAnchor="end">{cop(v)}</text>
             </g>
           ))}
           {marcas(desde, hasta, Math.max(2, Math.floor((w - pad.l) / 78))).map((m) => (
-            <text key={m.t} x={Math.max(pad.l, Math.min(x(m.t), w - 24))} y={h - 9} fontSize="11" fill="#6b7280" textAnchor="middle">{m.texto}</text>
+            <text key={m.t} x={Math.max(pad.l, Math.min(x(m.t), w - 24))} y={h - 9} fontSize="13" fill="#6b7280" textAnchor="middle">{m.texto}</text>
           ))}
           {conRango.length > 0 && <polygon points={banda} fill="#2b6cb0" opacity="0.13" />}
           {futuros.length > 0 && <path d={linea([ultimo, ...futuros].filter(Boolean))} stroke="#2b6cb0" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
