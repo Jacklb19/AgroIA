@@ -81,7 +81,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
   const actual = p ?? ultimo ?? puntos.at(-1);
 
   return (
-    <div className="serie-chart" ref={ref}>
+    <div className="serie-chart precio-chart" ref={ref}>
       <div className="precio-lienzo" role="slider" tabIndex={0} aria-label={`Precio por ${mensual ? "mes" : "día"} de ${titulo}. Usa las flechas para recorrerlo.`}
         aria-valuemin={0} aria-valuemax={puntos.length - 1} aria-valuenow={puntos.indexOf(actual)} aria-valuetext={decir(actual)}
         onPointerMove={alPuntero} onPointerDown={alPuntero} onPointerLeave={(e) => e.pointerType === "mouse" && setActivo(null)}

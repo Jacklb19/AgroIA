@@ -166,7 +166,9 @@ const SPEC = {
           fromDB: DE_BD, anio: nulo(entero),
           puntos: lista(objeto({
             id: DIVIPOLA, municipio: texto, departamento: texto, lat: numero, lon: numero, cambio: { ...numero, description: "Mediana de sus cultivos, en %" },
-            cultivos: entero, tendencia: { ...texto, enum: ["sube", "estable", "baja"], description: "estable: cambio de hasta 3 %" },
+            cultivos: { ...entero, description: "Cultivos con pronóstico" },
+            bajan: { ...entero, description: "Cultivos que bajan más de 3 %" }, suben: { ...entero, description: "Cultivos que suben más de 3 %" },
+            tendencia: { ...texto, enum: ["sube", "estable", "baja"], description: "estable: cambio de hasta 3 %" },
           })),
           resumen: objeto({ sube: entero, estable: entero, baja: entero, total: entero }),
           sequia: {

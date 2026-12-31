@@ -768,7 +768,7 @@ test("el buscador de Inicio nunca deja a la vista otro municipio", { skip: omiti
 });
 
 test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros que no se ven", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA } });     // el navegador de pruebas pide menos movimiento
+  const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA }, movimientoReducido: true });
   const cuadros = await p.evaluar(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
     return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /relieve\/(vuelo|vuelo-alto|mazorca)\//.test(r));
@@ -780,7 +780,7 @@ test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros q
 });
 
 test("con el teclado se llega al pronóstico del final del vuelo y se ve", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/", { movimientoReducido: false });
+  const p = await abrir("datos", "/");
   const { opacidad, dentro } = await p.evaluar(async () => {
     const enlace = document.querySelector(".vuelo-paradas a");
     enlace.focus();
