@@ -377,6 +377,17 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .portada:has(.municipio-elegido) .producto .barra { display: none; }
   .portada[data-departamento] .municipio-elegido p { font-size: var(--letra-nota); }
 }
+@media (min-width: 1000px) and (max-width: 1199px) and (max-height: 740px) {
+  /* Una tableta acostada con las barras del navegador a la vista: 1024 × 690, 1080 × 730 o 1133 × 660. */
+  .portada h1:not(.depto-nombre) { font-size: min(var(--letra-portada), 7.6svh); }
+  .portada > .marco, .portada[data-departamento] > .marco { row-gap: var(--espacio-2); padding-block: var(--espacio-2) var(--espacio-3); }
+  .portada[data-departamento] .portada-texto p, .hero-panel, .hero-panel .stack-legend { font-size: var(--letra-nota); }
+  .portada[data-departamento] .hero-panel { column-gap: var(--espacio-4); }
+  .hero-panel .stack-legend { column-gap: var(--espacio-3); }
+  .municipio-elegido { margin-top: var(--espacio-2); padding-block: var(--espacio-2); }
+  .productos-orden { gap: var(--espacio-2); }
+  .producto-foto { width: 64px; height: 64px; }
+}
 @media (min-width: 1200px) and (max-height: 740px) {
   /* La nota del mapa, al lado de sus botones; con un departamento, debajo y en un solo renglón, para no llegar a los datos de la izquierda. */
   .mandos { grid-template-columns: auto minmax(0, 30ch); align-items: center; max-width: none; }
@@ -398,12 +409,12 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   /* Los botones van junto al mapa y la nota, al final: así se ve que debajo siguen los productos. */
   .mandos, .portada[data-departamento] .mandos { display: contents; text-align: left; }
   .mandos > * { position: relative; z-index: var(--capa-sobre); grid-area: nota; max-width: 46ch; font-size: var(--letra-nota); }
-  .mandos > [role=group] { grid-area: mandos; justify-self: start; }
+  .mandos > [role=group] { grid-area: mandos; place-self: start; }
 }
 @media (min-width: 641px) and (max-width: 999px) and (max-height: 500px) {
   /* En un teléfono acostado el mapa va al lado del texto: se ve desde el comienzo. */
   .portada { --alto-mapa: calc(100svh - var(--barra)); }
-  .portada > .marco { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(var(--alto-mapa), auto); grid-template-areas: "texto vista" "panel mandos" "panel nota"; }
+  .portada > .marco { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(var(--alto-mapa), auto) auto 1fr; grid-template-areas: "texto vista" "panel mandos" "panel nota"; }
   .portada[data-departamento] > .marco { grid-template-rows: minmax(var(--alto-mapa), auto); grid-template-areas: "texto vista" "mandos mandos" "orden orden" "izquierda derecha" "panel panel" "nota nota"; }
   .portada .mapa3d { align-self: start; height: var(--alto-mapa); margin: 0 calc(-1 * var(--margen)) 0 0; }
 }

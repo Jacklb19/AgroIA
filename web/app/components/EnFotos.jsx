@@ -22,8 +22,8 @@ export default function EnFotos({ productos, elegido, onElegir }) {
 
   /* Si el producto llega en la dirección, o se escribe, su foto queda a la vista. */
   useEffect(() => {
-    const suya = fila.current.querySelector("[aria-pressed=true]"), { scrollLeft, clientWidth } = fila.current;
-    if (suya && (suya.offsetLeft < scrollLeft || suya.offsetLeft + suya.offsetWidth > scrollLeft + clientWidth)) fila.current.scrollLeft = suya.offsetLeft - (clientWidth - suya.offsetWidth) / 2;
+    const suya = fila.current.querySelector("[aria-pressed=true]"), { scrollLeft, clientWidth } = fila.current, borde = parseFloat(getComputedStyle(fila.current).scrollPaddingLeft);
+    if (suya && (suya.offsetLeft < scrollLeft + borde || suya.offsetLeft + suya.offsetWidth > scrollLeft + clientWidth - borde)) fila.current.scrollLeft = suya.offsetLeft - (clientWidth - suya.offsetWidth) / 2;
   }, [elegido, productos.length]);
   useEffect(() => {
     const medidas = new ResizeObserver(mirar);

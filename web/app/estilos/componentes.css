@@ -3,9 +3,10 @@
 /* ── Menú ── */
 .nav { position: sticky; top: 0; z-index: var(--capa-barra); color: var(--claro); }
 .nav::before { content: ""; position: absolute; inset: 0; z-index: var(--capa-fondo); background: color-mix(in srgb, var(--campo) 88%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
-/* Sobre una sección oscura el menú empieza transparente y toma color al bajar. Donde el navegador no sabe hacerlo, lo tiene siempre. */
+/* Sobre una sección oscura el menú empieza transparente y toma color al bajar, antes de que el título llegue a pasar por detrás. Donde el
+   navegador no sabe hacerlo, lo tiene siempre. */
 @supports (animation-timeline: scroll()) {
-  .app:has(.portada, .cabeza) .nav::before { animation: entra-barra linear both; animation-timeline: scroll(); animation-range: 0 calc(1.6 * var(--barra)); }
+  .app:has(.portada, .cabeza) .nav::before { animation: entra-barra linear both; animation-timeline: scroll(); animation-range: 0 calc(var(--barra) / 2); }
 }
 @supports not (color: color-mix(in srgb, red, red)) { .nav::before { background: var(--campo); } }
 @keyframes entra-barra { from { opacity: 0; } to { opacity: 1; } }
@@ -48,7 +49,7 @@
 .cabeza h1 { max-width: none; text-wrap: balance; }
 .cabeza .volver { color: inherit; }
 .cabeza p { max-width: 76ch; margin-top: var(--espacio-3); }
-.cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent 8%, #000 68%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
+.cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent 14%, #000 72%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
 /* Una figura recortada va en su propia columna y se asoma por debajo de la cabeza, sin hacerla más alta. */
 .cabeza:has(> .cabeza-objeto) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--espacio-5); align-items: end; }
 .cabeza:has(> .cabeza-objeto) > div { grid-area: 1 / 1; align-self: start; max-width: none; }

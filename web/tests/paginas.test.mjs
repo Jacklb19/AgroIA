@@ -586,6 +586,25 @@ test("al escribir un producto se ofrecen los que hay, con su foto, y se eligen c
   await p.cerrar();
 });
 
+test("al recorrer la fila de fotos con el teclado, el producto enfocado no queda donde la fila se desvanece", { skip: omitir }, async () => {
+  const filtros = { ...await fetch(`${web.datos.url}/api/precios/filtros`).then((r) => r.json()), productos: Array.from({ length: 30 }, (_, i) => `Producto ${i + 10}`) };
+  for (const ancho of [1280, 390]) {
+    const p = await abrir("datos", "/precios", { ancho, alto: 800, respuestas: { "/api/precios/filtros": filtros } });
+    await p.evaluar(() => document.querySelector(".en-fotos-fila button").focus());
+    for (const tecla of [...Array(14).fill("ArrowRight"), ...Array(6).fill("ArrowLeft")]) {
+      await p.tecla(tecla);
+      const r = await p.evaluar(async () => {
+        const lista = document.querySelector(".en-fotos-fila");
+        for (let iba = -1; iba !== lista.scrollLeft;) { iba = lista.scrollLeft; await new Promise((listo) => setTimeout(listo, 50)); }      // hasta que deja de correrse
+        const e = document.activeElement.getBoundingClientRect(), fila = lista.getBoundingClientRect(), { antes, despues } = document.querySelector(".en-fotos").dataset;
+        return { nombre: document.activeElement.innerText, entero: e.left >= fila.left + (antes ? 47 : 0) && e.right <= fila.right - (despues ? 47 : 0) };
+      });
+      assert.ok(r.entero, `a ${ancho} px, ${r.nombre} queda desvanecido`);
+    }
+    await p.cerrar();
+  }
+});
+
 test("Precios muestra un precio en la primera pantalla de un teléfono y de un portátil pequeño", { skip: omitir }, async () => {
   /* Con los nombres más largos de las fuentes; los de la base de prueba lo son más, para buscar desbordes. */
   const [precios, filtros] = await Promise.all(["/api/precios", "/api/precios/filtros"].map((ruta) => fetch(web.datos.url + ruta).then((r) => r.json())));
@@ -1357,7 +1376,7 @@ test("en la portada nada invisible tapa el mapa, todo lo que se pulsa responde y
 });
 
 test("en una pantalla baja la portada cabe entera, con las pestañas a la vista y sin que nada se pise", { skip: omitir }, async () => {
-  for (const [ancho, alto] of [[1366, 641], [1280, 720], [1024, 768], [1180, 820], [1536, 730], [1366, 768], [1920, 940]]) {
+  for (const [ancho, alto] of [[1366, 641], [1280, 720], [1024, 690], [1133, 660], [1024, 768], [1180, 820], [1536, 730], [1366, 768], [1920, 940]]) {
     for (const ruta of ["/", "/?departamento=73", "/?municipio=73002"]) {
       const p = await abrir("datos", ruta, { ancho, alto, respuestas: INICIO, movimientoReducido: true });
       const { mide, pestanas, pisan } = await p.evaluar(() => {
@@ -1582,6 +1601,39 @@ test("si una página falla, lo dice en español y deja volver a intentar", { ski
   await pulsar(p, "main button", "Volver a intentar");
   assert.equal(await p.evaluar(() => window.deAntes ?? null), null, "se vuelve a cargar entera");
   await p.cerrar();
+});
+
+test("en el teléfono acostado, los botones del mapa van en una fila y su nota, justo debajo", { skip: omitir }, async () => {
+  const con3d = await abrirNavegador({ con3d: true });
+  try {
+    for (const [ancho, alto] of [[844, 390], [667, 375], [932, 430]]) {
+      const p = await abrir("datos", "/", { ancho, alto, respuestas: INICIO, movimientoReducido: true, desde: con3d });
+      assert.equal(await estadoDelMapa(p), "listo");
+      await p.reposo();
+      const [alta, separa] = await p.evaluar(() => {
+        const [botones, nota] = ["[role=group]", ":not([role=group])"].map((s) => document.querySelector(`.mandos > ${s}`).getBoundingClientRect());
+        return [Math.round(botones.height), Math.round(nota.top - botones.bottom)];
+      });
+      assert.ok(alta <= 56 && separa >= 0 && separa <= 24, `a ${ancho} × ${alto}: los botones miden ${alta} px y la nota está a ${separa}`);
+      await p.cerrar();
+    }
+  } finally {
+    await con3d.cerrar();
+  }
+});
+
+test("al bajar, el menú ya no deja ver el título cuando pasa por detrás", { skip: omitir }, async () => {
+  for (const [ancho, alto] of [[1366, 768], [1366, 641], [390, 844]]) {
+    const p = await abrir("datos", "/precios/insumos", { ancho, alto });
+    const opaco = await p.evaluar(async () => {
+      const titulo = document.querySelector("h1"), letras = titulo.getBoundingClientRect().top + 0.2 * parseFloat(getComputedStyle(titulo).fontSize);
+      window.scrollTo({ top: letras - document.querySelector(".nav .logo, .nav a").getBoundingClientRect().bottom, behavior: "instant" });
+      await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+      return Number(getComputedStyle(document.querySelector(".nav"), "::before").opacity);
+    });
+    assert.ok(opaco > 0.9, `a ${ancho} × ${alto}, el fondo del menú va en ${opaco}`);
+    await p.cerrar();
+  }
 });
 
 test("en el teléfono acostado se llega a todo el menú", { skip: omitir }, async () => {
@@ -1838,6 +1890,29 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
     assert.deepEqual(await estado(), [pestana, "true", true], tecla);
   }
   await p.cerrar();
+});
+
+test("la consulta acompaña al pronóstico si cabe entera, y el menú nunca tapa lo que se enfoca en ella", { skip: omitir }, async () => {
+  for (const [ancho, alto, acompana] of [[1280, 585, false], [1366, 641, false], [920, 768, true], [1024, 768, true], [1366, 768, true], [1440, 900, true]]) {
+    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true });
+    const { entera, tapados } = await p.evaluar(async () => {
+      const cuadros = () => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+      const bajar = async () => { window.scrollTo({ top: 760, behavior: "instant" }); await cuadros(); };
+      const seVe = (e) => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector("header").getBoundingClientRect().bottom && r.bottom <= innerHeight; };
+      const consulta = document.querySelector(".form-card"), tapados = [];
+      await bajar();
+      const entera = seVe(consulta);
+      for (const campo of [...consulta.querySelectorAll("button, a, input")].filter((e) => e.checkVisibility() && e.tabIndex >= 0)) {
+        await bajar();
+        campo.focus();
+        await cuadros();
+        if (!seVe(campo)) tapados.push(campo.id || campo.innerText);
+      }
+      return { entera, tapados };
+    });
+    assert.deepEqual([entera, tapados], [acompana, []], `a ${ancho} × ${alto}`);
+    await p.cerrar();
+  }
 });
 
 test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omitir }, async () => {
