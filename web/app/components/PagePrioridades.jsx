@@ -147,8 +147,9 @@ export default function PagePrioridades() {
   /* Mientras llegan las cien, o lo del filtro nuevo, se queda lo que había: vaciar la lista movería la página. Los textos son los de la
      lista con que se pidieron los datos, no los de la que se acaba de elegir. */
   const datos = consulta.datos || (limite > PRIMERAS && recordada(ruta(PRIMERAS)));
-  const visto = useAnterior({ datos: datos && { ...datos, lista, departamento: filtros.departamento }, error: consulta.error });
+  const visto = useAnterior({ datos: datos && { ...datos, lista, departamento: filtros.departamento, anio: filtros.anio }, error: consulta.error });
   const { conteo, filas, lluvia_hasta: lluvia } = visto ?? {}, deSequia = visto?.lista === "sequia";
+  const anios = visto?.anio ? [Number(visto.anio)] : deSequia ? undefined : modelo.datos?.anios?.map((a) => a.anio);      // los que hay en la lista
   const faltanFilas = filas && filas.length < Math.min(conteo.revisar + conteo.monitorear, MAXIMO);
 
   const resultados = (
@@ -167,7 +168,7 @@ export default function PagePrioridades() {
             ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
             : !consulta.datos && <Estado consulta={consulta} cargando="Cargando más pronósticos…" fallo="No pudimos cargar el resto de la lista." />)}
           <p className="fine-print">
-            La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos)}
+            La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos, anios)}
             {!deSequia && conteo.monitorear > 0 && ` Una caída grande puede quedar en «${STATES.monitorear.label}» si su rango es tan ancho que incluye la referencia.`} {deSequia
               ? "«Priorizar revisión» depende solo del pronóstico: la sequía y el área no entran en esa regla."
               : "El área y la lluvia reciente son contexto: no cambian el orden ni entran en la regla."} La lluvia es la del último mes con datos, no la del

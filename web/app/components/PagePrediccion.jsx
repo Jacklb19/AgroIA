@@ -44,6 +44,8 @@ function ResultPanel({ r, modelo }) {
   const cultivo = r.cultivo.nombre.toLowerCase(), { foto } = cultivoVisual(r.cultivo.nombre);
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
   const cambio = referencia > 0 ? (r.yhat / referencia - 1) * 100 : null;
+  /* El error de cada cultivo se midió a un año. Un pronóstico que va a dos lo dice. */
+  const { metricas, anio_oficial: oficial } = modelo ?? {}, aDos = r.anio - oficial > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
   const descartada = cifraDescartada(r.ultimo_real, anioReferencia);
   const serie = [
     ...r.historia.map(({ anio, real, backtest }) =>
@@ -97,7 +99,7 @@ function ResultPanel({ r, modelo }) {
           <div className="v">{r.precision_cultivo ? `${fmtNum(r.precision_cultivo.error_relativo)} %` : "—"}</div>
           <div className="l">
             {r.precision_cultivo
-              ? `Error típico en ${cultivo} cuando la cifra cambió (${plural(r.precision_cultivo.n, "caso", "casos")} de prueba)`
+              ? `Error típico en ${cultivo} a un año, cuando la cifra cambió (${plural(r.precision_cultivo.n, "caso", "casos")} de prueba)${aDos ? `. El pronóstico de ${r.anio} va a dos años, y ahí el modelo falló más.` : ""}`
               : `Hay menos de 20 casos de prueba de ${cultivo} en que la cifra cambió: no alcanzan para medir el error`}
           </div>
         </div>

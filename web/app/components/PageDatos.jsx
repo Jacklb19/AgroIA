@@ -11,7 +11,7 @@ import PreciosInsumos from "./PreciosInsumos";
 import Tablero from "./Tablero";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
+import { aniosDePrueba, balance, enLista, lecturaEnso, medidaDe, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Cabeza, Estado, Source } from "./ui";
@@ -29,10 +29,9 @@ const TABS = [
 ];
 
 /* ── Calidad del modelo ──────────────────────────────────────────────── */
-function CalidadModelo({ metricas }) {
-  const m = metricas?.modelo;
+function CalidadModelo({ modelo }) {
+  const { metricas } = modelo, { anios: aCuantos, anio, todas, modelo: m, cobertura } = medidaDe(modelo);
   const anios = aniosDePrueba(metricas);
-  const [todas] = comparacion(metricas);
   return (
     <div className="card">
       <div className="card-head">
@@ -40,8 +39,9 @@ function CalidadModelo({ metricas }) {
           <h2>¿Qué tan bien predice el modelo?</h2>
           {m && (
             <p className="panel-sub">
-              Lo entrenamos solo con los años anteriores y comparamos {plural(m.n, "pronóstico", "pronósticos")}
+              Lo entrenamos solo con {aCuantos > 1 ? "lo que se sabía dos años antes" : "los años anteriores"} y comparamos {plural(m.n, "pronóstico", "pronósticos")}
               {anios.length > 0 && ` de ${enLista(anios)}`} con lo que realmente pasó.
+              {aCuantos > 1 && ` El de ${anio} va con esa misma anticipación.`}
             </p>
           )}
         </div>
@@ -50,7 +50,7 @@ function CalidadModelo({ metricas }) {
         {!m && <p className="panel-empty">Esta versión del modelo no guardó sus métricas de prueba.</p>}
         {m && (
           <div className="kpi-row">
-            <div className="kpi"><div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
+            <div className="kpi"><div className="v">{numero(cobertura * 100)} %</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
             <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l"><Termino id="error_medio" /> frente al valor real</div></div>
             <div className="kpi"><div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²: explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento</div></div>
           </div>
@@ -68,7 +68,7 @@ function CalidadModelo({ metricas }) {
               ))}
             </div>
             <p className="panel-foot">
-              {balance(todas)} {sobreRepetidas(metricas)} <Link href="/metodologia#precision">Ver la comparación completa</Link>
+              {balance(todas)} {aCuantos === 1 && sobreRepetidas(metricas)} <Link href="/metodologia#precision">Ver la comparación completa</Link>
             </p>
           </>
         )}
@@ -202,12 +202,12 @@ function ExplorarCultivo({ anio, nota }) {
 function Resumen() {
   const modelo = useConsulta("/api/modelo");
   if (!modelo.datos) return <Estado consulta={modelo} cargando="Cargando el resumen…" fallo="El resumen no está disponible." />;
-  const { sin_modelo, metricas, anio_proximo: anio, enso } = modelo.datos;
+  const { sin_modelo, anio_proximo: anio, enso } = modelo.datos;
   if (sin_modelo) return <p className="panel-empty">Todavía no hay un modelo entrenado en la base de datos, así que no hay pronósticos que mostrar.</p>;
   return (
     <div className="fade-in">
       <div className="panel-grid-2">
-        <CalidadModelo metricas={metricas} />
+        <CalidadModelo modelo={modelo.datos} />
         <Enso enso={enso} />
       </div>
       {anio && <ExplorarCultivo anio={anio} nota={porQueAnio(modelo.datos)} />}

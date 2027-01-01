@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, erroresDe, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
-  lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
+  lecturaPronostico, lecturaPrueba, medidaDe, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
 } from "../app/components/lecturas.js";
 import { signed } from "../lib/format.js";
 import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
@@ -75,6 +75,10 @@ test("la lluvia por región dice dónde cambia más y qué no es concluyente", (
 test("se explica por qué el año todavía es un pronóstico y qué municipios no tienen", () => {
   assert.equal(porQueAnio({ anio_oficial: 2025, anio_proximo: 2026 }), "La EVA de 2026 aún no se publica: el último año con cifras oficiales es 2025.");
   for (const sin of [undefined, {}, { anio_oficial: 2025, anio_proximo: 2025 }, { anio_oficial: null, anio_proximo: null }]) assert.equal(porQueAnio(sin), "");
+  const modelo = { anio_oficial: 2025, anio_proximo: 2027 };
+  assert.equal(porQueAnio(modelo, [2026, 2027]), "Las EVA de 2026 y 2027 aún no se publican: el último año con cifras oficiales es 2025.");
+  assert.match(porQueAnio(modelo, [2026]), /^La EVA de 2026 aún no se publica/, "manda el año que se ve, no el que abre la página");
+  assert.equal(porQueAnio(undefined, [2026]), "");
   const falta = (n, enteros) => sinPronostico({ municipios_sin_pronostico: n, departamentos_sin_pronostico: enteros });
   assert.match(falta(20, ["Bogotá, D.C."]), /^20 municipios no tienen pronóstico, y por eso Bogotá, D\.C\. no aparece en la lista: /);
   assert.match(falta(1, []), /^1 municipio no tiene pronóstico: /);
@@ -108,18 +112,43 @@ test("los escenarios dicen qué índice suponen y si el actual es más fuerte", 
 });
 
 test("la confianza y los aciertos por año salen de las métricas o no se muestran", () => {
-  assert.deepEqual(confianza(undefined), []);
+  const aUno = (metricas) => confianza(metricas, medidaDe({ metricas, anio_oficial: 2025, anio_proximo: 2026 }));
+  assert.deepEqual(aUno(undefined), []);
   /* El error y los aciertos son de los mismos casos: no se usa la cobertura de todas las cifras (96,8 %). */
   const cambiaron = { modelo: { error_relativo_mediano: 0.1114 }, cobertura_rango_90: 0.9272 };
-  assert.deepEqual(confianza({ actualizadas: cambiaron, cobertura_rango_90: 0.968 }), [
+  assert.deepEqual(aUno({ actualizadas: cambiaron, cobertura_rango_90: 0.968 }), [
     "Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del 11,1\u00a0% en la mitad de los casos de prueba y el rango contuvo el valor real en el 92,7\u00a0%.",
   ]);
-  assert.match(confianza({ actualizadas: { modelo: cambiaron.modelo }, cobertura_rango_90: 0.968 })[0], /casos de prueba\.$/);
+  assert.match(aUno({ actualizadas: { modelo: cambiaron.modelo }, cobertura_rango_90: 0.968 })[0], /casos de prueba\.$/);
   assert.equal(coberturaPorAnio({}), null);
   const fila = (horizonte, anio, cobertura_actualizadas) => ({ horizonte, anio, n: 100, cobertura: 0.95, cobertura_actualizadas });
   const { filas, texto } = coberturaPorAnio({ cobertura_por_anio: [fila(1, 2025, 0.927), fila(2, 2025, 0.7), fila(1, 2024, 0.83)] });
-  assert.deepEqual(filas.map((f) => f.anio), [2024, 2025]);
+  assert.deepEqual(filas.map((f) => [f.horizonte, f.anio]), [[1, 2024], [1, 2025], [2, 2025]]);
   assert.match(texto, /^En 2024 el rango acertó menos: contuvo el 83\s% de las cifras que cambiaron, por debajo del 90\s% que se busca\.$/);
+});
+
+test("un pronóstico se juzga con lo que se midió a su misma distancia", () => {
+  const error = (mae) => ({ n: 20, mae, rmse: 2 * mae });
+  const metricas = {
+    modelo: error(0.5), referencias: { modelo_mismas_filas: error(0.5), anio_anterior: error(0.6) }, cobertura_rango_90: 0.97,
+    actualizadas: { modelo: { ...error(0.9), error_relativo_mediano: 0.11 }, anio_anterior: error(1), cobertura_rango_90: 0.93 },
+    a_dos_anios: { modelo: error(1.3), anio_anterior: error(1.2), cobertura_rango_90: 0.94 },
+    cobertura_por_anio: [{ horizonte: 1, anio: 2025, cobertura: 0.97, cobertura_actualizadas: 0.93 }, { horizonte: 2, anio: 2025, cobertura: 0.94, cobertura_actualizadas: 0.886 }],
+  };
+  const de = (anio_proximo, m = metricas) => {
+    const medida = medidaDe({ metricas: m, anio_oficial: 2025, anio_proximo });
+    return [medida.anios, medida.modelo?.mae, medida.cobertura, medida.conCambio, erroresDe(medida)[0]?.repetir];
+  };
+  assert.deepEqual(de(2026), [1, 0.5, 0.97, 0.93, 0.6]);
+  assert.deepEqual(de(2027), [2, 1.3, 0.94, 0.886, 1.2]);
+  const { a_dos_anios, ...soloUno } = metricas;
+  assert.deepEqual(de(2027, soloUno), de(2026), "si la versión no lo midió, queda lo de un año");
+  assert.deepEqual(de(2027, { ...metricas, cobertura_por_anio: undefined }), [2, 1.3, 0.94, undefined, 1.2], "ni se inventan los aciertos que faltan");
+  assert.equal(medidaDe().anios, 1);
+
+  const [aviso, general] = confianza(metricas, medidaDe({ metricas, anio_oficial: 2025, anio_proximo: 2027 }));
+  assert.match(aviso, /^El pronóstico de 2027 va a dos años de la última cifra oficial/);
+  assert.match(general, /1,3 frente a 1,2|1,30 frente a 1,20/);
 });
 
 test("los años de prueba salen de las métricas, con el texto anterior y con el nuevo", () => {
@@ -137,7 +166,7 @@ test("la comparación solo trae los grupos que midió el modelo", () => {
   assert.deepEqual(resumen({ referencias }), [["Todas las cifras", 20, ["Modelo Alpa", "Repetir la última cifra", "Promedio histórico"]]]);
 
   assert.deepEqual(erroresDe({}), []);
-  assert.deepEqual(erroresDe({ referencias }).map((e) => [e.nombre, e.modelo, e.repetir]), [["Error medio", 0.5, 0.6], ["Error grande (RMSE)", 1, 1.2]]);
+  assert.deepEqual(erroresDe(medidaDe({ metricas: { referencias } })).map((e) => [e.nombre, e.modelo, e.repetir]), [["Error medio", 0.5, 0.6], ["Error grande (RMSE)", 1, 1.2]]);
 
   const otra = { modelo: error(1.6), anio_anterior: error(1.7), mediana_historica: error(2.1) };
   assert.deepEqual(resumen({ referencias: { ...referencias, mediana_historica: error(0.7) }, actualizadas: otra, a_dos_anios: otra }),

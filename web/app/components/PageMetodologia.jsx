@@ -53,7 +53,7 @@ function PorAnio({ cobertura: { filas, texto } }) {
           <thead><tr><th scope="col">Año</th><th scope="col">Todas las cifras</th><th scope="col">Solo las que cambiaron</th></tr></thead>
           <tbody>
             {filas.map((f) => (
-              <tr key={f.anio}><th scope="row">{f.anio}</th><td className="num">{pct(f.cobertura)}</td><td className="num">{pct(f.cobertura_actualizadas)}</td></tr>
+              <tr key={`${f.horizonte}-${f.anio}`}><th scope="row">{f.anio}{f.horizonte > 1 && ", a dos años"}</th><td className="num">{pct(f.cobertura)}</td><td className="num">{pct(f.cobertura_actualizadas)}</td></tr>
             ))}
           </tbody>
         </table>
@@ -68,7 +68,8 @@ function Precision({ consulta }) {
   const { metricas, version, anios: pronosticados, anio_oficial: oficial } = consulta.datos;
   const m = metricas?.modelo;
   if (!m) return <p className="panel-empty">Todavía no hay un modelo entrenado con métricas en la base de datos.</p>;
-  const siguiente = pronosticados.find((a) => a.anio > oficial)?.anio;
+  const siguiente = pronosticados.find((a) => a.anio > oficial)?.anio, lejano = pronosticados.find((a) => a.anio === oficial + 2)?.anio;
+  const { modelo: dos, cobertura_rango_90: coberturaDos } = metricas.a_dos_anios ?? {};
   const grupos = comparacion(metricas);
   const anios = aniosDePrueba(metricas);
   const cambiaron = metricas.actualizadas?.modelo;
@@ -78,18 +79,24 @@ function Precision({ consulta }) {
     <>
       <div className="metric-tiles">
         <div className="metric-tile">
-          <div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Aciertos del rango</div>
-          <p>Veces que el valor real cayó dentro del rango estimado que muestra la página (se busca el 90 %).</p>
-        </div>
-        <div className="metric-tile">
-          <div className="v">{fmtNum((cambiaron ?? m).error_relativo_mediano * 100, 1)} %</div><div className="l">Error típico</div>
-          <p>En la mitad de los casos{cambiaron && " en que la cifra cambió"}, el pronóstico se desvió menos que esto del valor real.</p>
-        </div>
-        <div className="metric-tile">
-          <div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²</div>
+          <div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Aciertos del rango, a un año</div>
           <p>
-            El modelo explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento entre municipios y cultivos. Es alto en
-            parte porque cada cultivo tiene su propia escala.
+            Veces que el valor real cayó dentro del rango estimado. Se busca el 90 %.
+            {coberturaDos != null && ` A dos años${lejano ? `, como el pronóstico de ${lejano}` : ""}, fueron el ${numero(coberturaDos * 100)} %.`}
+          </p>
+        </div>
+        <div className="metric-tile">
+          <div className="v">{fmtNum((cambiaron ?? m).error_relativo_mediano * 100, 1)} %</div><div className="l">Error típico, a un año</div>
+          <p>
+            En la mitad de los casos{cambiaron && " en que la cifra cambió"}, el pronóstico se desvió menos que esto del valor real.
+            {dos && ` A dos años, el error medio pasa de ${fmtNum(m.mae, 2)} a ${fmtNum(dos.mae, 2)} t/ha.`}
+          </p>
+        </div>
+        <div className="metric-tile">
+          <div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R², a un año</div>
+          <p>
+            El modelo explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento entre municipios y cultivos
+            {dos && `; a dos años, el ${fmtNum(dos.r2 * 100, 0)} %`}. Es alto en parte porque cada cultivo tiene su propia escala.
           </p>
         </div>
       </div>

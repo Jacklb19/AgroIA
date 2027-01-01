@@ -39,9 +39,11 @@ export function cifraDescartada(ultimo, anioReferencia) {
   return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)} t/ha en ${ultimo.anio}, ${NO_USADA}.`;
 }
 
-/* Por qué el año que se muestra todavía es un pronóstico; vacío si no se sabe. */
-export function porQueAnio({ anio_oficial: oficial, anio_proximo: proximo } = {}) {
-  return proximo > oficial ? `La EVA de ${proximo} aún no se publica: el último año con cifras oficiales es ${oficial}.` : "";
+/* Por qué lo que se muestra todavía es un pronóstico; vacío si no se sabe. `anios` son los que se ven: si no se dicen, el más cercano. */
+export function porQueAnio({ anio_oficial: oficial, anio_proximo: proximo } = {}, anios = [proximo]) {
+  const faltan = oficial == null ? [] : anios.filter((a) => a > oficial);
+  if (!faltan.length) return "";
+  return `${faltan.length === 1 ? `La EVA de ${faltan[0]} aún no se publica` : `Las EVA de ${enLista(faltan)} aún no se publican`}: el último año con cifras oficiales es ${oficial}.`;
 }
 
 /* Qué municipios faltan en las listas y por qué; vacío si no falta ninguno. */
@@ -73,25 +75,30 @@ const METODOS = [
 ];
 
 function grupo(titulo, errores) {
-  if (!errores?.modelo || !errores.anio_anterior) return [];
+  if (!errores?.modelo || !errores.anio_anterior) return null;
   const filas = METODOS.filter(([clave]) => errores[clave] && !(clave === "promedio_historico" && errores.mediana_historica))
     .map(([clave, metodo]) => ({ metodo, propio: clave === "modelo", ...errores[clave] }));
-  return [{ titulo, n: errores.modelo.n, filas }];
+  return { titulo, n: errores.modelo.n, filas };
 }
+const aUnAnio = (metricas) => grupo("Todas las cifras", metricas?.referencias && { ...metricas.referencias, modelo: metricas.referencias.modelo_mismas_filas });
+const aDosAnios = (metricas) => grupo("Todas, a dos años", metricas?.a_dos_anios);
 
 /* Error del modelo y de métodos simples sobre los mismos casos. Solo trae los grupos que guardó la versión del modelo. */
-export function comparacion(metricas) {
-  const r = metricas?.referencias;
-  return [
-    ...grupo("Todas las cifras", r && { ...r, modelo: r.modelo_mismas_filas }),
-    ...grupo("Solo las cifras que cambiaron", metricas?.actualizadas),
-    ...grupo("Todas, a dos años", metricas?.a_dos_anios),
-  ];
+export const comparacion = (metricas) =>
+  [aUnAnio(metricas), grupo("Solo las cifras que cambiaron", metricas?.actualizadas), aDosAnios(metricas)].filter(Boolean);
+
+/* Lo medido con la misma anticipación que el año que se muestra. El de 2027 va a dos años de la última cifra oficial y se juzga con las
+   pruebas a dos años, donde el modelo falla más. Si va a uno, o la versión no guardó esas pruebas, con las de un año. `conCambio` son los
+   aciertos del rango cuando la cifra cambió: repetirla es fácil de acertar. */
+export function medidaDe({ metricas, anio_oficial: oficial, anio_proximo: anio } = {}) {
+  const aDos = anio - oficial > 1 ? aDosAnios(metricas) : null;
+  if (!aDos) return { anios: 1, anio, todas: aUnAnio(metricas), modelo: metricas?.modelo, cobertura: metricas?.cobertura_rango_90, conCambio: metricas?.actualizadas?.cobertura_rango_90 };
+  const { modelo, cobertura_rango_90: cobertura } = metricas.a_dos_anios;
+  return { anios: 2, anio, todas: aDos, modelo, cobertura, conCambio: coberturaPorAnio(metricas)?.filas.findLast((f) => f.horizonte === 2)?.cobertura_actualizadas };
 }
 
 /* Los dos errores del modelo y de repetir la última cifra, sobre todas las cifras de prueba; vacío si la versión no los midió. */
-export function erroresDe(metricas) {
-  const [todas] = comparacion(metricas);
+export function erroresDe({ todas }) {
   if (!todas) return [];
   const [alpa, repetir] = todas.filas;
   return [["error_medio", "Error medio", "mae"], ["rmse", "Error grande (RMSE)", "rmse"]].map(([id, nombre, k]) => ({ id, nombre, modelo: alpa[k], repetir: repetir[k] }));
@@ -107,25 +114,25 @@ export function balance({ filas: [alpa, repetir] }) {
   return `En esta versión, repetir la última cifra se equivoca igual o menos que el modelo (${medio}).`;
 }
 
-/* Cuánto confiar en un pronóstico, para Inicio. El error y los aciertos del rango son de los mismos casos: aquellos en que
-   la cifra cambió, porque repetirla es fácil de acertar. Vacío si la versión no guardó las métricas. */
-export function confianza(metricas) {
-  const { modelo, cobertura_rango_90: cobertura } = metricas?.actualizadas ?? {};
-  const error = modelo?.error_relativo_mediano;
-  const [todas] = comparacion(metricas);
+/* Cuánto confiar en un pronóstico, para Inicio: `medida` es la del año que se muestra. A un año, el error y los aciertos del rango son de
+   los mismos casos, aquellos en que la cifra cambió. Vacío si la versión no guardó las métricas. */
+export function confianza(metricas, medida) {
+  const { anios, anio, todas, conCambio } = medida, error = metricas?.actualizadas?.modelo?.error_relativo_mediano;
   const general = todas && balance(todas);
   return [
-    error != null && `Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del ${numero(error * 100)}\u00a0% en la mitad de los casos de prueba`
-      + `${cobertura != null ? ` y el rango contuvo el valor real en el ${numero(cobertura * 100)}\u00a0%` : ""}.`,
+    anios > 1
+      ? `El pronóstico de ${anio} va a dos años de la última cifra oficial: lo que sigue se midió con esa misma anticipación.`
+      : error != null && `Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del ${numero(error * 100)}\u00a0% en la mitad de los casos de prueba`
+        + `${conCambio != null ? ` y el rango contuvo el valor real en el ${numero(conCambio * 100)}\u00a0%` : ""}.`,
     general && `Contando todas las cifras, ${general[0].toLowerCase()}${general.slice(1)}`,
   ].filter(Boolean);
 }
 
-/* Aciertos del rango por año de prueba, a un año, y qué decir del peor; null si la versión no los midió. */
+/* Aciertos del rango por año de prueba, primero a un año y después a dos, y qué decir del peor a un año; null si la versión no los midió. */
 export function coberturaPorAnio(metricas) {
-  const filas = (metricas?.cobertura_por_anio ?? []).filter((f) => f.horizonte === 1).sort((a, b) => a.anio - b.anio);
+  const filas = [...(metricas?.cobertura_por_anio ?? [])].sort((a, b) => a.horizonte - b.horizonte || a.anio - b.anio);
   if (!filas.length) return null;
-  const conCambio = filas.filter((f) => f.cobertura_actualizadas != null);
+  const conCambio = filas.filter((f) => f.horizonte === 1 && f.cobertura_actualizadas != null);
   const peor = conCambio.length > 1 && conCambio.reduce((a, f) => (f.cobertura_actualizadas < a.cobertura_actualizadas ? f : a));
   const texto = peor
     ? `En ${peor.anio} el rango acertó menos: contuvo el ${numero(peor.cobertura_actualizadas * 100)}\u00a0% de las cifras que cambiaron${peor.cobertura_actualizadas < 0.9 ? ", por debajo del 90\u00a0% que se busca" : ""}.`

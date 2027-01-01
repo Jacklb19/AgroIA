@@ -2,7 +2,7 @@
    vacía y con la base caída. Sin Chrome ni Edge se omite, salvo en CI. */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
@@ -1496,29 +1496,48 @@ test("el índice de «Cómo funciona» lleva a cada parte y abre el glosario", {
   await p.cerrar();
 });
 
-test("si el modelo no gana en error medio, la página lo dice", { skip: omitir }, async () => {
-  const error = (n, mae, rmse) => ({ n, mae, rmse, r2: 0.9, error_relativo_mediano: 0.01 });
+test("la precisión es la del año que se muestra y, si el modelo no gana, la página lo dice", { skip: omitir }, async () => {
+  const error = (n, mae, rmse, r2 = 0.95) => ({ n, mae, rmse, r2, error_relativo_mediano: 0.01 });
   const metricas = {
     validacion: "Año 2025, pronosticado sin conocerlo", anios_datos: [2019, 2025], cobertura_rango_90: 0.968, cifras_repetidas: 0.56,
     modelo: error(200, 0.762, 3.215),
     referencias: { modelo_mismas_filas: error(200, 0.762, 3.215), anio_anterior: error(200, 0.743, 3.608), mediana_historica: error(200, 1.632, 4.994) },
-    actualizadas: { modelo: error(88, 1.669, 4.828), anio_anterior: error(88, 1.691, 5.444), mediana_historica: error(88, 2.189, 5.653) },
+    actualizadas: { modelo: { ...error(88, 1.669, 4.828), error_relativo_mediano: 0.111 }, anio_anterior: error(88, 1.691, 5.444), mediana_historica: error(88, 2.189, 5.653), cobertura_rango_90: 0.927 },
+    a_dos_anios: { modelo: error(180, 1.332, 4.258, 0.93), anio_anterior: error(180, 1.242, 4.661), mediana_historica: error(180, 1.701, 5.102), cobertura_rango_90: 0.943 },
   };
-  const fila = (anio, cobertura_actualizadas) => ({ horizonte: 1, anio, n: 200, cobertura: 0.95, cobertura_actualizadas });
-  metricas.cobertura_por_anio = [fila(2024, 0.83), fila(2025, 0.927)];
-  const activo = { fromDB: true, version: { id: 9, fecha: "2026-12-30" }, metricas, anios: [2026, 2027].map((anio) => ({ anio, escenarios: ["Neutral"] })), anio_oficial: 2025, anio_proximo: 2027, enso: null, modelo_alertas: null };
-  const respuestas = { "/api/modelo": activo };
-  for (const [ruta, zona] of [["/metodologia", "#precision"], ["/datos", "[role=tabpanel]:not([hidden])"]]) {
-    const p = await abrir("datos", ruta, { respuestas });
-    const leido = await texto(p, zona);
-    assert.match(leido, /el modelo no le gana a repetir la última cifra \(0,76 frente a 0,74 t\/ha\), pero reduce los errores grandes/, ruta);
-    assert.match(leido, /El 56\s% de los rendimientos de 2025 es idéntico al anterior/, ruta);
-    assert.match(leido, /96,8 %/, ruta);
-    if (ruta === "/metodologia") {
-      assert.match(leido, /no es una prueba completamente ciega\. La primera será la EVA de 2026/);
-      assert.match(leido, /En 2024 el rango acertó menos: contuvo el 83\s% de las cifras que cambiaron/);
-    }
-    await revisar(p, ruta);
+  const fila = (horizonte, anio, cobertura_actualizadas) => ({ horizonte, anio, n: 200, cobertura: 0.95, cobertura_actualizadas });
+  metricas.cobertura_por_anio = [fila(1, 2024, 0.83), fila(1, 2025, 0.927), fila(2, 2025, 0.886)];
+  const activo = (anio_proximo) => ({
+    ...INICIO,
+    "/api/modelo": { fromDB: true, version: { id: 9, fecha: "2026-12-30" }, metricas, anios: [2026, 2027].map((anio) => ({ anio, escenarios: ["Neutral"] })), anio_oficial: 2025, anio_proximo, enso: null, modelo_alertas: null },
+  });
+  const UNO = /no le gana a repetir la última cifra \(0,76 frente a 0,74 t\/ha\), pero reduce los errores grandes/, DOS = /no le gana a repetir la última cifra \(1,33 frente a 1,24 t\/ha\), pero reduce los errores grandes/;
+  for (const [ruta, zona, proximo, estan, faltan] of [
+    ["/metodologia", "#precision", 2027, [UNO, /El 56\s% de los rendimientos de 2025 es idéntico al anterior/, /96,8 %/, /A dos años, como el pronóstico de 2027, fueron el 94,3 %/, /el error medio pasa de 0,76 a 1,33 t\/ha/,
+      /2025, a dos años\s+95 %\s+88,6 %/, /no es una prueba completamente ciega\. La primera será la EVA de 2026/, /En 2024 el rango acertó menos: contuvo el 83\s% de las cifras que cambiaron/], []],
+    ["/datos", "[role=tabpanel]:not([hidden])", 2026, [UNO, /El 56\s% de los rendimientos/, /96,8 %/, /solo con los años anteriores/], [/dos años/]],
+    ["/datos", "[role=tabpanel]:not([hidden])", 2027, [DOS, /94,3 %/, /lo que se sabía dos años antes[\s\S]*El de 2027 va con esa misma anticipación/], [/96,8/, /0,76/]],
+    ["/", ".confianza", 2026, [UNO, /92,7/, /se desvió menos del 11,1\s%/], [/dos años/, /88,6/]],
+    ["/", ".confianza", 2027, [DOS, /88,6/, /El pronóstico de 2027 va a dos años de la última cifra oficial/, /A un año fue el 92,7\s%/], [/0,76/, /11,1/]],
+  ]) {
+    const p = await abrir("datos", ruta, { respuestas: activo(proximo) });
+    await p.evaluar((z) => document.querySelector(z).scrollIntoView({ behavior: "instant" }), zona);
+    await p.reposo();
+    const leido = await texto(p, zona), nombre = `${ruta} con ${proximo}`;
+    for (const e of estan) assert.match(leido, e, nombre);
+    for (const e of faltan) assert.doesNotMatch(leido, e, nombre);
+    await revisar(p, nombre);
+    await p.cerrar();
+  }
+
+  /* El error de cada cultivo solo se midió a un año: el pronóstico que va a dos lo dice. */
+  const { respuesta } = JSON.parse(readFileSync(path.join(RAIZ_WEB, "../docs/alpa/ejemplos/prediccion-disponible.json"), "utf8"));
+  for (const [anio, aDos] of [[2026, false], [2027, true]]) {
+    const p = await abrir("datos", "/prediccion", { respuestas: { ...activo(2027), "/api/prediccion": { ...respuesta, anio } } });
+    await pulsar(p, "form button[type=submit]");
+    const leido = await texto(p, ".metrics-3");
+    assert.match(leido, /Error típico en \S+ a un año, cuando la cifra cambió/);
+    assert.equal(/El pronóstico de 2027 va a dos años, y ahí el modelo falló más\./.test(leido), aDos, String(anio));
     await p.cerrar();
   }
 });

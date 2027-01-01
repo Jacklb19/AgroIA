@@ -5,6 +5,7 @@ import { ejecutar } from "../lib/asistente/herramientas.js";
 import { ErrorModelo, responder } from "../lib/asistente/modelos.js";
 import { consultar } from "../lib/db.js";
 import { listaInsumos } from "../lib/insumosBd.js";
+import { ANIO_PROXIMO } from "../lib/modelo.js";
 import { listaPrecios, seriePrecio } from "../lib/preciosBd.js";
 import { ANIO, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 
@@ -58,6 +59,8 @@ test("top_rendimiento ordena, limita y exige un cultivo", async () => {
 test("proyectar_escenario devuelve los tres escenarios e ignora un año pasado", async () => {
   const { escenarios } = await herramienta("proyectar_escenario", { municipio: "Espinal", cultivo: "maíz", anio: 2020 });
   assert.deepEqual(escenarios.map((e) => [e.escenario, e.anio]).sort(), [["El Niño", ANIO], ["La Niña", ANIO], ["Neutral", ANIO]]);
+  const de2026 = await herramienta("proyectar_escenario", { municipio: "Espinal", cultivo: "maíz", anio: 2026 });
+  assert.deepEqual(de2026.escenarios.map((e) => e.anio), [2026, 2026, 2026], "el año que se pide manda sobre el que abre la página");
 });
 
 test("proyectar_escenario avisa si no hay pronóstico para el año pedido", async () => {
@@ -182,6 +185,23 @@ test("fase_enso y resumen_general salen de la base", async () => {
   assert.equal(resumen.municipios, 5);
   assert.equal(resumen.anios_produccion_real, "2019-2025");
   assert.equal(resumen.precision_modelo.mae, 0.5);
+  assert.deepEqual([resumen.ultimo_anio_oficial, resumen.precision_a_dos_anios], [2025, null], "lo que la versión no midió no se inventa");
+  assert.match(resumen.nota, /a dos años se juzgan con precision_a_dos_anios/);
+});
+
+test("si no hay pronóstico del año en curso, se usa el último que haya", async () => {
+  await consultar("SELECT 1");
+  const conexion = await globalThis._alpaPool.connect();      // dentro de una transacción que se deshace: otras pruebas leen la misma base
+  try {
+    await conexion.query("BEGIN");
+    await conexion.query("DELETE FROM pred_pronostico WHERE tipo = 'pronostico' AND anio >= $1", [ANIO]);
+    const { rows: [{ anio, ultimo }] } = await conexion.query(`SELECT ${ANIO_PROXIMO} AS anio, (SELECT MAX(anio) FROM pred_pronostico WHERE tipo = 'pronostico') AS ultimo`);
+    assert.equal(anio, ultimo);
+    assert.ok(anio === null || anio < ANIO);
+  } finally {
+    await conexion.query("ROLLBACK");
+    conexion.release();
+  }
 });
 
 test("un texto hostil o un tipo inesperado no rompe la consulta", async () => {

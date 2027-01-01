@@ -5,7 +5,7 @@ import { motion, useInView } from "motion/react";
 import { Barra, Cifra, Rango } from "./Barra";
 import { PARA_QUIEN, PROBLEMA } from "./contenido";
 import { Icon } from "./icons";
-import { confianza, erroresDe, numero } from "./lecturas";
+import { confianza, erroresDe, medidaDe, numero } from "./lecturas";
 import { Cambio } from "./precios";
 import Termino from "./Termino";
 import { Foto } from "./ui";
@@ -65,12 +65,12 @@ function Granos({ parte }) {
 }
 
 /* Cada error del modelo frente al de repetir la última cifra, gane quien gane. */
-function Errores({ metricas }) {
-  const medidas = erroresDe(metricas);
-  if (!medidas.length) return null;
+function Errores({ medida }) {
+  const errores = erroresDe(medida);
+  if (!errores.length) return null;
   return (
     <div className="errores">
-      {medidas.map(({ id, nombre, modelo, repetir }) => (
+      {errores.map(({ id, nombre, modelo, repetir }) => (
         <div key={id}>
           <h3><Termino id={id}>{nombre}</Termino></h3>
           <dl>
@@ -85,7 +85,8 @@ function Errores({ metricas }) {
 }
 
 export function Confianza({ modelo, cobertura: { datos, error } }) {
-  const metricas = modelo.datos?.metricas, acierto = metricas?.actualizadas?.cobertura_rango_90, sinPronosticos = datos?.combinaciones === 0;
+  const metricas = modelo.datos?.metricas, medida = medidaDe(modelo.datos), acierto = medida.conCambio, sinPronosticos = datos?.combinaciones === 0;
+  const aUno = medida.anios > 1 ? metricas.actualizadas?.cobertura_rango_90 : null;
   const cifras = [
     ["maiz", <Cosecha key="a" nombres={["Aguacate", "Piña", "Café", "Cacao"]} />, datos?.cultivos, "cultivos"],
     ["suave", <Objeto key="a" cual="mapa" />, datos?.municipios, "municipios con pronóstico"],
@@ -96,15 +97,15 @@ export function Confianza({ modelo, cobertura: { datos, error } }) {
       <div className="bento">
         <div className="ficha confianza-texto" data-aparece>
           <h2 id="confianza-titulo">Cuánto puedes confiar</h2>
-          {confianza(metricas).map((frase, i, frases) => (
+          {confianza(metricas, medida).map((frase, i, frases) => (
             <p key={frase}>{frase}{i === frases.length - 1 && <> <Link href="/metodologia#precision" className="enlace">Ver cómo se midió</Link></>}</p>
           ))}
-          <Errores metricas={metricas} />
+          <Errores medida={medida} />
         </div>
         {acierto != null && (
           <div className="ficha noche acierto" data-aparece>
             <Granos parte={acierto} />
-            <p><strong><Cifra valor={acierto * 100} formato={(v) => `${numero(v)}\u00a0%`} /></strong> de las veces el rango contuvo el valor real, cuando la cifra cambió de un año a otro.</p>
+            <p><strong><Cifra valor={acierto * 100} formato={(v) => `${numero(v)}\u00a0%`} /></strong> de las veces el rango contuvo el valor real, cuando la cifra cambió{medida.anios > 1 ? " en dos años" : " de un año a otro"}.{aUno != null && ` A un año fue el ${numero(aUno * 100)}\u00a0%.`}</p>
           </div>
         )}
         {error || sinPronosticos
