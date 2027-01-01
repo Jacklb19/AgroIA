@@ -10,6 +10,7 @@ import { Cambio } from "./precios";
 import Termino from "./Termino";
 import { Foto } from "./ui";
 import useConsulta from "./useConsulta";
+import { nombreDe } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum, tHa } from "@/lib/format";
 
@@ -126,7 +127,7 @@ function PrimeroDeLaLista() {
       {fila?.ultimo_real && (
         <motion.span className="uso-primero" initial={{ opacity: 0, y: 26, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 170, damping: 22, delay: 0.15 }}>
           {foto && <img src={foto} alt="" width="64" height="64" />}
-          <span><b>{fila.cultivo.nombre} en {fila.municipio.nombre}</b> {tHa(fila.yhat)} t/ha en {fila.anio}; en {fila.ultimo_real.anio} fueron {tHa(fila.ultimo_real.valor)}</span>
+          <span><b>{fila.cultivo.nombre} en {nombreDe({ municipio: fila.municipio.nombre, departamento: fila.municipio.departamento })}</b> {tHa(fila.yhat)} t/ha en {fila.anio}; en {fila.ultimo_real.anio} fueron {tHa(fila.ultimo_real.valor)}</span>
           <b><Cambio cambio={{ pct: fila.cambio_pct }} /></b>
         </motion.span>
       )}

@@ -16,6 +16,7 @@ import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { Estado, Cabeza, Source } from "./ui";
 import useConsulta from "./useConsulta";
+import { buscarEn } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum } from "@/lib/format";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
@@ -116,7 +117,6 @@ function Enso({ enso }) {
 
 /* ── Explorar un cultivo ─────────────────────────────────────────────── */
 const A_LA_VISTA = 12;
-const sinTildes = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function ExplorarCultivo({ anio, nota }) {
   const lista = useConsulta("/api/cultivo");
@@ -124,7 +124,7 @@ function ExplorarCultivo({ anio, nota }) {
   const [busqueda, setBusqueda] = useState("");
   const cultivos = lista.datos ?? [];
   const cultivo = cultivos.find((c) => c.id === elegido) ?? cultivos[0];
-  const encontrados = cultivos.filter((c) => sinTildes(c.nombre).includes(sinTildes(busqueda.trim())));
+  const encontrados = buscarEn(cultivos, busqueda, (c) => c.nombre);
   const visibles = encontrados.slice(0, A_LA_VISTA);
   if (cultivo && !busqueda && !visibles.includes(cultivo)) visibles.push(cultivo);
   const detalle = useConsulta(cultivo && `/api/cultivo?id=${cultivo.id}&anio=${anio}`);

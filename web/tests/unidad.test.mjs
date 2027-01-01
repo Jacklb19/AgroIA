@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { anioDe, divipola, entero, fechaIso, leerJson, opcion, redondear, ruta } from "../lib/api.js";
 import { motivoDeLimite } from "../lib/asistente/limite.js";
 import { fueraDeTema } from "../lib/asistente/prompt.js";
+import { buscarEn, buscarMunicipio, nombreDe } from "../lib/buscar.js";
 import { aCsv } from "../lib/csv.js";
 import { cultivoVisual, fotoDeProducto } from "../lib/cultivos.js";
 import { opcionesTls } from "../lib/db.js";
@@ -14,7 +15,7 @@ import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
 import { alturaEn, camino, corteDe, encuadrar, leerPieza, proyector } from "../lib/mapa3d.js";
-import { TIPOS, ajusteEntre, avanceDe, buscarMunicipio, camaraEn, nombreDe, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
+import { TIPOS, ajusteEntre, avanceDe, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 import { claseSequia, nivelSequia } from "../lib/sequia.js";
@@ -194,6 +195,7 @@ test("la sequía empieza justo en un SPI-3 de −1, y sin dato no hay nivel", ()
 test("titulo y variabilidad", () => {
   assert.equal(titulo("SAN JOSÉ DE CÚCUTA"), "San José de Cúcuta");
   assert.equal(titulo("BOGOTÁ, D.C."), "Bogotá, D.C.");
+  for (const largo of ["ARCHIPIÉLAGO DE SAN ANDRÉS, PROVIDENCIA Y SANTA CATALINA", "Archipiélago de San Andrés, Providencia y Santa Catalina"]) assert.equal(titulo(largo), "San Andrés y Providencia");
   assert.equal(variabilidad([5, 5]), null);
   assert.equal(variabilidad([5, 5.1, 4.9, null]).nivel, "BAJO");
 });
@@ -296,6 +298,15 @@ test("cada cultivo y cada producto lleva su foto; del que no la tiene se dice o 
   assert.deepEqual([cultivoVisual("Maíz").foto, cultivoVisual("Ñame, Guineo Arton").foto, cultivoVisual("Cultivo inventado")], ["/cultivos/maiz.webp", "/cultivos/name.webp", { foto: null, color: null }]);
   assert.deepEqual(["Chócolo mazorca", "Limón Tahití", "Aguacate", "Producto inventado"].map(fotoDeProducto), ["/cultivos/maiz.webp", "/cultivos/limon.webp", "/cultivos/aguacate.webp", "/objetos/canasta.webp"]);
   for (const foto of ["maiz", "name", "limon", "aguacate"]) assert.ok(readFileSync(new URL(`../public/cultivos/${foto}.webp`, import.meta.url)).length > 1000);
+});
+
+test("al buscar en una lista sale primero lo que se llama así, no lo que lo lleva adentro", () => {
+  const cultivos = ["Acelga", "Malanga, Papa china", "Papa", "Papaya", "Papayuela", "Uchuva", "Uva", "Ají, Pimentón"];
+  assert.deepEqual(buscarEn(cultivos, "papa"), ["Papa", "Papaya", "Papayuela", "Malanga, Papa china"]);
+  assert.deepEqual([buscarEn(cultivos, "UVA"), buscarEn(cultivos, "ají, pim"), buscarEn(cultivos, "xyz")], [["Uva", "Uchuva"], ["Ají, Pimentón"], []]);
+  assert.equal(buscarEn(cultivos, "  "), cultivos, "sin texto queda toda la lista, en su orden");
+  const departamentos = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));
+  assert.deepEqual(buscarEn(departamentos, "santander", ([, nombre]) => nombre).map(([, nombre]) => nombre), ["Santander", "Norte de Santander"]);
 });
 
 test("un municipio se encuentra como lo escribe la gente, y si hay varios se preguntan", () => {

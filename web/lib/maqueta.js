@@ -1,5 +1,5 @@
-/* Los puntos del mapa, el buscador de municipios y el vuelo de Inicio. Los cuadros del vuelo se dibujan en Blender
-   (arte/relieve/maqueta.py) y aquí se calcula dónde cae cada municipio en cada uno, para pintar encima el último dato. */
+/* Los puntos del mapa y el vuelo de Inicio. Los cuadros del vuelo se dibujan en Blender (arte/relieve/maqueta.py) y aquí se calcula
+   dónde cae cada municipio en cada uno, para pintar encima el último dato. */
 
 /* Color y forma de cada tipo de punto. La leyenda usa los mismos. */
 export const TIPOS = {
@@ -24,35 +24,6 @@ export function ubicar(p, { lon0, lat0, alto, alturas, islas }) {
 export function avanceDe({ top, height }, alto) {
   const [desde, hasta] = height > alto ? [0, alto - height] : [alto - height / 2, alto * 0.12];
   return Math.min(1, Math.max(0, (desde - top) / (desde - hasta)));
-}
-
-const llano = (t) => t.normalize("NFD").replace(/\p{M}|\./gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const sinArticulo = (t) => t.replace(/^(el|la|los|las) /, "");
-export const nombreDe = ({ municipio, departamento }) => (municipio === departamento ? municipio : `${municipio}, ${departamento}`);
-
-/* Qué tanto se parece lo escrito a un nombre: 0 si es igual, 1 si empieza con esas palabras completas, 2 si las lleva adentro,
-   3 si empieza así y 4 si así empieza otra de sus palabras. Null si no se parece. */
-function parecido(escrito, nombre, departamento) {
-  if (escrito.length < 2) return null;
-  const todo = `${nombre} ${departamento}`, i = ` ${todo}`.indexOf(` ${escrito}`);
-  if (i < 0 || i > nombre.length) return null;
-  if (escrito === nombre || escrito === todo) return 0;
-  return (`${todo} `[i + escrito.length] === " " ? 1 : 3) + (i > 0);
-}
-
-/* Municipios que se llaman como lo que se escribió, con o sin tildes, artículo y departamento: «el espinal», «cali», «saldana,
-   tolima». `elegido` es el único que coincide mejor; si hay varios es null. `opciones` trae los primeros y `total`, cuántos hay. */
-export function buscarMunicipio(lugares, texto, limite = 5) {
-  const escrito = llano(texto), niveles = [[], [], [], [], []];
-  for (const p of lugares) {
-    const nombre = llano(p.municipio), departamento = llano(p.departamento);
-    const casos = [parecido(escrito, nombre, departamento), parecido(sinArticulo(escrito), sinArticulo(nombre), departamento)].filter((n) => n !== null);
-    if (casos.length) niveles[Math.min(...casos)].push(p);
-  }
-  const [iguales, empiezan, contienen, ...parciales] = niveles;
-  const mejores = [iguales, [...empiezan, ...contienen], parciales.flat()].find((n) => n.length) ?? [];
-  const todos = niveles.flatMap((n) => n.sort((a, b) => nombreDe(a).localeCompare(nombreDe(b), "es")));
-  return { elegido: mejores.length === 1 ? mejores[0] : null, opciones: todos.slice(0, limite), total: todos.length };
 }
 
 /* Proyecta un punto con las filas x, y, w de la cámara de un cuadro. Devuelve la posición de 0 a 1 desde arriba a la

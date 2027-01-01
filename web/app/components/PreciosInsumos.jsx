@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { mesDe, plural } from "./lecturas";
 import { Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
+import { buscarEn } from "@/lib/buscar";
 import { cop, fmtNum, signed } from "@/lib/format";
 
 const GRUPOS = ["Fertilizantes", "Agroquímicos"];
@@ -78,13 +79,11 @@ const cambio = (a, b) => `${signed(((a - b) / b) * 100, 0)} %`;
 
 /* ── Precios mayoristas ──────────────────────────────────────────────── */
 const VISIBLES = 15;
-const sinTildes = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function Mayoristas({ periodo, ciudades, productos }) {
   const [busqueda, setBusqueda] = useState("");
   const [todos, setTodos] = useState(false);
-  const buscado = sinTildes(busqueda.trim());
-  const encontrados = productos.filter((p) => sinTildes(`${p.producto} ${p.cultivo ?? ""}`).includes(buscado));
+  const encontrados = buscarEn(productos, busqueda, (p) => `${p.producto} ${p.cultivo ?? ""}`);
   const visibles = todos ? encontrados : encontrados.slice(0, VISIBLES);
 
   return (

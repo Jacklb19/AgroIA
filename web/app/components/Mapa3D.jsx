@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useQuieto } from "./secuencia";
-import { nombreDe } from "@/lib/maqueta";
+import { nombreDe } from "@/lib/buscar";
 
 /* Por qué no se ve en 3D. */
 const SIN_MAPA = {

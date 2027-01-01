@@ -3,6 +3,7 @@ import { useCallback, useId, useRef, useState } from "react";
 import { Select } from "@base-ui/react/select";
 import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "./icons";
+import { buscarEn } from "@/lib/buscar";
 
 const CON_BUSCADOR = 9;       // desde cuántas opciones se puede escribir para encontrar una
 const LIBRE = { top: 84, right: 12, bottom: 12, left: 12 };       // lo que la lista deja a cada lado de la pantalla; arriba está el menú
@@ -19,13 +20,16 @@ function ladoPara(boton, opciones, buscador) {
 }
 
 /* La lista desplegable de toda la página, sobre Select de Base UI: se recorre con las flechas, se cierra con Escape y, si es larga,
-   se filtra al escribir, con o sin tildes. `opciones` es [[valor, nombre, { detalle, foto, grupo }]] y `todos`, el nombre de la opción
-   vacía. Con `consulta` la búsqueda la hace quien la usa: { texto, onTexto, vacio }. `onAsomar(valor)` avisa qué opción está resaltada. */
+   se filtra al escribir, con o sin tildes: primero lo que se llama así. `opciones` es [[valor, nombre, { detalle, foto, grupo }]] y
+   `todos`, el nombre de la opción vacía. Con `consulta` la búsqueda la hace quien la usa: { texto, onTexto, vacio }. `onAsomar(valor)`
+   avisa qué opción está resaltada. */
 export default function Selector({ id, etiqueta, todos, guia = todos, valor, opciones, onCambio, onAsomar, consulta, clase = "", oculta, ...resto }) {
   const [abierta, setAbierta] = useState(false);
   const [montada, setMontada] = useState(false);
   const [resaltada, setResaltada] = useState();
   const [lado, setLado] = useState("bottom");
+  const [propio, setPropio] = useState("");
+  const { texto, onTexto, vacio = "No hay ninguna con ese nombre." } = consulta ?? { texto: propio, onTexto: setPropio };
   const grupo = useId(), boton = useRef(null), ultima = useRef(null);
   const alMontar = useCallback((nodo) => { if (nodo) setMontada(true); }, []);
 
@@ -33,7 +37,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   /* Mientras se busca, la opción elegida puede no estar entre las que quedan: el botón sigue diciendo su nombre. */
   const actual = String(valor ?? ""), visible = lista.find((o) => o.value === actual);
   if (visible) ultima.current = visible;
-  const elegida = visible ?? (consulta?.texto && ultima.current?.value === actual ? ultima.current : null);
+  const elegida = visible ?? (texto && ultima.current?.value === actual ? ultima.current : null);
   const buscador = Boolean(consulta) || lista.length >= CON_BUSCADOR;
   const abrir = (si) => { if (si) setLado(ladoPara(boton.current, lista.length, buscador)); setAbierta(si); };
   const escondida = { opacity: 0, y: lado === "top" ? 10 : -10, scale: 0.97 };
@@ -50,7 +54,8 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
       <Select.ItemIndicator className="selector-marca"><Icon.check /></Select.ItemIndicator>
     </Select.Item>
   );
-  const grupos = [...new Set(lista.map((o) => o.grupo ?? ""))].map((g) => [g, lista.filter((o) => (o.grupo ?? "") === g)]);
+  const quedan = consulta ? lista : buscarEn(lista, texto, (o) => o.label);
+  const grupos = [...new Set(quedan.map((o) => o.grupo ?? ""))].map((g) => [g, quedan.filter((o) => (o.grupo ?? "") === g)]);
 
   const cuerpo = (
     <Select.Root items={lista} value={elegida?.value ?? (todos ? "" : null)} onValueChange={(v) => onCambio(v ?? "")} open={abierta} onOpenChange={abrir} onItemHighlighted={(v) => { setResaltada(v); if (v) onAsomar?.(v); }} modal={false} {...resto}>
@@ -72,7 +77,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                     <Select.Input aria-label={`Buscar: ${etiqueta.toLowerCase()}`} placeholder="Escribe para buscar" />
                   </div>
                 )}
-                {buscador && <Select.Empty className="selector-vacio">{consulta?.vacio ?? "No hay ninguna con ese nombre."}</Select.Empty>}
+                {buscador && <Select.Empty className="selector-vacio">{vacio}</Select.Empty>}
                 <Select.List className="selector-opciones">
                   {grupos.map(([nombre, suyas]) => (nombre
                     ? <Select.Group key={nombre}><Select.GroupLabel className="selector-grupo">{nombre}</Select.GroupLabel>{suyas.map(pintar)}</Select.Group>
@@ -86,5 +91,5 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
     </Select.Root>
   );
   if (!buscador) return cuerpo;
-  return <Select.FilterProvider autoHighlight {...(consulta && { filter: null, value: consulta.texto, onValueChange: consulta.onTexto })}>{cuerpo}</Select.FilterProvider>;
+  return <Select.FilterProvider autoHighlight filter={null} value={texto} onValueChange={onTexto}>{cuerpo}</Select.FilterProvider>;
 }

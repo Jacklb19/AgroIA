@@ -14,10 +14,11 @@ import Termino from "./Termino";
 import { Estado } from "./ui";
 import useConsulta from "./useConsulta";
 import useDireccion, { AlNavegar } from "./useDireccion";
+import { buscarEn, buscarMunicipio, nombreDe } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
 import { DEPARTAMENTOS } from "@/lib/departamentos";
 import { fmtNum, signed } from "@/lib/format";
-import { TIPOS, buscarMunicipio, nombreDe } from "@/lib/maqueta";
+import { TIPOS } from "@/lib/maqueta";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
 import mapa from "@/public/mapa3d/mapa.json";        // lo escribe arte/relieve/mapa3d.py
 
@@ -52,8 +53,7 @@ const estadoDe = ({ lluvia, cosecha }, anio) => [
 function Elegir({ cosechas, lugares, valor, onCambio, onAsomar }) {
   const [texto, setTexto] = useState("");
   const hallados = useMemo(() => (texto.trim().length > 1 ? buscarMunicipio(lugares, texto, 7).opciones : NINGUNO), [lugares, texto]);
-  const llano = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const suyos = POR_NOMBRE.filter(([, nombre]) => llano(nombre).includes(llano(texto.trim())));
+  const suyos = buscarEn(POR_NOMBRE, texto, ([, nombre]) => nombre);
   const detalleDe = (d) => d && (d.cultivos ? plural(d.cultivos, "cultivo", "cultivos") : "Sin cosechas en la EVA");
   const opciones = [
     ...suyos.map(([id, nombre]) => [id, nombre, { detalle: detalleDe(cosechas.find((d) => d.id === id)), grupo: hallados.length ? "Departamentos" : "" }]),

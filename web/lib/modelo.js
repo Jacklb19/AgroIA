@@ -53,7 +53,8 @@ export const TECHO_CREIBLE = (valor) => `2 * PERCENTILE_CONT(0.9) WITHIN GROUP (
 
 const MINUSCULAS = new Set(["de", "del", "la", "las", "los", "el", "y", "e", "en"]);
 
-/* "SAN JOSÉ DE CÚCUTA" → "San José de Cúcuta"; "BOGOTÁ, D.C." → "Bogotá, D.C." */
+/* "SAN JOSÉ DE CÚCUTA" → "San José de Cúcuta"; "BOGOTÁ, D.C." → "Bogotá, D.C." El archipiélago va con el nombre que se usa a diario:
+   el completo no cabe en una lista ni en un rótulo. */
 export function titulo(s) {
   return String(s || "")
     .trim()
@@ -61,7 +62,8 @@ export function titulo(s) {
     .split(/(\s+|-)/)
     .map((w, i) => (i > 0 && MINUSCULAS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join("")
-    .replace(/\bD\.c\./, "D.C.");
+    .replace(/\bD\.c\./, "D.C.")
+    .replace("Archipiélago de San Andrés, Providencia y Santa Catalina", "San Andrés y Providencia");
 }
 
 /* Un cambio de hasta este porcentaje frente al último rendimiento se cuenta como estable. */
