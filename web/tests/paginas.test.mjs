@@ -2000,6 +2000,8 @@ test("la consulta mide lo mismo con el clima de hoy que sin él", { skip: omitir
   const q = await abrir("datos", "/prediccion", { ancho: 1366, alto: 900 });
   assert.match(await texto(p, ".weather-now"), /en vivo[\s\S]*−?-?12,4 °C[\s\S]*100 %[\s\S]*112,4 mm[\s\S]*109,3 km\/h/);
   assert.match(await texto(q, ".weather-now"), /No está disponible[\s\S]*— °C/);
+  const esTermometro = (pagina) => pagina.evaluar(() => document.querySelector(".weather-now > svg").innerHTML === document.querySelector(".weather-vals svg").innerHTML);
+  assert.deepEqual([await esTermometro(p), await esTermometro(q)], [false, true], "el sol y la luna solo salen si se sabe si es de día");
   const medir = (pagina) => pagina.evaluar(() => { const c = document.querySelector(".weather-now"); return [document.querySelector("#consulta").offsetHeight, c.scrollWidth - c.clientWidth]; });
   for (const ancho of [320, 390, 768, 901, 1024, 1101, 1180, 1366]) {
     for (const pagina of [p, q]) { await pagina.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 900, deviceScaleFactor: 1, mobile: ancho < 700 }); await pagina.reposo(); }

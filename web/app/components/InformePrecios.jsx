@@ -116,7 +116,7 @@ export default function InformePrecios({ filtros }) {
           {informe?.cobertura.precios != null && (
             <p className="body-text">
               {plural(informe.cobertura.precios, "precio reportado", "precios reportados")} ese día
-              {informe.cobertura.mercados != null && ` en ${informe.cobertura.mercados} de ${plural(informe.cobertura.mercados_activos, "mercado", "mercados")}`}.
+              {informe.cobertura.mercados != null && ` en ${informe.cobertura.mercados}\u00a0de\u00a0${plural(informe.cobertura.mercados_activos, "mercado", "mercados")}`}.
             </p>
           )}
         </div>

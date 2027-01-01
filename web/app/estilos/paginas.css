@@ -466,7 +466,8 @@
 @media (max-width: 640px) {
   .cabeza, .prior-filtros { margin-bottom: var(--espacio-5); }
   .prior-filtros { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-2); padding: var(--espacio-4); }
-  .insumo-depto .field-hint { grid-column: 1 / -1; margin: 0; }
+  .insumo-depto { grid-template-columns: minmax(0, 1fr); }
+  .insumo-depto .field-hint { margin: 0; }
   /* Los filtros se recogen detrás de un botón, al lado de lo que se busca; si es lo único que queda, va sin la tarjeta. */
   .filtrar { display: inline-flex; }
   .filtrar:first-child, .filtros-puestos, .filtros-resto { grid-column: 1 / -1; }

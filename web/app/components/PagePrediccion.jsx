@@ -68,7 +68,7 @@ function ResultPanel({ r, modelo, otros, alElegir }) {
       <div className="result-main">
         <div>
           <div className="result-num"><Cifra valor={r.yhat} formato={tHa} /><small><Termino id="t_ha">t/ha</Termino></small></div>
-          <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El Niño ni La Niña</div>
+          <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El&nbsp;Niño ni La&nbsp;Niña</div>
         </div>
         <div className="ci-block">
           <div className="ci-title"><Termino id="rango" /></div>
@@ -224,7 +224,7 @@ function Comparativo({ r, hasta }) {
     <>
       <p className="panel-lead">
         {data.posicion
-          ? <>En {data.departamento}, <strong>{r.municipio.nombre}</strong> ocupa el puesto <strong>{data.posicion} de {data.total}</strong>&nbsp;municipios
+          ? <>En {data.departamento}, <strong>{r.municipio.nombre}</strong> ocupa el puesto <strong>{data.posicion}&nbsp;de&nbsp;{data.total}</strong>&nbsp;municipios
             por rendimiento esperado de {cultivo} en {r.anio}.</>
           : <>Rendimiento esperado de {cultivo} en {r.anio} en municipios de {data.departamento}.</>}
       </p>
