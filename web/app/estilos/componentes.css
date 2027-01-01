@@ -344,11 +344,13 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .fichas .doble { grid-column: span 2; }
   .fichas td[data-th]::before { content: attr(data-th); display: block; color: var(--tinta-suave); font-size: var(--letra-nota); }
 }
+@media (min-width: 1101px) { .fichas :is(td:not(.ancha), th) small { white-space: nowrap; } }
 @media (min-width: 901px) {
-  .fichas :is(td:not(.ancha), th) small { white-space: nowrap; }
-  /* Los títulos de las columnas se quedan a la vista al bajar. Para eso la tabla no puede tener su propio desplazamiento: aquí siempre cabe. */
-  .table-scroll:has(> .fichas) { overflow: visible; }
-  .fichas thead th { position: sticky; top: var(--barra); z-index: var(--capa-sobre); background: color-mix(in srgb, var(--rocio) 12%, var(--tarjeta)); box-shadow: inset 0 -1px var(--linea); }
+  /* En una lista larga los títulos de las columnas se quedan a la vista al bajar. Para eso la tabla no puede tener su propio
+     desplazamiento: aquí siempre cabe. Lo que se enfoca con el teclado queda debajo de ellos. */
+  :root:has(.card.table-scroll > .fichas) { scroll-padding-top: calc(var(--barra) + var(--espacio-9)); }
+  .card.table-scroll:has(> .fichas) { overflow: visible; }
+  .card.table-scroll > .fichas thead th { position: sticky; top: var(--barra); z-index: var(--capa-sobre); background: color-mix(in srgb, var(--rocio) 12%, var(--tarjeta)); box-shadow: inset 0 -1px var(--linea); }
   .card.table-scroll > .fichas thead th:first-child { border-top-left-radius: var(--redondeo-3); }
   .card.table-scroll > .fichas thead th:last-child { border-top-right-radius: var(--redondeo-3); }
 }

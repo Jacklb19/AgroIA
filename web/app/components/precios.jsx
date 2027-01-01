@@ -64,20 +64,20 @@ export function useRecortada(lista, visibles, cosas) {
   )];
 }
 
-/* El mismo precio en otros lugares: [{ id, nombre, href, detalle, precio }], ya en orden. `aqui` es { id, precio } del lugar
-   que se está viendo, si hay uno: sale de la lista y los demás dicen cuánto se diferencian. */
+/* El mismo precio en otros lugares: [{ id, nombre, href, detalle, precio, mes }], ya en orden. `aqui` es { id, precio, mes } del lugar
+   que se está viendo, si hay uno: sale de la lista y los demás dicen cuánto se diferencian. Si `mes` no es el mismo, no se comparan. */
 export function Comparacion({ lugares, aqui, cosas, vacio }) {
   const otros = lugares.filter((l) => l.id !== aqui?.id);
   const [aLaVista, boton] = useRecortada(otros, 8, cosas);
   if (!otros.length) return <p className="panel-empty">{vacio}</p>;
-  const diferencia = ({ precio }) => (precio === aqui.precio ? "igual que aquí" : `${cop(Math.abs(precio - aqui.precio))} ${precio > aqui.precio ? "más" : "menos"} que aquí`);
+  const diferencia = ({ precio, mes }) => aqui && mes === aqui.mes && (precio === aqui.precio ? "igual que aquí" : `${cop(Math.abs(precio - aqui.precio))} ${precio > aqui.precio ? "más" : "menos"} que aquí`);
   return (
     <div className="card-body">
       <ol className="movimientos">
         {aLaVista.map((l) => (
           <li key={l.id}>
             <span><Link href={l.href} className="enlace-serie">{l.nombre}</Link><small>{l.detalle}</small></span>
-            <span className="movimiento"><strong className="precio">{cop(l.precio)}</strong>{aqui && <small>{diferencia(l)}</small>}</span>
+            <span className="movimiento"><strong className="precio">{cop(l.precio)}</strong>{diferencia(l) && <small>{diferencia(l)}</small>}</span>
           </li>
         ))}
       </ol>

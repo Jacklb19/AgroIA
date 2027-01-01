@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useQuieto } from "./secuencia";
 
 const abrir = (id) => { const parte = document.getElementById(id); if (parte.matches("details")) parte.open = true; };
 
 /* Índice de una página larga: la acompaña al bajar y marca en qué parte va. `partes` es [[id, nombre]], en el orden de la página. */
 export default function Indice({ partes }) {
-  const fila = useRef(null);
+  const fila = useRef(null), quieto = useQuieto();
   const [actual, setActual] = useState(null);
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export default function Indice({ partes }) {
   /* En el teléfono no caben todas: la fila se corre para que se vea la parte en que va. */
   useEffect(() => {
     const suya = fila.current.querySelector("[aria-current]");
-    fila.current.scrollTo({ left: suya ? suya.offsetLeft - (fila.current.clientWidth - suya.offsetWidth) / 2 : 0, behavior: "smooth" });
+    fila.current.scrollTo({ left: suya ? suya.offsetLeft - (fila.current.clientWidth - suya.offsetWidth) / 2 : 0, behavior: quieto ? "instant" : "smooth" });
   }, [actual]);
 
   return (

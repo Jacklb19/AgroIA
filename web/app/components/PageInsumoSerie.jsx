@@ -109,9 +109,9 @@ function Serie({ insumo, departamento }) {
             )}
           </div>
         </div>
-        <Comparacion aqui={ultimo && { id: ultimo.departamento.id, precio: ultimo.precio }} cosas="departamentos"
+        <Comparacion aqui={ultimo && { id: ultimo.departamento.id, precio: ultimo.precio, mes: ultimo.mes }} cosas="departamentos"
           vacio="Ningún otro departamento reportó este insumo en el último año."
-          lugares={[...deEseMes, ...viejos].map(({ departamento: d, mes, precio }) => ({ id: d.id, nombre: d.nombre, href: rutaInsumo(insumo, d.id), detalle: mesDeIso(mes), precio }))} />
+          lugares={[...deEseMes, ...viejos].map(({ departamento: d, mes, precio }) => ({ id: d.id, nombre: d.nombre, href: rutaInsumo(insumo, d.id), detalle: mesDeIso(mes), precio, mes }))} />
         <div className="card-body"><Descarga href={`/api/insumos/serie?insumo=${insumo}&formato=csv`}>Descargar todos los departamentos (CSV)</Descarga></div>
       </div>
       <Source>Precios de insumos y factores de producción <span className="junto">(SIPSA-I),</span> DANE</Source>

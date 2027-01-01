@@ -61,11 +61,12 @@ test("toda propiedad que se usa existe y toda la que existe se usa", () => {
 
 test("toda clase de las hojas se usa en la página, y todo ícono, fuera de /sistema", () => {
   /* Una clase se escribe entera o, si depende de un dato, con su comienzo: `nivel-${nivel}`. */
-  const textos = codigo.map(([, t]) => t).join("\n"), palabras = new Set(textos.match(/[\w-]+/g)), comienzos = [...textos.matchAll(/([\w-]+-)\$\{/g)].map((m) => m[1]);
+  const sinNotas = (js) => js.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "");
+  const textos = codigo.map(([, t]) => sinNotas(t)).join("\n"), palabras = new Set(textos.match(/[\w-]+/g)), comienzos = [...textos.matchAll(/([\w-]+-)\$\{/g)].map((m) => m[1]);
   const clases = new Set(hojas.flatMap(([, t]) => [...t.replace(/\([^()]*\.(webp|woff2)[^()]*\)|url\([^)]*\)/g, "").replace(/\{[^{}]*\}/g, "{}").matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1])));
   assert.deepEqual([...clases].filter((c) => !palabras.has(c) && !comienzos.some((k) => c.startsWith(k))), [], "clases que nadie usa");
   const iconos = [...leer("app/components/trazos.js").matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
-  const fuera = codigo.filter(([f]) => !/PageSistema|trazos|icons/.test(f)).map(([, t]) => t).join("\n");
+  const fuera = codigo.filter(([f]) => !/PageSistema|trazos|icons/.test(f)).map(([, t]) => sinNotas(t)).join("\n");
   assert.ok(iconos.length > 20);
   assert.deepEqual(iconos.filter((i) => !new RegExp(`Icon\\.${i}\\b|icono?: "${i}"`).test(fuera)), [], "íconos que nadie usa");
 });

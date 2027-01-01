@@ -121,13 +121,13 @@ def reducir(imagen, lado, destino):
     imagen.convert("RGBa").resize((lado, lado), Image.LANCZOS).convert("RGBA").save(destino, quality=82, method=6, alpha_quality=90)
 
 
-def recorta(i, archivo, solo=None):
-    """Las piezas de la lámina `i`, leída de `archivo`. Con `solo`, únicamente esas."""
+def recorta(i, archivo):
+    """Las piezas de la lámina `i`, leída de `archivo`."""
     salida, lado_final = ("objetos", 480) if i == OBJETOS else ("cultivos", 300)
     lamina = np.asarray(Image.open(archivo).convert("RGB")).astype("float32")
     h, w = lamina.shape[0] // 2, lamina.shape[1] // 3
     for k, nombre in enumerate(LAMINAS[i - 1].split()):
-        if nombre == "-" or (solo and nombre not in solo):
+        if nombre == "-":
             continue
         f, c = divmod(k, 3)
         celda = lamina[f * h:(f + 1) * h, c * w:(c + 1) * w]

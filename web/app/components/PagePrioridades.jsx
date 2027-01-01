@@ -161,7 +161,7 @@ export default function PagePrioridades() {
       </div>
       {filas?.length > 0 && (
         <>
-          <ol className="prior-lista" aria-busy={!consulta.datos}>
+          <ol className="prior-lista" aria-busy={!consulta.datos && !consulta.error}>
             {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} />)}
           </ol>
           {faltanFilas && (limite < MAXIMO

@@ -60,14 +60,18 @@ after(async () => {
   await globalThis._alpaPool?.end();
 });
 
-/* Abre una ruta sin salir a internet. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }. */
+/* Abre una ruta sin salir a internet. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }, o { "/api/x?*": cuerpo } si no
+   importa lo que se pida. */
 async function abrir(caso, ruta, { respuestas, desde = navegador, ...medidas } = {}) {
   const p = await desde.abrirPagina(medidas);
   await p.cdp("Network.setBlockedURLs", { urls: ["*app.powerbi.com*", "*/api/clima/*"] });
   if (respuestas) {
     await p.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
       const respuestas = ${JSON.stringify(respuestas)}, original = window.fetch;
-      window.fetch = (url, ...resto) => (url in respuestas ? Promise.resolve(Response.json(respuestas[url])) : original(url, ...resto));` });
+      window.fetch = (url, ...resto) => {
+        const clave = Object.keys(respuestas).find((k) => k === url || (k.endsWith("*") && String(url).startsWith(k.slice(0, -1))));
+        return clave ? Promise.resolve(Response.json(respuestas[clave])) : original(url, ...resto);
+      };` });
   }
   await p.ir(web[caso].url + ruta);
   return p;
@@ -133,8 +137,15 @@ async function accesibilidad(p) {
   });
 }
 
+/* Una tabla más ancha que su caja, si la caja no se desplaza. `main` recorta lo que se sale, así que el documento no se ensancha. */
+const mirarTablas = () => {
+  window.cortada = (t) => t.checkVisibility() && !t.closest(".solo-lector") && getComputedStyle(t.parentElement).overflowX === "visible"
+    && t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1;
+};
+
 /* Lo que debe cumplir cualquier página, haya datos o no. */
 async function revisar(p, nombre) {
+  await p.evaluar(mirarTablas);
   const r = await p.evaluar(() => {
     const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
     const niveles = [...document.querySelectorAll("main :is(h1, h2, h3, h4, h5, h6)")].filter((h) => h.checkVisibility()).map((h) => Number(h.tagName[1]));
@@ -149,13 +160,20 @@ async function revisar(p, nombre) {
       sinNombre,
       sinAlt: document.querySelectorAll("img:not([alt])").length,
       desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cortadas: [...document.querySelectorAll("main table")].filter(window.cortada).map((t) => t.innerText.slice(0, 60)),
+      iconosSolos: [...document.querySelectorAll(":is(.notice-bar, .callout) > svg")].filter((i) => {
+        const texto = document.createRange();
+        texto.setStartAfter(i);
+        texto.setEndAfter(i.parentElement.lastChild);
+        return i.checkVisibility() && texto.getClientRects()[0].top >= i.getBoundingClientRect().bottom;
+      }).length,
     };
   });
   assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
   assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco: ${r.cuerpo.slice(0, 400)}`);
   assert.deepEqual(
-    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde) },
-    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0 }, nombre);
+    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, iconosSolos: r.iconosSolos },
+    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], iconosSolos: 0 }, nombre);
   assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }
@@ -408,6 +426,15 @@ test("al filtrar, la lista de antes sigue a la vista hasta que llega la nueva", 
   }
 });
 
+test("si falla «Ver hasta 100», lo dice y la lista que ya estaba se sigue leyendo", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prioridades");
+  await p.evaluar(() => { window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); });
+  await pulsar(p, "button", "Ver hasta 100");
+  assert.match(await texto(p, "main"), /No pudimos cargar el resto de la lista/);
+  assert.deepEqual(await p.evaluar(() => { const l = document.querySelector(".prior-lista"); return [l.children.length, l.getAttribute("aria-busy")]; }), [20, "false"]);
+  await p.cerrar();
+});
+
 test("«Qué revisar primero» filtra por área y tiene la lista de municipios con sequía", { skip: omitir }, async () => {
   const vacia = { fromDB: true, conteo: { revisar: 0, monitorear: 0, sin_evidencia: 0, total: 0 }, filas: [] };
   const p = await abrir("datos", "/prioridades", { respuestas: {
@@ -478,14 +505,18 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
   await tocar(p, ".en-fotos-fila button", "Papa parda");
   await conDireccion(p, "/precios");
   assert.equal(await p.evaluar(() => document.querySelectorAll(".en-fotos-fila button[tabindex='0']").length), 1, "con el teclado, la fila es una sola parada");
-  await p.evaluar(async () => {
+  const enseguida = await p.evaluar(async () => {
     const espera = (ms) => new Promise((listo) => setTimeout(listo, ms)), campo = document.querySelector("#pr-buscar");
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "yu");
     campo.dispatchEvent(new Event("input", { bubbles: true }));
-    await espera(60);
+    await espera(40);
     [...document.querySelectorAll(".en-fotos-fila button")].find((b) => b.innerText.startsWith("Papa parda")).click();
+    for (let i = 0; i < 20 && !location.search; i++) await espera(10);
+    const antesDeLaPausa = location.search;
     await espera(500);
+    return antesDeLaPausa;
   });
+  assert.equal(enseguida, "?buscar=Papa+parda", "lo que se toca no espera la pausa de quien escribe");
   await conDireccion(p, "/precios?buscar=Papa+parda");
   assert.equal(await p.evaluar(() => document.querySelector("#pr-buscar").value), "Papa parda", "la foto que se toca le gana a lo que se estaba escribiendo");
   await tocar(p, ".en-fotos-fila button", "Papa parda");
@@ -534,6 +565,10 @@ test("al escribir un producto se ofrecen los que hay, con su foto, y se eligen c
   await teclear("zzz");
   assert.deepEqual(await ofrece(), [], "si no hay ninguno, no queda una lista vacía");
   assert.equal(await p.evaluar(() => [...document.querySelectorAll(".sugerencias")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 4 && getComputedStyle(e).opacity !== "0").length), 0);
+  await conDireccion(p, "/precios?buscar=zzz");
+  const aviso = await p.evaluar(() => { const e = document.querySelector(".precios-resumen [role=status]"); return [e.innerText, Boolean(e.closest("[aria-hidden=true]"))]; });
+  assert.match(aviso[0], /^Ningún precio reciente cumple esos filtros/);
+  assert.equal(aviso[1], false, "el lector de pantalla lo anuncia sin salir del campo");
   await p.cerrar();
 });
 
@@ -548,6 +583,18 @@ test("al bajar por una lista larga, los títulos de las columnas siguen a la vis
       return { titulos: Math.round(r.top), menu: Math.round(menu), encima: th.contains(document.elementFromPoint(r.left + 20, r.top + r.height / 2)) };
     });
     assert.deepEqual([titulos, encima], [menu, true], ruta);
+
+    /* Al volver con Mayús+Tab, el enlace enfocado no queda debajo de los títulos. */
+    await p.evaluar(() => { const enlaces = document.querySelectorAll(".fichas tbody a"); enlaces[enlaces.length - 1].focus({ preventScroll: true }); });
+    for (let i = 0; i < 7; i++) {
+      for (const type of ["keyDown", "keyUp"]) await p.cdp("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+      const tapado = await p.evaluar(async () => {
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const a = document.activeElement;
+        return a.closest(".fichas tbody") && a.getBoundingClientRect().top < document.querySelector(".fichas thead th").getBoundingClientRect().bottom && a.innerText;
+      });
+      assert.ok(!tapado, `${ruta}: los títulos tapan «${tapado}»`);
+    }
     await p.cerrar();
   }
 });
@@ -647,7 +694,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await p.tecla("Home");
   assert.equal(await p.evaluar(() => document.querySelector("[role=slider]").getAttribute("aria-valuetext")), "enero de 2024: $100.000");
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".movimientos li")].map((l) => l.innerText.replace(/\s+/g, " "))),
-    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000 $6.000 más que aquí"]);
+    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000"], "dos meses distintos no se comparan");
   await pulsar(p, ".movimientos a", "Quindío");
   assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
   await revisar(p, "un insumo con un solo precio");
@@ -741,6 +788,24 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   await pulsar(p, "[role=tab]", "Buscar precios");
   await conDireccion(p, "/precios?buscar=papa&departamento=73");
   await p.cerrar();
+});
+
+test("de un día sin informe se dice esa fecha, también mientras llega el que se acaba de elegir", { skip: omitir }, async () => {
+  const { fechas } = await fetch(`${web.datos.url}/api/precios/informe`).then((r) => r.json());
+  for (const fecha of fechas.slice(0, 2)) {
+    const p = await abrir("datos", "/precios?vista=informe&fecha=2020-01-01");
+    await p.evaluar(() => {
+      const original = window.fetch;
+      window.fetch = async (...pedido) => { await new Promise((r) => setTimeout(r, 600)); return original(...pedido); };
+      window.titulos = new Set();
+      const mirar = () => { window.titulos.add(document.querySelector(".informe-head h2")?.innerText); requestAnimationFrame(mirar); };
+      mirar();
+    });
+    await elegir(p, "#inf-fecha", fechaDe(fecha));
+    await p.evaluar(async () => { for (let i = 0; i < 100 && window.titulos.size < 2; i++) await new Promise((r) => setTimeout(r, 50)); });
+    assert.deepEqual(await p.evaluar(() => [...window.titulos]), ["No hay un informe del 1 de enero de 2020", `Informe del ${fechaDe(fecha)}`]);
+    await p.cerrar();
+  }
 });
 
 test("una fuente sin versión dice cuándo se consultó, no desde cuándo está disponible", { skip: omitir }, async () => {
@@ -1039,7 +1104,8 @@ test("por más que se gire el mapa, el rótulo del municipio no tapa los product
 
 test("un enlace de Inicio a un lugar que no existe lo dice y deja elegir", { skip: omitir }, async () => {
   for (const [ruta, queda, aviso, titulo] of [
-    ["/?departamento=00", "/", "un departamento", /^Qué esperar/], ["/?municipio=abc", "/", "un municipio", /^Qué esperar/], ["/?municipio=73999", "/?departamento=73", "un municipio", /^Tolima$/],
+    ["/?departamento=00", "/", "un departamento", /^Qué esperar/], ["/?departamento=constructor", "/", "un departamento", /^Qué esperar/],
+    ["/?municipio=abc", "/", "un municipio", /^Qué esperar/], ["/?municipio=73999", "/?departamento=73", "un municipio", /^Tolima$/],
   ]) {
     const p = await abrir("datos", ruta, { respuestas: INICIO });
     await conDireccion(p, queda);

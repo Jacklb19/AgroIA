@@ -16,7 +16,7 @@ import { AvisoEnlace, Estado } from "./ui";
 import useConsulta from "./useConsulta";
 import useDireccion, { AlNavegar } from "./useDireccion";
 import useTitulo from "./useTitulo";
-import { buscarEn, buscarMunicipio } from "@/lib/buscar";
+import { buscarEn, buscarMunicipio, nombreDe } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
 import { DEPARTAMENTOS, POR_NOMBRE } from "@/lib/departamentos";
 import { fmtNum, signed } from "@/lib/format";
@@ -152,6 +152,8 @@ function Pronostico({ consulta, puntos, nota, codigo }) {
   );
 }
 
+const sinPunto = (nombre) => nombre.replace(/\.$/, "");      // «Bogotá, D.C.» ya trae el suyo
+
 /* La aguja de la brújula: la punta naranja mira al norte. */
 const Aguja = () => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 1.5 16.2 12H7.8z" fill="var(--naranja)" /><path d="M12 22.5 7.8 12h8.4z" fill="currentColor" /></svg>;
 
@@ -187,10 +189,10 @@ function Portada({ consulta, consultaCosechas, nota, direccion, setDireccion, ch
   const lugares = useMemo(() => [...new Map([...capas.pronostico, ...capas.sequia].map((p) => [p.id, p])).values()], [capas]);
 
   /* Lo elegido sale de la dirección: un departamento, o un municipio, que trae el suyo. */
-  const pedido = direccion.municipio?.slice(0, 2) ?? direccion.departamento, codigo = DEPARTAMENTOS[pedido] ? pedido : null;
+  const pedido = direccion.municipio?.slice(0, 2) ?? direccion.departamento, codigo = Object.hasOwn(DEPARTAMENTOS, pedido ?? "") ? pedido : null;
   const lugar = codigo && lugares.find((p) => p.id === direccion.municipio), municipio = lugar?.id ?? null;
   const elegido = lugar && { id: municipio, nombre: lugar.municipio, lluvia: capas.sequia.find((p) => p.id === municipio), cosecha: capas.pronostico.find((p) => p.id === municipio) };
-  useTitulo(elegido ? `${elegido.nombre}, ${DEPARTAMENTOS[codigo]}` : DEPARTAMENTOS[codigo]);
+  useTitulo(elegido ? nombreDe({ municipio: elegido.nombre, departamento: DEPARTAMENTOS[codigo] }) : DEPARTAMENTOS[codigo]);
   const donde = DEPARTAMENTOS[codigo] ?? "Colombia", deAqui = (capa) => (codigo ? capa.filter((p) => p.id.startsWith(codigo)) : capa);
   const cosecha = cosechas.find((d) => d.id === codigo), productos = cosecha ? losPrimeros(cosecha, medida) : NINGUNO, mitad = PRODUCTOS / 2;
 
@@ -265,7 +267,7 @@ function Portada({ consulta, consultaCosechas, nota, direccion, setDireccion, ch
             <Elegir cosechas={cosechas} lugares={lugares} valor={municipio ?? codigo} onCambio={ir} onAsomar={asomar} />
           </motion.div>
           {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
-          <p className="solo-lector" role="status">{elegido ? `${elegido.nombre.replace(/\.$/, "")}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${donde}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
+          <p className="solo-lector" role="status">{elegido ? `${sinPunto(elegido.nombre)}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${sinPunto(donde)}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
         </div>
 
         <Mapa3D mapa={mapa} puntos={capas[vista]} departamento={codigo} municipio={municipio} etiqueta={etiqueta} pausa={pausa} mando={mando}

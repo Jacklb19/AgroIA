@@ -71,7 +71,7 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
 5. Publicar AlpaTelefono en la cuenta de Steven y poner su dirección en `urlTelefono` (`web/app/components/tableros.js`). Falta verlo en pantalla.
-6. Rediseño de la página: propuesta en la rama `alpa/rediseno`. Abre con Colombia en 3D: al elegir un departamento la cámara vuela hasta él y a los lados sale lo que más se cosecha. Su sistema de diseño, sus bibliotecas y cómo se rehace el relieve están en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual. Si la aprueba, hay que grabar de nuevo el video de Inicio: muestra la página de antes.
+6. Rediseño de la página: propuesta en la rama `alpa/rediseno`. Abre con Colombia en 3D: al elegir un departamento la cámara vuela hasta él y a los lados sale lo que más se cosecha. Muestra el pronóstico del año en curso (2027); la publicada todavía abre en 2026. Su sistema de diseño, sus bibliotecas y cómo se rehace el relieve están en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual. Si la aprueba, hay que grabar de nuevo el video de Inicio: muestra la página de antes.
 7. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
 
 ## 7. Decisiones del usuario

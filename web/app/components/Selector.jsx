@@ -107,7 +107,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                 {buscador && (
                   <div className="selector-buscar">
                     <Icon.search size={18} />
-                    <Select.Input aria-label={`Buscar: ${etiqueta.toLowerCase()}`} placeholder={pista} />
+                    <Select.Input aria-label={`Buscar: ${etiqueta.toLowerCase()}`} aria-describedby={nota && `${id}-nota`} placeholder={pista} />
                   </div>
                 )}
                 {buscador && <Select.Empty className="selector-vacio">{vacio}</Select.Empty>}
@@ -116,7 +116,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                     ? <Select.Group key={nombre}><Select.GroupLabel className="selector-grupo">{nombre}</Select.GroupLabel>{suyas.map(pintar)}</Select.Group>
                     : suyas.map(pintar)))}
                 </Select.List>
-                {nota && <p className="selector-nota">{nota}</p>}
+                {nota && <p id={`${id}-nota`} className="selector-nota">{nota}</p>}
               </Select.Popup>
             </Select.Positioner>
           </Select.Portal>

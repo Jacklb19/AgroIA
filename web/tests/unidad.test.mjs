@@ -28,7 +28,8 @@ test("las siglas de la presentación de un insumo van en mayúsculas, y lo demá
   const nombre = (nombre_insumo) => insumoDe({ id_insumo: 1, nombre_insumo, tipo_insumo: "x", presentacion: "1 litro" }).nombre;
   assert.equal(nombre("Panzer 480 Sl"), "Panzer 480 SL");
   assert.equal(nombre("Manzate 200 Wp Azul"), "Manzate 200 WP Azul");
-  assert.equal(nombre("Ecoterra Gránulos"), "Ecoterra Gránulos");
+  assert.equal(nombre("Zafiro 425 Me"), "Zafiro 425 ME");
+  for (const igual of ["Ecoterra Gránulos", "Medellín Mezcla", "Trébol Rojo Red Gold"]) assert.equal(nombre(igual), igual);
 });
 
 test("divipola conserva el cero inicial y solo acepta cinco dígitos en texto", () => {

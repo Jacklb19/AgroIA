@@ -22,7 +22,7 @@ export const DEPARTAMENTOS = "(SELECT DISTINCT id_departamento, nombre_departame
 export const nombreTipo = (tipo) => tipo.charAt(0).toUpperCase() + tipo.slice(1);
 
 /* Las siglas de la presentación de un agroquímico van en mayúsculas: «Panzer 480 Sl» es «Panzer 480 SL». */
-const conSiglas = (nombre) => nombre.replace(/ (?:Cs|Ec|Ew|Gr|Od|Sc|Sg|Sl|Sp|Wg|Wp)(?!\p{L})/gu, (sigla) => sigla.toUpperCase());
+const conSiglas = (nombre) => nombre.replace(/ (?:Cs|Dc|Dp|Ec|Eo|Ew|Gb|Gr|Me|Od|Sb|Sc|Sg|Sl|Sp|Wg|Wp)(?!\p{L})/gu, (sigla) => sigla.toUpperCase());
 
 /* En arriendos, jornales y servicios la unidad está en el nombre, y el DANE escribe «No aplica» en la presentación. */
 export const insumoDe = (f) => ({
