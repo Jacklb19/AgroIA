@@ -9,7 +9,7 @@ import { buscarEn, buscarMunicipio, nombreDe } from "../lib/buscar.js";
 import { aCsv } from "../lib/csv.js";
 import { cultivoVisual, fotoDeProducto } from "../lib/cultivos.js";
 import { opcionesTls } from "../lib/db.js";
-import { DEPARTAMENTOS } from "../lib/departamentos.js";
+import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
 import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
@@ -334,8 +334,7 @@ test("al buscar en una lista sale primero lo que se llama así, no lo que lo lle
   assert.deepEqual(buscarEn(cultivos, "papa"), ["Papa", "Papaya", "Papayuela", "Malanga, Papa china"]);
   assert.deepEqual([buscarEn(cultivos, "UVA"), buscarEn(cultivos, "ají, pim"), buscarEn(cultivos, "xyz")], [["Uva", "Uchuva"], ["Ají, Pimentón"], []]);
   assert.equal(buscarEn(cultivos, "  "), cultivos, "sin texto queda toda la lista, en su orden");
-  const departamentos = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));
-  assert.deepEqual(buscarEn(departamentos, "santander", ([, nombre]) => nombre).map(([, nombre]) => nombre), ["Santander", "Norte de Santander"]);
+  assert.deepEqual(buscarEn(POR_NOMBRE, "santander", ([, nombre]) => nombre).map(([, nombre]) => nombre), ["Santander", "Norte de Santander"]);
 });
 
 test("un municipio se encuentra como lo escribe la gente, y si hay varios se preguntan", () => {

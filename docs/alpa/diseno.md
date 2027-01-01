@@ -12,7 +12,7 @@ Todo sale de datos: la forma del terreno, de altitudes medidas; los puntos, del 
 
 No todo es exacto, y la página lo dice junto al mapa y en «Cómo funciona»:
 
-- La altura está exagerada para que se vea: 15 veces en el país y entre 4 y 15 en cada departamento, según qué tan alto y qué tan grande es. En el vuelo baja de 12 a 6 y en el cierre es de 7.
+- La altura está exagerada para que se vea: 15 veces en el país y entre 4 y 15 en cada departamento, según qué tan alto y qué tan grande es. En el vuelo baja de 12 a 6.
 - San Andrés y Providencia van cerca de la costa y seis veces más grandes que el resto, con su contorno y su relieve reales.
 - El valle del final del vuelo y las figuras de productos y objetos son imágenes hechas con inteligencia artificial.
 
@@ -111,7 +111,7 @@ Son nueve tamaños. Los títulos caben en dos líneas y nada que se lea baja de 
 Lo mueven CSS y Motion, con los tiempos y la curva de `propiedades.css`.
 
 - **El mapa** se dibuja en el equipo de quien mira (`escena3d.js`; el cálculo de la cámara está en `web/lib/mapa3d.js`). Solo trabaja cuando algo se mueve, a 30 cuadros por segundo en reposo, y baja la resolución si el equipo no alcanza. Al abrir se descargan unos 800 KB, 500 en el teléfono; el detalle de un departamento, unos 180 KB más, se pide cuando el cursor, o la flecha en la lista, se detiene en él. En memoria quedan los últimos ocho.
-- **Mientras carga**, o si el equipo no puede dibujar en 3D, se ve una imagen del mismo mapa (`web/public/mapa3d/portadas/`). La lista y los productos funcionan igual, y los nombres de los departamentos no dependen de la base (`web/lib/departamentos.js`).
+- **Mientras carga**, o si el equipo no puede dibujar en 3D, se ve una imagen del mismo mapa (`web/public/mapa3d/portadas/`). La lista y los productos funcionan igual, y los nombres de los departamentos no dependen de la base (`web/lib/departamentos.js`). Del mismo programa salen las piezas pequeñas del cierre de Inicio (`web/public/mapa3d/piezas/`), que llevan a ver cada departamento en la portada.
 - **La mazorca** de los precios es pequeña, se abre una sola vez al llegar a ella y no ocupa la pantalla: son 46 fotogramas.
 - **El vuelo** hasta El Espinal son 31 imágenes de Blender. `web/lib/maqueta.js` ajusta cada una al punto intermedio con la cámara exacta con que se hizo, así no va a saltos. En el teléfono se carga la mitad.
 - Las imágenes se piden al acercarse a ellas.
@@ -139,7 +139,7 @@ cd web && npm run build && npm start        # y en otra ventana:
 node scripts/portadas.mjs http://127.0.0.1:3000
 ```
 
-El vuelo y el cierre se dibujan en Blender con ese mismo mapa. Son tres tomas: `vuelo` (31 imágenes de 1600 px), `vuelo-alto` (lo mismo de pie y de 720 px, para el teléfono) y `cierre` (1, de 2000).
+El vuelo se dibuja en Blender con ese mismo mapa. Son dos tomas: `vuelo` (31 imágenes de 1600 px) y `vuelo-alto` (lo mismo de pie y de 720 px, para el teléfono).
 
 ```bash
 python arte/relieve/preparar.py

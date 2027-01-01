@@ -17,7 +17,7 @@ import useConsulta from "./useConsulta";
 import useDireccion, { AlNavegar } from "./useDireccion";
 import { buscarEn, buscarMunicipio, nombreDe } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
-import { DEPARTAMENTOS } from "@/lib/departamentos";
+import { DEPARTAMENTOS, POR_NOMBRE } from "@/lib/departamentos";
 import { fmtNum, signed } from "@/lib/format";
 import { TIPOS } from "@/lib/maqueta";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
@@ -33,7 +33,6 @@ const LLEGA = { ...CAMBIO, animate: { opacity: 1, y: 0, transition: { delay: 0.4
 const SE_FUNDE = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { delay: 0.7, duration: 0.5 } }, exit: { opacity: 0, transition: { duration: 0.12 } } };
 const DIRECCION = ["departamento", "municipio"];
 const ESPERA_MS = 110;       // lo que se detiene el cursor, o la flecha, en un departamento antes de pedir su detalle
-const POR_NOMBRE = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));
 const NINGUNO = [];
 
 /* Qué pasa con los cultivos de un municipio, en una frase. */

@@ -14,6 +14,7 @@ import { Foto } from "./ui";
 import useAparecer from "./useAparecer";
 import useConsulta from "./useConsulta";
 import usePiloto from "./usePiloto";
+import { POR_NOMBRE } from "@/lib/departamentos";
 import lluvia from "@/public/lluvia_enso.json";
 
 /* Sobre la portada hay un botón propio; los controles del navegador salen cuando el video empieza. Sin portada se carga el principio del
@@ -127,13 +128,19 @@ export default function PageInicio({ video }) {
 
       <section className="cierre" aria-labelledby="cierre-titulo">
         <div className="marco">
-          <h2 id="cierre-titulo" data-aparece><span>Empieza por</span> <span>tu municipio</span></h2>
+          <h2 id="cierre-titulo" data-aparece><span>Empieza por</span> <span>tu departamento</span></h2>
           <div data-aparece>
-            <p>Elige un municipio y un cultivo. Sin registro.</p>
+            <p>Tócalo para ver qué se cosecha y dónde hay sequía. Sin registro.</p>
             <Link href="/prediccion" className="boton">Consultar un pronóstico</Link>
           </div>
         </div>
-        <img src="/relieve/cierre.webp" alt="" width="2000" height="1000" loading="lazy" data-desliza />
+        <ul className="coleccion">
+          {POR_NOMBRE.map(([id, nombre]) => (
+            <li key={id} data-aparece>
+              <Link href={`/?departamento=${id}`} prefetch={false}><img src={`/mapa3d/piezas/${id}.webp`} alt="" loading="lazy" />{nombre}</Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

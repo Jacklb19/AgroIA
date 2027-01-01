@@ -5,3 +5,4 @@ export const DEPARTAMENTOS = {
   54: "Norte de Santander", 63: "Quindío", 66: "Risaralda", 68: "Santander", 70: "Sucre", 73: "Tolima", 76: "Valle del Cauca", 81: "Arauca",
   85: "Casanare", 86: "Putumayo", 88: "San Andrés y Providencia", 91: "Amazonas", 94: "Guainía", 95: "Guaviare", 97: "Vaupés", 99: "Vichada",
 };
+export const POR_NOMBRE = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));

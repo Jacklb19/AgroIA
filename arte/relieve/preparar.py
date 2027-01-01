@@ -1,4 +1,4 @@
-"""Prepara lo que lee Blender para el vuelo y el cierre de Inicio: el relieve del mapa 3D en mallas y una imagen con más detalle del
+"""Prepara lo que lee Blender para el vuelo de Inicio: el relieve del mapa 3D en mallas y una imagen con más detalle del
 valle del Magdalena, para cuando la cámara se acerca. La del país es la que ya publica la página.
 
     python arte/relieve/preparar.py

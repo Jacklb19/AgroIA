@@ -1,9 +1,9 @@
-"""Relieve de Colombia para el vuelo y el cierre de Inicio, con las mismas alturas, colores y luz del mapa 3D de la portada, que sale de
+"""Relieve de Colombia para el vuelo de Inicio, con las mismas alturas, colores y luz del mapa 3D de la portada, que sale de
 `mapa3d.py`. Corre dentro de Blender, sin ventana, después de `preparar.py`:
 
     blender -b --factory-startup -P arte/relieve/maqueta.py -- <toma> <carpeta de salida> [cuadros] [lado] [muestras]
 
-Tomas: `vuelo` y `vuelo-alto` (del país al valle del Magdalena, acostado y de pie) y `cierre`.
+Tomas: `vuelo` y `vuelo-alto`, del país al valle del Magdalena, acostado y de pie.
 Cada cuadro sale en PNG con transparencia, y `camaras.json` guarda cómo se proyecta un punto de la maqueta en cada uno:
 con eso la página dibuja encima los municipios con sus datos del día.
 """
@@ -240,10 +240,6 @@ def suavizar(t):
 
 def toma(camara, t):
     """Coloca la cámara en el momento t (0 a 1) y devuelve el tamaño de la imagen."""
-    if TOMA == "cierre":
-        camara.data.lens = 60
-        mirar(camara, orbita((0.2, 0.2, 0), 33, 27, -64), (0.2, 0.2, 0))
-        return LADO, round(LADO * 0.5)
     # Vuelo: de la vista del país al valle del Magdalena, a la altura de El Espinal. Se acerca a ritmo constante, no a saltos.
     # `vuelo-alto` es el mismo recorrido para el teléfono, con la pantalla de pie.
     alto = TOMA == "vuelo-alto"
@@ -260,7 +256,7 @@ def toma(camara, t):
 
 def exageracion(t):
     """De lejos la altura va exagerada para que se lea; de cerca parecería un campo de agujas."""
-    return 0.44 if TOMA == "cierre" else 0.8 - 0.42 * suavizar(t)
+    return 0.8 - 0.42 * suavizar(t)
 
 
 def main():
@@ -274,7 +270,7 @@ def main():
     for i in range(CUADROS):
         t = i / (CUADROS - 1) if CUADROS > 1 else 0.35
         ancho, alto = toma(camara, t)
-        bpy.data.materials["Suelo"].node_tree.nodes["Cerca"].outputs[0].default_value = 0 if TOMA == "cierre" else suavizar(min(1, max(0, (t - 0.3) / 0.3)))
+        bpy.data.materials["Suelo"].node_tree.nodes["Cerca"].outputs[0].default_value = suavizar(min(1, max(0, (t - 0.3) / 0.3)))
         for pieza in s.objects:
             if pieza.is_shadow_catcher:
                 pieza.location.z = (FONDO - 0.02) * exageracion(t)

@@ -2,8 +2,8 @@
 import { useEffect, useRef } from "react";
 
 /* Entrada de las partes de una página. Lo marcado con `data-aparece` sube al llegar a la pantalla, en orden si llegan
-   varias a la vez; lo marcado con `data-desliza` se mueve más despacio que la página. Sin JavaScript, o si la persona pidió
-   menos movimiento, todo está a la vista desde el principio. */
+   varias a la vez, sin que las últimas esperen más de 0,6 s; lo marcado con `data-desliza` se mueve más despacio que la página.
+   Sin JavaScript, o si la persona pidió menos movimiento, todo está a la vista desde el principio. */
 export default function useAparecer() {
   const pagina = useRef(null);
   useEffect(() => {
@@ -11,8 +11,8 @@ export default function useAparecer() {
     const partes = [...pagina.current.querySelectorAll("[data-aparece]")].filter((e) => e.getBoundingClientRect().top > window.innerHeight);
     partes.forEach((e) => e.classList.add("por-aparecer"));
     const mira = new IntersectionObserver((entradas) => {
-      entradas.filter((e) => e.isIntersecting).forEach(({ target }, i) => {
-        target.style.transitionDelay = `${i * 80}ms`;
+      entradas.filter((e) => e.isIntersecting).forEach(({ target }, i, llegan) => {
+        target.style.transitionDelay = `${Math.round(i * Math.min(80, 600 / llegan.length))}ms`;
         target.classList.remove("por-aparecer");
         target.addEventListener("transitionend", () => { target.style.transitionDelay = ""; }, { once: true });   // el turno es solo para entrar
         mira.unobserve(target);

@@ -10,7 +10,7 @@ import axe from "axe-core";
 import { fechaDe } from "../app/components/lecturas.js";
 import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
-import { DEPARTAMENTOS } from "../lib/departamentos.js";
+import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
 import { RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
@@ -973,7 +973,7 @@ test("las listas desplegables se usan con el teclado, buscan sin tildes y se cie
   await p.reposo();
   assert.equal(await abierta(), "true");
   const nombres = (await visibles()).map((o) => Object.values(DEPARTAMENTOS).find((n) => o === n || o.startsWith(`${n} `)));
-  assert.deepEqual(nombres, Object.values(DEPARTAMENTOS).sort((a, b) => a.localeCompare(b, "es")), "todos, por orden alfabético");
+  assert.deepEqual(nombres, POR_NOMBRE.map(([, nombre]) => nombre), "todos, por orden alfabético");
   await p.cdp("Input.insertText", { text: "san andres" });
   await p.reposo();
   assert.deepEqual(await visibles(), ["San Andrés y Providencia Sin cosechas en la EVA", "San Andrés San Andrés y Providencia"], "también encuentra municipios");
@@ -1153,6 +1153,25 @@ test("la mazorca cabe en su lugar y no tapa el texto ni el botón, con movimient
         tapados: [...ficha.querySelectorAll("h2, p, a")].filter((e) => renglones(e).some((c) => dibujos.some((m) => m.left < c.right && c.left < m.right && m.top < c.bottom && c.top < m.bottom))).map((e) => e.innerText) };
     });
     assert.deepEqual([fuera, tapados], [false, []], `a ${ancho} px${movimientoReducido ? ", con menos movimiento" : ""}`);
+    await p.cerrar();
+  }
+});
+
+test("cada departamento del cierre de Inicio abre en la portada, aunque se venga de abajo", { skip: omitir }, async () => {
+  for (const medidas of [{ ancho: 1440, alto: 900 }, { ancho: 390, alto: 844 }]) {
+    const p = await abrir("datos", "/", medidas);
+    const piezas = await p.evaluar(async () => {
+      document.querySelector(".coleccion").scrollIntoView({ block: "center", behavior: "instant" });
+      const enlaces = [...document.querySelectorAll(".coleccion a")];
+      const cargan = await Promise.all(enlaces.map(async (a) => (await fetch(a.querySelector("img").src)).ok));
+      return enlaces.map((a, i) => [a.getAttribute("href").split("=")[1], a.innerText.trim(), cargan[i]]);
+    });
+    assert.deepEqual(piezas, POR_NOMBRE.map(([id, nombre]) => [id, nombre, true]));
+    await tocar(p, ".coleccion a", "Arauca");
+    await conDireccion(p, "/?departamento=81");
+    await p.evaluar(async () => { for (let i = 0; i < 100 && (scrollY > 0 || document.querySelector("h1").innerText !== "Arauca"); i++) await new Promise((r) => setTimeout(r, 50)); });
+    assert.deepEqual(await p.evaluar(() => [document.querySelector("h1").innerText, scrollY]), ["Arauca", 0], `a ${medidas.ancho} px`);
+    await revisar(p, `departamento desde el cierre a ${medidas.ancho} px`);
     await p.cerrar();
   }
 });

@@ -309,7 +309,15 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .cierre { display: flow-root; margin: 0 var(--espacio-4) var(--espacio-4); border-radius: var(--redondeo-4); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-noche); color: var(--claro); overflow: clip; }
 .cierre .marco { position: relative; z-index: var(--capa-sobre); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--espacio-6) var(--espacio-7); padding-top: var(--espacio-seccion); }
 .cierre .marco > div { display: grid; gap: var(--espacio-5); justify-items: start; }
-.cierre > img { display: block; width: min(100%, 1700px); height: auto; margin: -9% auto -5%; }
+.cierre p { max-width: 44ch; }
+/* Los departamentos, cada uno en su pieza. */
+.coleccion { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: var(--espacio-5) var(--espacio-3); max-width: var(--pagina); margin: var(--espacio-7) auto 0; padding: 0 calc(var(--margen) - var(--espacio-4)) var(--espacio-8); list-style: none; }
+.coleccion a { display: grid; gap: var(--espacio-1); height: 100%; align-content: start; color: inherit; font-size: var(--letra-nota); font-weight: var(--peso-medio); line-height: var(--renglon-corto); text-align: center; text-decoration: none; text-wrap: balance; }
+.coleccion img { width: calc(100% + var(--espacio-5)); max-width: none; margin-inline: calc(-0.5 * var(--espacio-5)); aspect-ratio: 11 / 9; object-fit: contain; object-position: 50% 100%; transition: translate var(--tiempo-3) var(--curva), scale var(--tiempo-3) var(--curva); }
+.coleccion a:hover { color: var(--naranja-claro); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .coleccion a:hover img { translate: 0 calc(2 * var(--alza)); scale: 1.14; }
+}
 
 @media (min-width: 1101px) {
   .problema .cafe p { max-width: min(50ch, 100% - var(--ancho)); }      /* la foto va al lado del texto */
@@ -364,6 +372,9 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .mandos > [role=group] { grid-area: mandos; justify-self: start; }
 }
 @media (max-width: 1100px) {
+  /* Los departamentos se recorren de lado, en tres filas; la columna que sigue se asoma por el borde. */
+  .coleccion { grid-template-columns: none; grid-template-rows: repeat(3, auto); grid-auto-columns: clamp(80px, 24.5vw, 132px); grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--margen); scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--claro) 40%, transparent) transparent; }
+  .coleccion li { scroll-snap-align: start; }
   .problema .ficha-foto { grid-column: 1 / -1; grid-row: auto; min-height: 54vw; }
   .problema .agua { grid-column: 1 / -1; grid-row: auto; }
   .problema :is(.maiz, .cafe) { grid-column: span 6; min-height: 320px; }
@@ -428,7 +439,6 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .para-quien .ficha-foto { min-height: 76vw; }
   .cierre { margin-inline: var(--espacio-2); }
   .cierre .marco { padding-top: var(--espacio-8); }
-  .cierre > img { width: 150%; max-width: none; margin: -8% -25% -6%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vuelo, .pasos { height: auto; }
