@@ -4,7 +4,7 @@ Propuesta de rediseño en la rama `alpa/rediseno`. La página publicada no cambi
 
 ## La idea
 
-La portada es Colombia en 3D, con su relieve real y la sequía medida en cada municipio encima. Se gira con la mano. Al elegir un departamento, en la lista o tocándolo, los demás se hunden y se desvanecen mientras la cámara vuela hasta él; queda solo, modelado con más detalle, y a los lados aparece lo que más se cosecha. Al bajar, otra cámara vuela del país al Tolima y de ahí a El Espinal, el municipio piloto, y termina en su pronóstico de maíz.
+La portada es Colombia en 3D, con su relieve real y la sequía medida en cada municipio encima. Se gira con la mano o con sus botones, y una brújula dice dónde queda el norte y lo deja como al comienzo. Al elegir un departamento, en la lista o tocándolo, los demás se hunden y se desvanecen mientras la cámara vuela hasta él; queda solo, modelado con más detalle, y a los lados aparece lo que más se cosecha. Al bajar, otra cámara vuela del país al Tolima y de ahí a El Espinal, el municipio piloto, y termina en su pronóstico de maíz.
 
 Lo elegido queda en la dirección y se puede compartir: `/?departamento=73` abre en Tolima y `/?municipio=73268`, en El Espinal. «Atrás» vuelve a lo anterior; Escape, del municipio a su departamento y de ahí al país.
 
@@ -32,13 +32,16 @@ Para cambiar algo en toda la página se cambia su propiedad. Para agregar una, s
 - **Espacio**: nueve pasos, de 4 a 96 px. Lo que va junto se separa con los pequeños y lo que cambia de tema, con los grandes.
 - **Fondos**: ninguna pantalla es de un color plano. La página, las secciones y las fichas de color llevan una malla de degradados y un grano fino encima (`--grano`); las tarjetas blancas, solo una luz verde en una esquina (`--malla-tarjeta`). En lo oscuro la luz naranja va abajo (`--malla-campo`) o arriba (`--malla-noche`), donde no hay texto. La malla de la página está fija y el contenido pasa sobre ella.
 - **Fichas**: en Inicio, «El problema», «Cuánto puedes confiar», los precios, «Con Alpa puedes» y «Para quién» son cuadrículas de fichas de distinto tamaño (`.bento` y `.ficha`). Las hay blancas, verdes, con foto y de los cuatro temas: `maiz`, `agua`, `cafe` y `cacao`. La más grande lleva lo más importante, y cada una muestra algo suyo: una cifra, una gráfica, una fecha o una figura.
+- **Temas**: una página entera también toma el color de lo que trata: maíz en los precios, café en los insumos, agua en «Explorar datos» y cacao en el asistente. Cambian la luz del fondo y de la cabeza, la pestaña elegida y las cifras; el menú, los botones, los enlaces y el pie siguen en verde.
+- **Cabeza de una página**: es baja, para que los datos empiecen en la primera pantalla. La foto va a la derecha y se funde con el verde, así el título siempre queda sobre un color parejo. Si la página es larga, como «Cómo funciona», debajo va un índice de sus partes (`.indice`).
+- **Filtros**: la pieza `Filtros` de `ui.jsx`. En el teléfono se guardan en un botón que dice cuántos hay puestos; la búsqueda queda a la vista.
 - **Barras**: todas salen de `Barra.jsx`, sobre un canal hundido y con un brillo arriba. Crecen al entrar en la pantalla. Hay cuatro: sencilla, desde el centro, repartida en partes y de rango, con una perilla en el valor esperado.
 - **Listas desplegables**: `Selector.jsx`. Se abren con una lista que aparece desde el campo, con búsqueda cuando hay muchas opciones, y se manejan con el teclado.
 - **Figuras**: cada producto lleva su foto recortada (`web/public/cultivos/`) en Inicio, precios, prioridades, predicción y datos. `web/lib/cultivos.js` dice cuál le toca a cada nombre; de los que no tienen se ve una canasta.
 - **Profundidad**: una tarjeta se distingue por su sombra, no por un borde. Con el cursor encima sube 4 px (`--alza`) y la sombra crece. Solo pasa donde hay un cursor de verdad; con «reducir movimiento» cambia la sombra y nada se mueve.
 - **Dentro de una tarjeta** no hay otra con borde. Las tablas solo llevan renglones.
 - **Estados**: ícono, texto y color juntos, en una etiqueta.
-- **Anchos en que cambia la página**: 1100, 900 y 640 px. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
+- **Anchos en que cambia la página**: 1100, 900 y 640 px. La portada conserva el mapa al lado desde 1000 px si la pantalla es más ancha que alta. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
 
 ### Bibliotecas
 
@@ -51,7 +54,7 @@ Van dentro de la página al compilar, así que la política de seguridad ya no p
 | [Base UI](https://base-ui.com) | MIT | Las listas desplegables: teclado, foco y lectores de pantalla |
 | [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono |
 | [Radix Colors](https://www.radix-ui.com/colors) | MIT | Grises, líneas y fondos de los estados: `sage`, `green` y `orange` |
-| [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los 51 que se usan |
+| [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los 52 que se usan |
 | [Archivo](https://github.com/Omnibus-Type/Archivo) | OFL 1.1 | La letra de la lectura y los datos |
 | [Manuale](https://github.com/Omnibus-Type/Manuale) | OFL 1.1 | La letra de los títulos |
 
@@ -64,7 +67,7 @@ El verde manda y va del más hondo al casi blanco. El naranja es la acción. Cua
 | Color | Valor | Para qué |
 |---|---|---|
 | Campo hondo | `#0b2f22` | Pie de página y parte más oscura de las secciones oscuras |
-| Campo | `#14432f` | Menú, portada y pestaña activa |
+| Campo | `#14432f` | Menú, portada y pestaña activa de las páginas sin tema |
 | Campo claro | `#1f5a41` | Luces de una sección oscura |
 | Hoja | `#1c6647` | Cifras, enlaces y datos observados |
 | Brote | `#6fb892` | Luz verde de las mallas |
@@ -72,7 +75,7 @@ El verde manda y va del más hondo al casi blanco. El naranja es la acción. Cua
 | Fondo y tarjeta | `#f6fbf8`, `#ffffff` | Página y fichas blancas |
 | Naranja | `#f58a33` | La acción principal, las flechas y los subrayados |
 | Naranja claro y durazno | `#ffab66`, `#ffe3cc` | Luz cálida en una esquina de las mallas |
-| Maíz, agua, café y cacao | `#e0a211`, `#2b87b3`, `#bd5a31`, `#954c72` | Tema de una ficha. Cada uno tiene un fondo claro y un tono hondo para su título |
+| Maíz, agua, café y cacao | `#e0a211`, `#2b87b3`, `#bd5a31`, `#954c72` | Tema de una ficha o de una página. Cada uno tiene un fondo claro y un tono hondo para su título |
 | Naranjas de los datos | `#9a3a06`, `#e07a1f`, `#d0670a` | Sequía, caídas y El Niño |
 
 - **Proporción**: cerca de 60 % blanco y verdes claros, 30 % verdes oscuros, fotos y fichas de tema, 10 % naranja. En cada pantalla hay un solo botón naranja: con dos, ninguno se ve.
@@ -115,6 +118,10 @@ Lo mueven CSS y Motion, con los tiempos y la curva de `propiedades.css`.
 - El mapa se mece solo y tiene botón de pausa. En pausa también se detiene la malla de la portada y la página no vuelve a dibujar nada.
 - Los tres pasos (reunir, aprender, decidir) comparten una pantalla fija: al bajar se enciende cada uno.
 - Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. El mapa se puede girar con la mano, y al elegir un departamento se pasa a él sin vuelo.
+
+## Lo que falta si se aprueba
+
+El video de Inicio muestra la página y el logotipo de antes. Por ahora solo se cambió su portada (`web/public/video/alpa.jpg`), que es un cuadro del mismo video sin subtítulo; habría que grabarlo de nuevo.
 
 ## Cómo se rehace el relieve
 
