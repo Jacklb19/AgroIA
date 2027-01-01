@@ -15,7 +15,8 @@ import Termino from "./Termino";
 import { AvisoEnlace, Estado } from "./ui";
 import useConsulta from "./useConsulta";
 import useDireccion, { AlNavegar } from "./useDireccion";
-import { buscarEn, buscarMunicipio, nombreDe } from "@/lib/buscar";
+import useTitulo from "./useTitulo";
+import { buscarEn, buscarMunicipio } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
 import { DEPARTAMENTOS, POR_NOMBRE } from "@/lib/departamentos";
 import { fmtNum, signed } from "@/lib/format";
@@ -62,8 +63,8 @@ function Elegir({ cosechas, lugares, valor, onCambio, onAsomar }) {
   const elegido = lugares.find((m) => m.id === valor);
   return (
     <Selector id="elegir-departamento" clase="grande" etiqueta="Elige un departamento o busca un municipio" oculta guia="Elige un departamento" valor={valor}
-      opciones={elegido && !texto ? [...opciones, [elegido.id, nombreDe(elegido), { grupo: "Municipio elegido" }]] : opciones} onCambio={onCambio} onAsomar={(v) => onAsomar(v.slice(0, 2))}
-      consulta={{ texto, onTexto: setTexto, vacio: "No hay un departamento ni un municipio con ese nombre." }} />
+      opciones={elegido && !texto ? [...opciones, [elegido.id, elegido.municipio, { detalle: elegido.departamento, grupo: "Municipio elegido" }]] : opciones} onCambio={onCambio} onAsomar={(v) => onAsomar(v.slice(0, 2))}
+      consulta={{ texto, onTexto: setTexto, pista: "Departamento o municipio", vacio: "No hay un departamento ni un municipio con ese nombre." }} />
   );
 }
 
@@ -160,23 +161,23 @@ const Fundido = ({ clave, children }) => <AnimatePresence mode="popLayout" initi
 /* La portada: Colombia en 3D. Al elegir un departamento la cámara vuela hasta él y a los lados aparece lo que más se cosecha. `children`
    es el texto que va mientras se ve todo el país. */
 export default function MapaInicio(datos) {
-  const [direccion, setDireccion, alAbrir, leer] = useDireccion(DIRECCION);
+  const [direccion, setDireccion, alAbrir, leer] = useDireccion(DIRECCION), cosechas = useConsulta("/api/departamentos");
   useEffect(() => { delete document.documentElement.dataset.directo; }, []);       // lo puso layout.js; aquí ya se leyó la dirección
   return (
     <>
-      <Portada key={alAbrir} {...datos} direccion={direccion} setDireccion={setDireccion} />
+      <Portada key={alAbrir} {...datos} consultaCosechas={cosechas} direccion={direccion} setDireccion={setDireccion} />
       <Suspense><AlNavegar hacer={leer} /></Suspense>
     </>
   );
 }
 
-function Portada({ consulta, nota, direccion, setDireccion, children }) {
+function Portada({ consulta, consultaCosechas, nota, direccion, setDireccion, children }) {
   const [vista, setVista] = useState("sequia");
   const [medida, setMedida] = useState("area");
   const [pausa, setPausa] = useState(false);
   const [aviso, setAviso] = useState("");
   const mando = useRef({}), portada = useRef(null), aguja = useRef(null), espera = useRef(0), quieto = useQuieto();
-  const consultaCosechas = useConsulta("/api/departamentos"), cosechas = consultaCosechas.datos?.departamentos ?? NINGUNO;
+  const cosechas = consultaCosechas.datos?.departamentos ?? NINGUNO;
   const { anio, puntos = NINGUNO, sequia } = consulta.datos ?? {};
 
   const capas = useMemo(() => ({
@@ -188,7 +189,8 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
   /* Lo elegido sale de la dirección: un departamento, o un municipio, que trae el suyo. */
   const pedido = direccion.municipio?.slice(0, 2) ?? direccion.departamento, codigo = DEPARTAMENTOS[pedido] ? pedido : null;
   const lugar = codigo && lugares.find((p) => p.id === direccion.municipio), municipio = lugar?.id ?? null;
-  const elegido = lugar && { id: municipio, nombre: lugar.municipio.replace(/\.$/, ""), lluvia: capas.sequia.find((p) => p.id === municipio), cosecha: capas.pronostico.find((p) => p.id === municipio) };
+  const elegido = lugar && { id: municipio, nombre: lugar.municipio, lluvia: capas.sequia.find((p) => p.id === municipio), cosecha: capas.pronostico.find((p) => p.id === municipio) };
+  useTitulo(elegido ? `${elegido.nombre}, ${DEPARTAMENTOS[codigo]}` : DEPARTAMENTOS[codigo]);
   const donde = DEPARTAMENTOS[codigo] ?? "Colombia", deAqui = (capa) => (codigo ? capa.filter((p) => p.id.startsWith(codigo)) : capa);
   const cosecha = cosechas.find((d) => d.id === codigo), productos = cosecha ? losPrimeros(cosecha, medida) : NINGUNO, mitad = PRODUCTOS / 2;
 
@@ -207,7 +209,7 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
     if (valor === (municipio ?? codigo ?? "")) return;
     const suyo = valor.slice(0, 2);
     setAviso("");
-    setDireccion(valor.length === 5 ? { municipio: valor } : { departamento: valor }, municipio && suyo === codigo ? "replaceState" : "pushState");
+    setDireccion(valor.length === 5 ? { municipio: valor } : { departamento: valor }, valor.length === 5 && municipio && suyo === codigo ? "replaceState" : "pushState");
     if (portada.current.contains(document.activeElement)) portada.current.querySelector(".selector-boton").focus({ preventScroll: true });
     if (portada.current.getBoundingClientRect().top < -24) window.scrollTo({ top: 0, behavior: quieto ? "instant" : "smooth" });
   };
@@ -263,11 +265,11 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
             <Elegir cosechas={cosechas} lugares={lugares} valor={municipio ?? codigo} onCambio={ir} onAsomar={asomar} />
           </motion.div>
           {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
-          <p className="solo-lector" role="status">{elegido ? `${elegido.nombre}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${donde}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
+          <p className="solo-lector" role="status">{elegido ? `${elegido.nombre.replace(/\.$/, "")}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${donde}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
         </div>
 
         <Mapa3D mapa={mapa} puntos={capas[vista]} departamento={codigo} municipio={municipio} etiqueta={etiqueta} pausa={pausa} mando={mando}
-          rotuloDe={rotuloDe} onDepartamento={ir} onMunicipio={(p) => ir(p.id)} onAsomar={asomar} alGirar={(grados) => { aguja.current.style.rotate = `${grados.toFixed(1)}deg`; }} />
+          rotuloDe={rotuloDe} onDepartamento={ir} onMunicipio={(p) => ir(p.id)} onAsomar={asomar} alGirar={(grados) => aguja.current?.style.setProperty("rotate", `${grados.toFixed(1)}deg`)} />
 
         {productos.length > 0 && (
           <>

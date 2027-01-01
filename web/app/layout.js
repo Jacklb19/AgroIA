@@ -4,6 +4,7 @@ import "./estilos/base.css";
 import "./estilos/componentes.css";
 import "./estilos/paginas.css";
 import "./estilos/inicio.css";
+import { TITULO } from "./components/contenido";
 import Nav from "./components/Nav";
 import Footer from "./components/Footer";
 import Movimiento from "./components/Movimiento";
@@ -19,7 +20,7 @@ const manuale = localFont({
 
 export const metadata = {
   title: {
-    default: "Alpa — Predicción agroclimática con datos abiertos",
+    default: TITULO,
     template: "%s · Alpa",
   },
   description:

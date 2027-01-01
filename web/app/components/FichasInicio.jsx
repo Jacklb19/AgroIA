@@ -22,7 +22,7 @@ const entero = (v) => fmtNum(v, 0);
 const Fondo = (props) => <span><Foto {...props} loading="lazy" data-desliza /></span>;
 
 /* El objeto o los productos que asoman por la esquina de una ficha. Salen de láminas hechas con IA (arte/cultivos/recortar.py). */
-const Objeto = ({ cual }) => <img src={`/objetos/${cual}.webp`} alt="" width="480" height="480" loading="lazy" className="ficha-objeto" />;
+const Objeto = ({ cual }) => <img src={`/objetos/${cual}.webp`} alt="" width="480" height="480" loading="lazy" className="ficha-objeto" data-desliza />;
 const Cosecha = ({ nombres }) => <span className="cosecha" aria-hidden="true">{nombres.map((n) => <img key={n} src={cultivoVisual(n).foto} alt="" width="120" height="120" loading="lazy" />)}</span>;
 
 /* ── El problema ── */
@@ -121,7 +121,7 @@ export function Confianza({ modelo, cobertura: { datos, error } }) {
 function PrimeroDeLaLista() {
   const caja = useRef(null), cerca = useInView(caja, { once: true, margin: "500px 0px" });
   const fila = useConsulta(cerca ? "/api/prioridades?limite=1" : null).datos?.filas?.[0];
-  const foto = fila && cultivoVisual(fila.cultivo.nombre).foto;
+  const foto = fila && cultivoVisual(fila.cultivo.nombre).mini;
   return (
     <span ref={caja} className="uso-muestra" aria-hidden="true">
       {fila?.ultimo_real && (
@@ -170,7 +170,7 @@ export function Usos({ pronostico, fechas, asistente }) {
         {USOS.map(({ href, nombre, foto, tono, texto }) => (
           <li key={href} className="uso" data-aparece>
             <Link href={href} className={`ficha ${foto ? "ficha-foto con-texto" : tono}`}>
-              {foto && <Fondo foto={foto} ancho="58vw" />}
+              {foto && <Fondo foto={foto} ancho="80vw" />}
               {muestras[href]}
               <strong>{nombre} <Icon.arrow className="arrow" /></strong><span>{href === "/asistente" && asistente === false ? PRONTO : texto}</span>
             </Link>
@@ -190,7 +190,7 @@ export function ParaQuien() {
     <section className="marco para-quien" aria-labelledby="para-quien-titulo">
       <div className="bento">
         <div className="ficha ficha-foto con-texto" data-aparece>
-          <Fondo foto="dos" ancho="42vw" alt="Dos hombres con sombrero revisan unos papeles junto a un arrozal" />
+          <Fondo foto="dos" ancho="72vw" alt="Dos hombres con sombrero revisan unos papeles junto a un arrozal" />
           <h2 id="para-quien-titulo"><span>Para quien decide</span> <span>sobre el campo</span></h2>
         </div>
         {PARA_QUIEN.map(([titulo, texto], i) => {

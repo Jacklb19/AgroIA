@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 /* Entrada de las partes de una página. Lo marcado con `data-aparece` sube al llegar a la pantalla, en orden si llegan
    varias a la vez, sin que las últimas esperen más de 0,6 s; lo marcado con `data-desliza` se mueve más despacio que la página.
-   Sin JavaScript, o si la persona pidió menos movimiento, todo está a la vista desde el principio. */
+   Sin JavaScript, o si la persona pidió menos movimiento, nada de eso se esconde. */
 export default function useAparecer() {
   const pagina = useRef(null);
   useEffect(() => {

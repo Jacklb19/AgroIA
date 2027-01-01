@@ -391,6 +391,7 @@ async function armar(render, canvas, { mapa, fondo, quieto, alDibujar }) {
       for (const p of Object.values(piezas)) { p.sola = Number(p.codigo === elegido); cambiarPieza(p); }
       despertar();
     };
+    if (quieto && !rapido) mano.giro = mano.altura = mano.metaGiro = mano.metaAltura = 0;
     if (rapido || quieto) return fin();
     const ruta = camino([a.x, a.y, a.ancho], [b.x, b.y, b.ancho]);
     const manoAntes = [mano.metaGiro, mano.metaAltura], baja = Math.max(0, (a.foco + b.foco) / 2 - FOCO_DE_PASO) * (elegido ? 1 : 0);
@@ -442,11 +443,13 @@ async function armar(render, canvas, { mapa, fondo, quieto, alDibujar }) {
 
   return {
     /* Municipios que van encima: [{ id, lon, lat, tipo }]. San Andrés y Providencia van en el lugar donde se dibujan. La primera vez
-       aparecen de norte a sur; después, los nuevos crecen en su sitio. Uno de un departamento que no está en el mapa no se dibuja. */
+       aparecen de norte a sur; después, los nuevos crecen en su sitio. Uno de un departamento que no está en el mapa no se dibuja.
+       Los que ya estaban conservan su altura: medirla en el relieve es lo que más tarda. */
     municipios(lista) {
+      const de = new Map(municipios.map((m) => [m.id, m]));
       municipios = lista.filter(({ id }) => piezas[id.slice(0, 2)]).map(({ id, lon, lat, tipo }) => {
         const [a, b] = lon < -80 ? mapa.islas[lat < 13 ? 0 : 1] : [lon, lat];
-        return { id, tipo, x: a - mapa.lon0, y: b - mapa.lat0, pieza: piezas[id.slice(0, 2)] };
+        return { ...de.get(id), id, tipo, x: a - mapa.lon0, y: b - mapa.lat0, pieza: piezas[id.slice(0, 2)] };
       });
       medirAlturas();
       marcar();

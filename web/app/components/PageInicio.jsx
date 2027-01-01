@@ -60,6 +60,9 @@ function Pasos({ textos }) {
   );
 }
 
+/* El enlace a un departamento, en el cierre, sube hasta la portada: el foco pasa a su lista, para seguir desde ahí con el teclado. */
+const alMapa = () => document.querySelector("#elegir-departamento").focus({ preventScroll: true });
+
 /* `video` trae las direcciones de los archivos publicados; sin video, la sección no aparece (app/page.js). */
 export default function PageInicio({ video }) {
   const mapa = useConsulta("/api/mapa");
@@ -95,7 +98,7 @@ export default function PageInicio({ video }) {
       ]} />
 
       <section className="fuentes" aria-labelledby="fuentes-titulo">
-        <div className="fuentes-cinta" aria-hidden="true"><div>{[...ENTIDADES, ...ENTIDADES].map((e, i) => <span key={i}>{e}</span>)}</div></div>
+        <div className="fuentes-cinta" aria-hidden="true"><div>{ENTIDADES.map((e) => <span key={e}>{e}</span>)}</div></div>
         <div className="marco">
           <h2 id="fuentes-titulo" className="solo-lector">De dónde salen los datos</h2>
           <p>Los datos abiertos de {ENTIDADES.slice(0, -1).join(", ")} y {ENTIDADES.at(-1)} son la base de Alpa. <Link href="/metodologia#fuentes" className="enlace">Ver todas las fuentes</Link></p>
@@ -137,7 +140,7 @@ export default function PageInicio({ video }) {
         <ul className="coleccion">
           {POR_NOMBRE.map(([id, nombre]) => (
             <li key={id} data-aparece>
-              <Link href={`/?departamento=${id}`} prefetch={false}><img src={`/mapa3d/piezas/${id}.webp`} alt="" loading="lazy" />{nombre}</Link>
+              <Link href={`/?departamento=${id}`} prefetch={false} onNavigate={alMapa}><img src={`/mapa3d/piezas/${id}.webp`} alt="" loading="lazy" />{nombre}</Link>
             </li>
           ))}
         </ul>

@@ -905,6 +905,8 @@ test("elegir un departamento muestra lo que más se cosecha, queda en la direcci
   await elegir(p, "#elegir-departamento", "Tolima");
   await conDireccion(p, "/?departamento=73");
   assert.deepEqual([await texto(p, "h1"), await elegida(p, "#elegir-departamento")], ["Tolima", "Tolima"]);
+  const pestana = () => p.evaluar(() => document.title);
+  assert.equal(await pestana(), "Tolima · Alpa", "la pestaña del navegador también dice cuál es");
   assert.match(await texto(p, ".portada-texto"), /300\.000 hectáreas cosechadas en 2025, de 59 cultivos en 47 municipios/);
   assert.match((await productos()).join(" | "), /^Arroz 96\.000 ha .*\| Café 82\.000 ha .*\| Maíz .*\| Plátano .*\| Aguacate .*\| Cacao 13\.000 ha/);
   assert.match(await p.evaluar(() => document.querySelector("#mapa").getAttribute("aria-label")), /^Mapa en relieve de Tolima/);
@@ -922,6 +924,7 @@ test("elegir un departamento muestra lo que más se cosecha, queda en la direcci
   await tocar(p, ".volver-pais");
   await conDireccion(p, "/");
   assert.match(await texto(p, "h1"), /^Qué esperar/);
+  assert.match(await pestana(), /^Alpa/);
   await elegir(p, "#elegir-departamento", "Tolima");
   await conDireccion(p, "/?departamento=73");
   await tocar(p, "a.brand");
@@ -1024,6 +1027,11 @@ test("por más que se gire el mapa, el rótulo del municipio no tapa los product
     }
     await tocar(p, ".mandos button[aria-label='Dejar el mapa como al comienzo']");
     assert.deepEqual(await mirar(), inicio);
+    await tocar(p, ".mandos button[aria-label='Girar a la derecha']");
+    await elegir(p, "#elegir-departamento", "San Andrés");
+    await conDireccion(p, "/?departamento=88");
+    await new Promise((listo) => setTimeout(listo, 500));
+    assert.equal(await p.evaluar(() => parseFloat(document.querySelector(".mandos button span").style.rotate)), inicio.aguja, "otro departamento se ve de frente, también con menos movimiento");
   } finally {
     await con3d.cerrar();
   }
@@ -1123,7 +1131,7 @@ test("el buscador de Inicio dice cómo está cada municipio, queda en la direcci
   await tocar(p, "[role=option]", "Providencia\n");
   assert.match(await respuesta(), /^Providencia\s+Sequía extrema \(SPI-3 de −2,24\)\. No tiene pronóstico de cosecha/);
   for (const anterior of ["66003", "73002"]) { await p.evaluar(() => history.back()); await conDireccion(p, `/?municipio=${anterior}`); }
-  assert.deepEqual([await elegida(p, "#elegir-departamento"), (await respuesta()).split("\n")[0]], ["Dos Ríos, Tolima", "Dos Ríos"], "«atrás» vuelve al anterior");
+  assert.deepEqual([await elegida(p, "#elegir-departamento"), (await respuesta()).split("\n")[0]], ["Dos Ríos", "Dos Ríos"], "«atrás» vuelve al anterior");
   await buscar("zzz");
   /* Base UI agrega a veces un carácter invisible para que el lector de pantalla lo repita. */
   assert.equal((await texto(p, ".selector-vacio")).replaceAll("\u2060", ""), "No hay un departamento ni un municipio con ese nombre.");
@@ -1132,6 +1140,11 @@ test("el buscador de Inicio dice cómo está cada municipio, queda en la direcci
   await p.tecla("Enter");
   await conDireccion(p, "/?departamento=73");
   assert.equal(await respuesta(), null);
+  await p.evaluar(() => history.back());
+  await conDireccion(p, "/?municipio=73002");
+  assert.match(await respuesta(), /^Dos Ríos/, "«atrás» devuelve el municipio que se quitó");
+  await p.evaluar(() => history.forward());
+  await conDireccion(p, "/?departamento=73");
   await p.evaluar(() => document.querySelector(".volver-pais").focus());
   await p.tecla("Enter");
   await conDireccion(p, "/");
@@ -1166,13 +1179,61 @@ test("en la portada nada invisible tapa el mapa, todo lo que se pulsa responde y
         const c = document.querySelector(`[data-hueco=${hueco}]`).getBoundingClientRect(), h = document.querySelector(".portada h1").getBoundingClientRect();
         const letras = document.createRange();
         letras.selectNodeContents(document.querySelector(".portada h1"));
-        const recibe = (e) => { const r = e.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2; return y < 0 || y > innerHeight || e.contains(document.elementFromPoint(x, y)); };
+        const recibe = (e) => { const r = e.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2; return y < 0 || y > innerHeight - 1 || e.contains(document.elementFromPoint(x, y)); };
         return { sordos: [...document.querySelectorAll(".portada :is(a, button, label)")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !recibe(e)).map((e) => e.innerText || e.ariaLabel),
           arriba: document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)?.id, alLado: c.top < h.bottom,
           encima: c.top < h.bottom && Math.max(...[...letras.getClientRects()].map((r) => r.right)) > c.left,
           fuera: [...document.querySelectorAll(".portada :is(h1, h2, p, a, button, label, .producto)")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map((e) => e.innerText) };
       }, ruta === "/" ? "pais" : "departamento");
       assert.deepEqual([arriba, sordos, fuera, alLado, encima], ["mapa", [], [], ancho > 1000, false], `${ruta} a ${ancho} px`);
+      await p.cerrar();
+    }
+  }
+});
+
+test("en una pantalla baja la portada cabe entera, con las pestañas a la vista y sin que nada se pise", { skip: omitir }, async () => {
+  for (const [ancho, alto] of [[1366, 641], [1280, 720], [1180, 820], [1536, 730], [1366, 768], [1920, 940]]) {
+    for (const ruta of ["/", "/?departamento=73", "/?municipio=73002"]) {
+      const p = await abrir("datos", ruta, { ancho, alto, respuestas: INICIO, movimientoReducido: true });
+      const { mide, pestanas, pisan } = await p.evaluar(() => {
+        const caja = (e) => e.getBoundingClientRect();
+        const piezas = [".depto-nombre, .portada h1", ".portada-texto p", ".elegir", ".municipio-elegido", ".hero-panel .tabs", ".hero-panel .panel[data-state=active]", ".mandos", ".productos-orden", ".producto"]
+          .flatMap((s) => [...document.querySelectorAll(s)]).filter((e) => e.checkVisibility({ visibilityProperty: true }));
+        const junta = (a, b) => { const x = caja(a), y = caja(b); return Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1; };
+        const pisan = piezas.flatMap((a, i) => piezas.slice(i + 1).filter((b) => !a.contains(b) && !b.contains(a) && junta(a, b)).map((b) => `${a.className || a.tagName} y ${b.className || b.tagName}`));
+        return { mide: Math.round(caja(document.querySelector(".portada")).bottom), pestanas: caja(document.querySelector(".hero-panel .tabs")).bottom <= innerHeight, pisan };
+      });
+      assert.ok(mide <= alto && pestanas, `${ruta} a ${ancho} × ${alto}: la portada llega a ${mide}`);
+      assert.deepEqual(pisan, [], `${ruta} a ${ancho} × ${alto}`);
+      await p.cerrar();
+    }
+  }
+});
+
+test("ningún dibujo tapa el texto de su ficha ni el de la cabecera", { skip: omitir }, async () => {
+  for (const ancho of [375, 700, 820, 1024, 1100, 1280, 1440]) {
+    for (const ruta of ["/", "/precios/insumos/serie?insumo=1", "/precios/serie?producto=1&mercado=1"]) {
+      const p = await abrir("datos", ruta, { ancho, alto: 900 });
+      const tapados = await p.evaluar(async () => {
+        const DIBUJOS = ".ficha-objeto, .cosecha img, .dispersas i, .cabeza-objeto", mal = [];
+        /* El dibujo no llena su recuadro: se le quita un décimo por lado. */
+        const visible = (e) => { const r = e.getBoundingClientRect(), x = r.width / 10, y = r.height / 10; return { left: r.left + x, right: r.right - x, top: r.top + y, bottom: r.bottom - y }; };
+        const renglones = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; };
+        for (const ficha of new Set([...document.querySelectorAll(DIBUJOS)].map((e) => e.closest(".ficha, .cabeza")))) {
+          for (const block of ficha.matches(".cabeza") ? ["center"] : ["start", "center", "end"]) {
+            ficha.scrollIntoView({ block, behavior: "instant" });
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const dibujos = [...ficha.querySelectorAll(DIBUJOS)].map(visible), f = ficha.getBoundingClientRect();
+            for (const e of ficha.querySelectorAll("h1, h2, h3, p, strong, small, a")) {
+              if (e.closest(".dispersas") || !e.checkVisibility()) continue;
+              if (renglones(e).some((c) => dibujos.some((d) => d.left < c.right && c.left < d.right && d.top < c.bottom && c.top < d.bottom))) mal.push(e.innerText.slice(0, 40));
+            }
+            if (ficha.matches(".ficha") && dibujos.some((d) => d.left < f.left || d.right > f.right)) mal.push(`se sale de ${ficha.className}`);
+          }
+        }
+        return [...new Set(mal)];
+      });
+      assert.deepEqual(tapados, [], `${ruta} a ${ancho} px`);
       await p.cerrar();
     }
   }
@@ -1205,6 +1266,26 @@ test("las cifras del rango no se pisan ni se salen, aunque el rango sea muy ango
     }
     await p.cerrar();
   }
+});
+
+test("en Inicio solo se mueve sola la portada, que tiene botón de pausa", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { ancho: 1280, alto: 900 });
+  const solas = () => p.evaluar(() => document.getAnimations().filter((a) => a.playState === "running" && a.timeline instanceof DocumentTimeline && a.effect.getComputedTiming().iterations === Infinity)
+    .map((a) => (a.effect.target.closest(".portada") ? "portada" : a.effect.target.className)));
+  for (const lugar of [".problema", ".fuentes", ".usos", ".pie"]) {
+    await p.evaluar((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), lugar);
+    await p.reposo();
+    assert.deepEqual((await solas()).filter((a) => a !== "portada"), [], lugar);
+  }
+  /* Los nombres de las fuentes pasan con la página. */
+  const cinta = () => p.evaluar(() => document.querySelector(".fuentes-cinta > div").getBoundingClientRect().left);
+  await p.evaluar(() => document.querySelector(".fuentes-cinta").scrollIntoView({ block: "end", behavior: "instant" }));
+  await p.reposo();
+  const antes = await cinta();
+  await p.evaluar(() => document.querySelector(".fuentes-cinta").scrollIntoView({ block: "start", behavior: "instant" }));
+  await p.reposo();
+  assert.ok(await cinta() < antes, "la cinta avanza al bajar");
+  await p.cerrar();
 });
 
 test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros que no se ven", { skip: omitir }, async () => {
@@ -1259,7 +1340,7 @@ test("cada departamento del cierre de Inicio abre en la portada, aunque se venga
     await tocar(p, ".coleccion a", "Arauca");
     await conDireccion(p, "/?departamento=81");
     await p.evaluar(async () => { for (let i = 0; i < 100 && (scrollY > 0 || document.querySelector("h1").innerText !== "Arauca"); i++) await new Promise((r) => setTimeout(r, 50)); });
-    assert.deepEqual(await p.evaluar(() => [document.querySelector("h1").innerText, scrollY]), ["Arauca", 0], `a ${medidas.ancho} px`);
+    assert.deepEqual(await p.evaluar(() => [document.querySelector("h1").innerText, scrollY, document.activeElement.id]), ["Arauca", 0, "elegir-departamento"], `a ${medidas.ancho} px`);
     await revisar(p, `departamento desde el cierre a ${medidas.ancho} px`);
     await p.cerrar();
   }
@@ -1448,6 +1529,12 @@ test("los precios mayoristas se buscan por producto o cultivo y empiezan con una
     ...Array.from({ length: 18 }, (_, i) => producto(`Producto ${i + 1}`, null)), producto("Hartón verde", "Plátano"), producto("Papa criolla", "Papa"),
   ];
   const mayoristas = { periodo: "Noviembre de 2026", ciudades: ["Ibagué", "Neiva", "Pasto"], productos };
+  /* Tres meses del índice: todavía no hay un año completo con el que comparar. */
+  const indice = [1, 2, 3].map((mes) => ({ anio: 2021, mes, fertilizantes: 100 + mes, agroquimicos: 100 }));
+  const corto = await abrir("datos", "/datos?vista=precios", { respuestas: { "/api/economia": { fromDB: true, indice, insumos: [], mayoristas } } });
+  assert.deepEqual(await corto.evaluar(() => [...document.querySelectorAll(".kpi .l")].map((e) => e.innerText)), ["Índice de fertilizantes en marzo de 2021"]);
+  await revisar(corto, "un índice sin ningún año completo");
+  await corto.cerrar();
   const p = await abrir("datos", "/datos", { respuestas: { "/api/economia": { fromDB: true, indice: [], insumos: [], mayoristas } } });
   await pulsar(p, "[role=tab]", "Precios");
   const margenes = await p.evaluar(() => [...document.querySelectorAll("[aria-label='Tabla de precios mayoristas'] th:first-child, .buscador label")].map((e) => Math.round(e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft))));

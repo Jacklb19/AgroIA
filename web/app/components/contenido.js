@@ -3,6 +3,9 @@
 
 /* Rama del repositorio a la que apuntan los enlaces. Se fija al construir la web, con NEXT_PUBLIC_RAMA. */
 const RAMA = process.env.NEXT_PUBLIC_RAMA || "main";
+
+/* Título de la pestaña del navegador en Inicio. */
+export const TITULO = "Alpa — Predicción agroclimática con datos abiertos";
 export const REPO_URL = `https://github.com/Jacklb19/AgroIA/tree/${RAMA}`;
 export const DOCS_URL = `${REPO_URL}/docs`;
 

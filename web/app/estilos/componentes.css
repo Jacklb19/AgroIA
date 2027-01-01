@@ -47,10 +47,12 @@
 .cabeza:has(img) > div { max-width: 66%; }
 .cabeza h1 { max-width: none; text-wrap: balance; }
 .cabeza .volver { color: inherit; }
-.cabeza p { max-width: 64ch; margin-top: var(--espacio-3); }
+.cabeza p { max-width: 76ch; margin-top: var(--espacio-3); }
 .cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent, #000 64%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
-/* Una figura recortada se asoma por debajo de la cabeza. */
-.cabeza > .cabeza-objeto { z-index: auto; right: calc(var(--orilla) + 5%); bottom: calc(-1 * var(--espacio-4)); width: auto; height: calc(100% - var(--barra) + var(--espacio-4)); max-height: 210px; border-radius: 0; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--campo-hondo) 62%, transparent)); object-fit: contain; mask: none; }
+/* Una figura recortada va en su propia columna y se asoma por debajo de la cabeza, sin hacerla más alta. */
+.cabeza:has(> .cabeza-objeto) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--espacio-5); align-items: end; }
+.cabeza:has(> .cabeza-objeto) > div { grid-area: 1 / 1; align-self: start; max-width: none; }
+.cabeza > .cabeza-objeto { grid-area: 1 / 2; position: relative; z-index: auto; width: clamp(128px, 15vw, 210px); height: auto; margin: calc(-1 * var(--espacio-8)) 4vw calc(-1 * (var(--espacio-6) + var(--espacio-4))) 0; border-radius: 0; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--campo-hondo) 62%, transparent)); object-fit: contain; mask: none; }
 .mini-title, .sub-title, .card-titulo { font-size: var(--letra-texto); }
 .mini-title { margin-bottom: var(--espacio-3); }
 .sub-title { margin-bottom: var(--espacio-4); }
@@ -362,8 +364,8 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .cabeza { padding-block: calc(var(--barra) + var(--espacio-1)) var(--espacio-5); }
   .cabeza:has(img) > div { max-width: none; }
   .cabeza > img { width: 78%; opacity: 0.34; mask: linear-gradient(60deg, transparent 30%, #000); }
-  .cabeza:has(.cabeza-objeto) > div { padding-right: calc(104px + var(--espacio-2)); }
-  .cabeza > .cabeza-objeto { right: var(--margen); bottom: var(--espacio-4); width: 104px; height: auto; opacity: 1; mask: none; }
+  .cabeza:has(> .cabeza-objeto) { column-gap: var(--espacio-2); }
+  .cabeza > .cabeza-objeto { width: 104px; margin: 0; opacity: 1; mask: none; }
   .card-head { padding: var(--espacio-4) var(--espacio-4) 0; }
   .card-body { padding: var(--espacio-4); }
   .card-body > .table-scroll { margin-inline: calc(-1 * var(--espacio-4)); }
