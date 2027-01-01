@@ -320,7 +320,7 @@ p { margin: 0; }
   background: white; border: 1px solid var(--ink-200);
   border-radius: var(--radius-lg); padding: 26px;
 }
-.form-card { align-self: start; position: sticky; top: 88px; }
+.form-card { align-self: start; }
 .form-card h2 { font-size: 16px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
 .form-row { margin-bottom: 16px; }
 .form-row.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -618,8 +618,9 @@ p { margin: 0; }
 .model-bloques { display: grid; gap: 56px; }
 .model-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; margin-top: 24px; }
 .model-grid .mini-title { margin-top: 0; }
+.model-grid table { min-width: 0; }
 /* La consulta acompaña al resultado mientras se baja. */
-@media (min-width: 901px) and (min-height: 800px) { .predict-grid > .form-card { position: sticky; top: calc(var(--barra) + 24px); align-self: start; } }
+@media (min-width: 901px) and (min-height: 840px) { .predict-grid > .form-card { position: sticky; top: calc(var(--barra) + 24px); align-self: start; } }
 .razon h3 { font-family: var(--font-titulo); font-size: 28px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; }
 .razon p { margin-top: 10px; max-width: 42ch; font-size: 16px; line-height: 1.6; }
 .creditos { list-style: none; margin: 18px 0 0; padding: 0; columns: 2; column-gap: 32px; }
@@ -632,7 +633,7 @@ p { margin: 0; }
 .var-item p { font-size: 14px; color: var(--ink-600); line-height: 1.5; margin-top: 2px; }
 .callout { display: flex; gap: 10px; margin-top: 14px; padding: 13px 15px; background: var(--blue-50); border: 1px solid var(--blue-100); border-radius: 10px; font-size: 15px; color: var(--ink-700); line-height: 1.55; }
 .callout svg { color: var(--blue-700); flex-shrink: 0; margin-top: 2px; }
-.metric-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.metric-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; }
 .metric-tile {
   display: grid; grid-template-columns: 110px 1fr; grid-template-rows: auto auto; column-gap: 16px; align-items: center;
   background: white; border: 1px solid var(--ink-200); border-left: 3px solid var(--green-600); border-radius: 10px; padding: 14px 16px;

@@ -45,7 +45,7 @@ Contraste medido entre texto y fondo. La norma WCAG AA pide 4,5:
 
 ## Letras
 
-Newsreader para los títulos e Inter para todo lo demás. Los títulos de Inicio y los de cada página caben en dos líneas desde 360 px de ancho, y nada que se lea baja de 13 px.
+Newsreader para los títulos e Inter para todo lo demás. Los títulos de Inicio y los de cada página caben en dos líneas y nada que se lea baja de 13 px, desde 360 px de ancho.
 
 ## Movimiento
 

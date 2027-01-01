@@ -756,7 +756,7 @@ test("el buscador de Inicio nunca deja a la vista otro municipio", { skip: omiti
   await escribir(p, "#buscar-municipio", "dos");
   assert.deepEqual([await respuesta(), await opciones(), await senalado()], ["¿Cuál de estos?", ["Dos Quebradas, Prueba", "Dos Ríos, Prueba"], null]);
   await pulsar(p, ".buscar-municipio li button", "Dos Ríos");
-  assert.match(await respuesta(), /^Dos Ríos, Prueba\. Tiene sequía moderada o severa \(SPI-3 de −1,00\)\. En 2026, de sus 9 cultivos, 2 bajarían y 1 subiría más de 3 %\./);
+  assert.match(await respuesta(), /^Dos Ríos, Prueba\. Tiene sequía moderada o severa \(SPI-3 de −1,00\)\. En 2026, de sus 9 cultivos, 2 bajarían y 1 subiría más de 3\s%\./);
   assert.deepEqual([await opciones(), await p.evaluar(() => document.activeElement.getAttribute("role"))], [[], "status"], "el foco pasa a la respuesta");
   await escribir(p, "#buscar-municipio", "dos");
   await p.evaluar(() => document.querySelector(".buscar-municipio").requestSubmit());
@@ -778,12 +778,13 @@ test("nada invisible tapa la maqueta y el rótulo cabe en el teléfono", { skip:
   const t = await abrir("datos", "/", { ancho: 390, alto: 844, respuestas: { "/api/mapa": MAPA } });
   for (const nombre of ["San Andrés, Prueba", "Providencia, Prueba", "Dos Ríos, Prueba"]) {
     await escribir(t, "#buscar-municipio", nombre);
-    const { left, right } = await t.evaluar(async () => {
+    const { left, right, top, enlace } = await t.evaluar(async () => {
       await new Promise((r) => setTimeout(r, 120));
-      const { left, right } = document.querySelector(".rotulo").getBoundingClientRect();
-      return { left, right };
+      const { left, right, top } = document.querySelector(".rotulo").getBoundingClientRect();
+      return { left, right, top, enlace: [...document.querySelectorAll(".portada-texto a")].at(-1).getBoundingClientRect().bottom };
     });
     assert.ok(left >= 0 && right <= 390 && right > left, `${nombre}: de ${left} a ${right}`);
+    assert.ok(top >= enlace, `${nombre}: no pisa los enlaces de la portada`);
   }
   await t.cerrar();
 });

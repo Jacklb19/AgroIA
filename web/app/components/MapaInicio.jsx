@@ -28,7 +28,7 @@ const vistaDe = (cuadro) => {
 
 /* Qué pasa con los cultivos de un municipio, en una frase. */
 function cosechaDe({ cultivos, bajan, suben }) {
-  const total = plural(cultivos, "cultivo", "cultivos"), mas = `más de ${CAMBIO_ESTABLE_PCT} %`;
+  const total = plural(cultivos, "cultivo", "cultivos"), mas = `más de ${CAMBIO_ESTABLE_PCT}\u00a0%`;
   if (!bajan && !suben) return `ninguno de sus ${total} cambiaría ${mas}`;
   const partes = [bajan && `${fmtNum(bajan, 0)} ${bajan === 1 ? "bajaría" : "bajarían"}`, suben && `${fmtNum(suben, 0)} ${suben === 1 ? "subiría" : "subirían"}`];
   return `de sus ${total}, ${partes.filter(Boolean).join(" y ")} ${mas}`;
@@ -76,12 +76,16 @@ function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
       const [x, y, p] = marca;
       rodear(ctx, x, y, 9 * talla, 2.5 * caja.escala);
       marcar(ctx, p.tipo, [[x, y]], 5 * talla);
-      /* El rótulo va a la derecha del punto. Si no cabe en la portada se corre, y sube para no taparlo. */
-      const zona = lienzo.current.getBoundingClientRect(), portada = lienzo.current.closest(".portada").getBoundingClientRect();
+      /* El rótulo va a la derecha del punto. Si no cabe en la portada se corre y sube, para no taparlo; si arriba se sale o pisa
+         el texto, va debajo. */
+      const portada = lienzo.current.closest(".portada");
+      const zona = lienzo.current.getBoundingClientRect(), borde = portada.getBoundingClientRect(), texto = portada.querySelector(".portada-texto").getBoundingClientRect();
       const { offsetWidth: w, offsetHeight: h } = rotulo.current;
-      const derecha = x / caja.escala + 16, tope = portada.right - zona.left - w - 8;
-      const izquierda = Math.max(portada.left - zona.left + 8, Math.min(derecha, tope));
-      const arriba = Math.max(portada.top - zona.top + 8, y / caja.escala - h + (derecha > tope ? -14 : 3));
+      const derecha = x / caja.escala + 16, tope = borde.right - zona.left - w - 8;
+      const izquierda = Math.max(borde.left - zona.left + 8, Math.min(derecha, tope));
+      const encima = y / caja.escala - h + (derecha > tope ? -14 : 3);
+      const libre = (zona.left + izquierda < texto.right ? texto.bottom : borde.top) - zona.top + 8;
+      const arriba = encima < libre ? y / caja.escala + 16 : encima;
       rotulo.current.style.transform = `translate(${Math.round(izquierda)}px, ${Math.round(arriba)}px)`;
     },
   });
