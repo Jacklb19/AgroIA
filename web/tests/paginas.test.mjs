@@ -510,7 +510,7 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
     assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en nov\s2026[\s\S]*7,00 t\/ha en 2026, que el modelo no usó: se entrenó con cosechas hasta 2025\./);
     if (medidas.ancho < 700) await tocar(q, ".filtrar");
-    assert.ok((await opcionesDe(q, "#p-anio")).includes(`El más cercano (${ANIO})`));
+    assert.ok((await opcionesDe(q, "#p-anio")).includes(`Más cercano (${ANIO})`));
     await revisar(q, `sequía a ${medidas.ancho} px`);
     await q.cerrar();
   }
@@ -686,6 +686,23 @@ test("en ningún ancho se corta una tabla, ni con los nombres más largos", { sk
         return mal;
       });
       assert.deepEqual(partidos, [], `${ruta} a ${ancho} px: cada precio y cada fecha van en un renglón, dentro de su ficha`);
+    }
+    await p.cerrar();
+  }
+});
+
+test("en ningún ancho se sale un texto de la pantalla, y las pestañas, los filtros sin usar y el año se leen completos", { skip: omitir }, async () => {
+  for (const ruta of [...PAGINAS, "/prioridades?lista=sequia", "/datos?vista=actualizacion"]) {
+    const p = await abrir("datos", ruta, { ancho: 320, alto: 700, movimientoReducido: true });
+    await p.evaluar(mirarTablas);
+    for (const ancho of [320, 360, 641, 667, 740, 768, 900, 901, 920, 1024, 1101]) {
+      await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 700, deviceScaleFactor: 1, mobile: ancho < 641 });
+      assert.deepEqual(await p.evaluar(async () => {
+        for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
+        const tiras = [...document.querySelectorAll(".tabs")].filter((t) => t.lastElementChild.getBoundingClientRect().right > t.getBoundingClientRect().right);
+        const cortos = [...document.querySelectorAll(".prior-filtros .selector-valor, #f-anio .selector-valor")].filter((v) => v.checkVisibility() && v.scrollWidth > v.clientWidth);
+        return [...window.salidos(), ...window.pistas(), ...[...tiras, ...cortos].map((e) => e.innerText)];
+      }), [], `${ruta} a ${ancho} px`);
     }
     await p.cerrar();
   }

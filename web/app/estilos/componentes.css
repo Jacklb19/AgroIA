@@ -361,6 +361,9 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .fichas:not(.pares) tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .fichas:not(.pares) :is(tbody th, .ancha) { grid-column: span 3; }
   .fichas .mes { grid-column: span 2; }
+  /* Cuatro pestañas caben en un renglón si van sin dibujo. */
+  .tabs:has(> :nth-child(4)) .tab { padding-inline: var(--espacio-4); }
+  .tabs:has(> :nth-child(4)) .tab svg { display: none; }
 }
 @media (max-width: 640px) {
   .section-head { margin-bottom: var(--espacio-6); }

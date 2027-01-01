@@ -142,7 +142,7 @@ function ExplorarCultivo({ anio, nota }) {
           <>
             <div className="field buscar-cultivo">
               <label htmlFor="d-cultivo">Buscar entre {plural(cultivos.length, "cultivo", "cultivos")}</label>
-              <input id="d-cultivo" type="search" autoComplete="off" placeholder="Por ejemplo, lulo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+              <input id="d-cultivo" type="search" autoComplete="off" placeholder="Ej.: lulo" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
             </div>
             <div className="chip-row" role="group" aria-label="Cultivo">
               {visibles.map((c) => (

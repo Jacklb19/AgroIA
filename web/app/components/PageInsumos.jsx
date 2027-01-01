@@ -66,7 +66,7 @@ export default function PageInsumos() {
           primero={(
             <div className="field">
               <label htmlFor="in-buscar">Insumo</label>
-              <input id="in-buscar" type="search" autoComplete="off" maxLength={100} placeholder="Por ejemplo, urea"
+              <input id="in-buscar" type="search" autoComplete="off" maxLength={100} placeholder="Ej.: urea"
                 value={texto} onChange={(e) => escribir(e.target.value)} />
             </div>
           )}>

@@ -65,7 +65,7 @@ function Buscador() {
     <>
       <Filtros className="precios-filtros" role="search" aria-label="Buscar precios" puestos={Object.entries(opciones).map(([k, suyas]) => [filtros[k], suyas])}
         hallados={consulta.datos && plural(consulta.datos.conteo.precios, "precio", "precios")}
-        primero={<Sugerencias id="pr-buscar" etiqueta="Producto" ejemplo="Por ejemplo, papa" opciones={productos} texto={texto} onTexto={escribir} fotoDe={miniDeProducto} />}>
+        primero={<Sugerencias id="pr-buscar" etiqueta="Producto" ejemplo="Ej.: papa" opciones={productos} texto={texto} onTexto={escribir} fotoDe={miniDeProducto} />}>
         <Filtro id="pr-grupo" etiqueta="Grupo" todos="Todos los grupos" valor={filtros.grupo} opciones={opciones.grupo}
           onCambio={(grupo) => filtrar({ grupo })} />
         <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={opciones.departamento}

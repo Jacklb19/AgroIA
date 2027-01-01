@@ -103,7 +103,7 @@ function Mayoristas({ periodo, ciudades, productos }) {
         <>
           <div className="buscador">
             <label htmlFor="buscar-producto">Buscar un producto o cultivo</label>
-            <input id="buscar-producto" type="search" value={busqueda} placeholder="Por ejemplo: papa"
+            <input id="buscar-producto" type="search" value={busqueda} placeholder="Ej.: papa"
               onChange={(e) => { setBusqueda(e.target.value); setTodos(false); }} />
             <p role="status">{encontrados.length ? `${visibles.length} de ${plural(encontrados.length, "producto", "productos")}` : `No hay productos que coincidan con «${busqueda.trim()}».`}</p>
           </div>

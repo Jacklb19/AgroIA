@@ -201,7 +201,7 @@ export default function PagePrioridades() {
             <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
               opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
             <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
-              todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El más cercano (${modelo.datos.anio_proximo})` : "Todos los años"}
+              todos={lista === "sequia" && modelo.datos?.anio_proximo ? `Más cercano (${modelo.datos.anio_proximo})` : "Todos los años"}
               onCambio={(anio) => filtrar({ anio })} />
             <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
               onCambio={(area_min) => filtrar({ area_min })} />

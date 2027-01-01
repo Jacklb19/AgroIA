@@ -42,7 +42,7 @@
 .form-card h2 { margin-bottom: var(--espacio-5); font-size: var(--letra-entrada); }
 .form-row { margin-bottom: var(--espacio-5); }
 .form-row.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--espacio-4); }
-.form-row.cultivo-y-anio { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+.form-row.cultivo-y-anio { grid-template-columns: minmax(0, 8fr) minmax(96px, 5fr); }      /* el año se lee completo en cualquier pantalla */
 .btn-tour-start { margin-top: var(--espacio-3); }
 .hoja { transition: opacity var(--tiempo-2), filter var(--tiempo-2); }
 .hoja[data-vieja] { opacity: 0.46; filter: saturate(0.3); }      /* el resultado de la consulta anterior, mientras llega el nuevo */
@@ -182,8 +182,9 @@
 .movimientos .foto-producto + span { flex: 1; }
 .movimientos small { display: block; margin-top: 2px; color: var(--tinta-suave); font-size: var(--letra-nota); font-weight: var(--peso-normal); }
 .movimiento { flex-shrink: 0; font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; text-align: right; }
-.insumo-depto { align-items: end; }
-.insumo-depto .field-hint { margin: 0 0 var(--espacio-3); }
+/* Una sola lista, y al lado lo que se dice de ella. */
+.insumo-depto { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: end; }
+.insumo-depto .field-hint { grid-column: auto; margin: 0 0 var(--espacio-3); }
 .insumo-depto .field-hint:empty { display: none; }
 .precio-hoy { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--espacio-5) var(--espacio-7); align-items: center; padding: var(--espacio-6); }
 .precio-grande { color: var(--bien); font-size: var(--letra-titulo); font-family: var(--letra-titulos); font-weight: var(--peso-titulo); letter-spacing: var(--tramo-titulo); line-height: var(--renglon-titulo); font-variant-numeric: tabular-nums; }
@@ -308,6 +309,8 @@
 :root:has(.indice) { scroll-padding-top: calc(var(--barra) + var(--toque) + var(--espacio-5)); }
 .indice { position: sticky; top: calc(var(--barra) + var(--espacio-1)); z-index: var(--capa-indice); max-width: var(--pagina); margin-inline: auto; padding-inline: var(--margen); pointer-events: none; }
 .indice > div { position: relative; display: flex; width: fit-content; max-width: 100%; padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tarjeta); box-shadow: var(--sombra-2); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+/* Lo que pasa por detrás se desenfoca: no asoman pedazos de letras alrededor. */
+.indice::before { content: ""; position: absolute; inset: calc(-1 * var(--espacio-1)) calc(50% - 50vw) calc(-1 * var(--espacio-4)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); -webkit-mask: linear-gradient(#000 64%, transparent); mask: linear-gradient(#000 64%, transparent); }
 .indice .chip { flex: none; background: none; text-decoration: none; }
 .indice .chip:hover { background: var(--panel); }
 .indice .chip[aria-current] { background: var(--campo); color: var(--claro); }
@@ -382,7 +385,7 @@
 .code-block { margin: 0; padding: var(--espacio-4); border-radius: var(--redondeo-2); background: var(--campo-hondo); color: var(--claro); font-family: inherit; font-size: var(--letra-dato); font-variant-numeric: tabular-nums; overflow-x: auto; }
 
 /* ── Sistema de diseño ── */
-.piezas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espacio-4); }
+.piezas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--espacio-4); }
 .piezas .card { margin: 0; padding: var(--espacio-5); }
 .piezas .ancho { grid-column: 1 / -1; }
 .piezas h3 { margin-bottom: var(--espacio-4); font-size: var(--letra-texto); }
@@ -431,7 +434,9 @@
   .precios-resumen { margin-bottom: var(--espacio-3); }
 }
 @media (max-width: 1100px) {
-  .piezas, .razones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .razones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prior-filtros { gap: var(--espacio-3); }
+  .prior-filtros .selector-boton { gap: var(--espacio-2); }
   .explore-grid, .limits-grid { grid-template-columns: minmax(0, 1fr); }
   .process { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prior-fila { grid-template-columns: minmax(0, 1fr) auto; }
@@ -451,6 +456,7 @@
 @media (max-width: 640px) {
   .cabeza, .prior-filtros { margin-bottom: var(--espacio-5); }
   .prior-filtros { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-2); padding: var(--espacio-4); }
+  .insumo-depto .field-hint { grid-column: 1 / -1; margin: 0; }
   /* Los filtros se recogen detrás de un botón, al lado de lo que se busca; si es lo único que queda, va sin la tarjeta. */
   .filtrar { display: inline-flex; }
   .filtrar:first-child, .filtros-puestos, .filtros-resto { grid-column: 1 / -1; }
@@ -471,12 +477,12 @@
   .prior-datos > :last-child { grid-column: 1 / -1; }
   .prior-fila .link-arrow { grid-column: 1; grid-row: auto; }
   .form-card, .result-card, .result-filled, .precio-hoy, .tablero { padding: var(--espacio-4); }
-  .form-row.cols2:not(.cultivo-y-anio), .metrics-3, .kpi-row, .scen-row, .process, .var-grid, .limits-list, .piezas, .razones, .idea-groups, .tablero-paginas, .inactivo .chat-sidebar { grid-template-columns: minmax(0, 1fr); }
+  .form-row.cols2:not(.cultivo-y-anio), .metrics-3, .kpi-row, .scen-row, .process, .var-grid, .limits-list, .razones, .idea-groups, .tablero-paginas, .inactivo .chat-sidebar { grid-template-columns: minmax(0, 1fr); }
   .result-head { flex-wrap: wrap; gap: var(--espacio-3); }
   .result-head > div { flex-basis: calc(100% - 64px - var(--espacio-3)); }
   .result-head > img { width: 64px; height: 64px; }
   .followup-head { padding: var(--espacio-4) var(--espacio-4) 0; }
-  .kpi { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--espacio-4); align-items: center; }
+  .kpi { display: grid; grid-template-columns: minmax(min-content, 104px) minmax(min-content, 1fr); gap: var(--espacio-4); align-items: center; }
   .kpi .l { margin-top: 0; }
   .scen { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
   .scen span:last-child { grid-column: 1 / -1; }
