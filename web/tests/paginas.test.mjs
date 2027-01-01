@@ -997,11 +997,20 @@ test("una dirección que no existe responde 404 con la página de Alpa, también
     await conDireccion(p, "/");
     await p.cerrar();
   }
-  /* Aunque empiece como una que sí existe: el menú no la da por suya. */
+  /* Aunque empiece como una que sí existe. */
   const p = await abrir("datos", "/precios/no-existe");
-  assert.deepEqual([await texto(p, "main h1"), await p.evaluar(() => document.querySelectorAll("header [aria-current]").length)], ["No encontramos esta página", 0]);
+  assert.equal(await texto(p, "main h1"), "No encontramos esta página");
   await revisar(p, "404 dentro de Precios");
   await p.cerrar();
+});
+
+test("el menú marca la página en que se está, también en las que cuelgan de ella, y ninguna si no existe", { skip: omitir }, async () => {
+  for (const [ruta, marcadas] of [["/", []], ["/precios", ["Precios"]], ["/precios/insumos", ["Precios"]], ["/precios/serie?producto=1&mercado=1", ["Precios"]],
+    ["/metodologia", ["Cómo funciona"]], ["/precios/no-existe", []]]) {
+    const p = await abrir("datos", ruta);
+    assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll("header .nav-link[aria-current=page]")].map((a) => a.textContent)), marcadas, ruta);
+    await p.cerrar();
+  }
 });
 
 test("el tablero se carga solo, en vertical si el teléfono lo está, y sin dirección dice que está en preparación", { skip: omitir }, async () => {
@@ -1349,6 +1358,8 @@ test("las listas desplegables se usan con el teclado, buscan sin tildes y se cie
   await p.cdp("Runtime.evaluate", { expression: axe.source });
   await tocar(p, "#elegir-departamento");
   assert.deepEqual(await accesibilidad(p), [], "la lista abierta");
+  await p.evaluar(mirarTablas);
+  assert.deepEqual(await p.evaluar(() => window.pistas()), [], "la pista cabe también con un departamento elegido, que deja el botón más angosto");
   await p.cerrar();
 });
 
