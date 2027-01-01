@@ -4,6 +4,7 @@ import { CITA, DOCS_URL, FOTOS, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from ".
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
+import Indice from "./Indice";
 import { Estado, Cabeza, SectionHead } from "./ui";
 import useConsulta from "./useConsulta";
 import { fmtCompact, fmtNum } from "@/lib/format";
@@ -152,14 +153,14 @@ export default function PageMetodologia() {
   return (
     <>
       {/* ── Proceso ──────────────────────────────────────────── */}
-      <section className="section page-top">
+      <div className="container page-top">
+        <Cabeza foto="palmas" title="Del dato público al pronóstico">
+          Todo el proceso es público y reproducible: las fuentes, el código y las métricas se pueden auditar.
+        </Cabeza>
+      </div>
+      <Indice partes={PARTES} />
+      <section className="section">
         <div className="container">
-          <Cabeza foto="palmas" title="Del dato público al pronóstico">
-            Todo el proceso es público y reproducible: las fuentes, el código y las métricas se pueden auditar.
-          </Cabeza>
-          <nav className="chip-row indice" aria-label="En esta página">
-            {PARTES.map(([id, nombre]) => <a key={id} href={`#${id}`} className="chip" onClick={() => { const parte = document.getElementById(id); if (parte.matches("details")) parte.open = true; }}>{nombre}</a>)}
-          </nav>
           <ol className="process">
             {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p) => <li key={p.titulo}><h2>{p.titulo}</h2><p>{p.texto}</p></li>)}
           </ol>

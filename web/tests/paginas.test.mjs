@@ -152,7 +152,7 @@ async function revisar(p, nombre) {
     };
   });
   assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
-  assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco`);
+  assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco: ${r.cuerpo.slice(0, 400)}`);
   assert.deepEqual(
     { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde) },
     { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0 }, nombre);
@@ -1313,11 +1313,27 @@ test("el índice de «Cómo funciona» lleva a cada parte y abre el glosario", {
   assert.ok(partes.length >= 5);
   for (const parte of partes) {
     await tocar(p, `.indice a[href='${parte}']`);
-    const { arriba, menu, alto, abierto } = await p.evaluar((id) => {
+    const { arriba, indice, alto, abierto, marcada } = await p.evaluar((id) => {
       const e = document.querySelector(id);
-      return { arriba: e.getBoundingClientRect().top, menu: document.querySelector(".nav").offsetHeight, alto: innerHeight, abierto: !e.matches("details") || e.open };
+      return { arriba: e.getBoundingClientRect().top, indice: document.querySelector(".indice").getBoundingClientRect().bottom, alto: innerHeight, abierto: !e.matches("details") || e.open,
+        marcada: document.querySelector(".indice [aria-current]")?.getAttribute("href") };
     }, parte);
-    assert.ok(arriba >= menu && arriba < alto / 2 && abierto, `${parte} queda a ${arriba} px`);
+    assert.ok(arriba >= indice && arriba < alto / 2 && abierto, `${parte} queda a ${arriba} px y el índice llega a ${indice}`);
+    assert.equal(marcada, parte, "el índice acompaña y marca en qué parte va");
+  }
+  for (const ancho of [1280, 390]) {
+    const q = await abrir("datos", "/metodologia", { ancho, alto: 800 });
+    const tapado = await q.evaluar(async () => {
+      const mal = new Set(), pie = document.querySelector("main").getBoundingClientRect().bottom;      // al llegar al pie, el índice se va con la página
+      for (let y = 0; y < pie - innerHeight; y += 60) {
+        window.scrollTo({ top: y, behavior: "instant" });
+        const fila = document.querySelector(".indice > div"), r = fila.getBoundingClientRect(), e = document.elementFromPoint(r.left + 40, r.top + r.height / 2);
+        if (!fila.contains(e)) mal.add(`${e?.tagName}.${e?.className}`);
+      }
+      return [...mal];
+    });
+    assert.deepEqual(tapado, [], `nada tapa el índice al bajar, a ${ancho} px`);
+    await q.cerrar();
   }
   await p.cerrar();
 });
