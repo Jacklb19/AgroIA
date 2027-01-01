@@ -1,5 +1,5 @@
 import { Icon } from "./icons";
-import { fechaDe } from "./lecturas";
+import { cifrasEnteras, fechaDe } from "./lecturas";
 import Termino from "./Termino";
 import { antiguedad, revisionDe } from "./revision";
 import { tHa } from "@/lib/format";
@@ -19,7 +19,7 @@ export default function ForecastReview({ evidence, priority }) {
     <section className={`result-chart forecast-review ${nivel}`} aria-labelledby="forecast-review-title">
       <h3 id="forecast-review-title" className="mini-title">Revisión municipal</h3>
       <p className="forecast-review-status"><state.icon size={16} /> {state.label}</p>
-      <p>{motivo}</p>
+      <p>{cifrasEnteras(motivo)}</p>
 
       {nivel === "sin_evidencia"
         ? <p className="forecast-review-note">El pronóstico se puede consultar, pero sin esos datos no le asignamos una prioridad.</p>

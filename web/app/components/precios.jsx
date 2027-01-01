@@ -44,7 +44,7 @@ export function Cambio({ cambio, conFecha = false }) {
     <>
       <span className="cambio">
         {pct === 0 ? "Igual" : (
-          <><span aria-hidden="true">{pct > 0 ? "▲" : "▼"}</span> <span className="solo-lector">{pct > 0 ? "Subió" : "Bajó"} </span>{numero(Math.abs(pct))} %</>
+          <><span aria-hidden="true">{pct > 0 ? "▲" : "▼"}</span> <span className="solo-lector">{pct > 0 ? "Subió" : "Bajó"} </span>{numero(Math.abs(pct))}&nbsp;%</>
         )}
       </span>
       {conFecha && <small>desde el {diaCorto(fecha)}</small>}
@@ -52,7 +52,7 @@ export function Cambio({ cambio, conFecha = false }) {
   );
 }
 
-export const rangoDelDia = ({ minimo, maximo }) => (minimo == null || maximo == null || minimo === maximo ? null : `entre ${cop(minimo)} y ${cop(maximo)}`);
+export const rangoDelDia = ({ minimo, maximo }) => (minimo == null || maximo == null || minimo === maximo ? null : `entre ${cop(minimo)} y\u00a0${cop(maximo)}`);
 
 /* Una lista larga empieza por los primeros y un botón muestra los demás. Devuelve [los que se ven, el botón]. */
 export function useRecortada(lista, visibles, cosas) {

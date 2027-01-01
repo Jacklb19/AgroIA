@@ -12,6 +12,7 @@ import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
 import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
 import { ANIO, RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
+import { corriente } from "./espacios.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
 const PANEL = "[role=tabpanel][data-state=active]";
@@ -60,10 +61,11 @@ after(async () => {
   await globalThis._alpaPool?.end();
 });
 
-/* Abre una ruta sin salir a internet. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }, o { "/api/x?*": cuerpo } si no
+/* Abre una ruta sin salir a internet. Lo que se lee de ella trae espacios corrientes. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }, o { "/api/x?*": cuerpo } si no
    importa lo que se pida. */
 async function abrir(caso, ruta, { respuestas, desde = navegador, ...medidas } = {}) {
-  const p = await desde.abrirPagina(medidas);
+  const p = await desde.abrirPagina(medidas), { evaluar } = p;
+  p.evaluar = async (...pedido) => corriente(await evaluar(...pedido));
   await p.cdp("Network.setBlockedURLs", { urls: ["*app.powerbi.com*", "*/api/clima/*"] });
   if (respuestas) {
     await p.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
@@ -825,7 +827,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
 test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
   const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
-    ["Presentación", "No aplica"], ["Precio", "$60.000"], ["Mes", "sep\u00a02026"], ["Departamentos ese mes", "1"],
+    ["Presentación", "No aplica"], ["Precio", "$60.000"], ["Mes", "sep 2026"], ["Departamentos ese mes", "1"],
   ]);
   await p.cerrar();
 });
@@ -913,7 +915,7 @@ test("de un día sin informe se dice esa fecha, también mientras llega el que s
     });
     await elegir(p, "#inf-fecha", fechaDe(fecha));
     await p.evaluar(async () => { for (let i = 0; i < 100 && window.titulos.size < 2; i++) await new Promise((r) => setTimeout(r, 50)); });
-    assert.deepEqual(await p.evaluar(() => [...window.titulos]), ["No hay un informe del 1 de enero de 2020", `Informe del ${fechaDe(fecha)}`]);
+    assert.deepEqual(await p.evaluar(() => [...window.titulos]), ["No hay un informe del 1 de enero de 2020", `Informe del ${corriente(fechaDe(fecha))}`]);
     await p.cerrar();
   }
 });
@@ -1076,7 +1078,7 @@ test("el mapa de Inicio abre en sequía, con su mes, y el pronóstico dice dónd
 
 test("elegir un departamento muestra lo que más se cosecha, queda en la dirección y «atrás» vuelve al país", { skip: omitir }, async () => {
   const p = await abrir("datos", "/", { ancho: 1440, alto: 900, respuestas: INICIO });
-  const productos = () => p.evaluar(() => [...document.querySelectorAll(".producto")].filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\s+/g, " ").replaceAll("\u00a0", " ")));
+  const productos = () => p.evaluar(() => [...document.querySelectorAll(".producto")].filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\s+/g, " ")));
   await elegir(p, "#elegir-departamento", "Tolima");
   await conDireccion(p, "/?departamento=73");
   assert.deepEqual([await texto(p, "h1"), await elegida(p, "#elegir-departamento")], ["Tolima", "Tolima"]);

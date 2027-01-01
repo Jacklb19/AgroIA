@@ -72,19 +72,19 @@ function ResultPanel({ r, modelo }) {
         <div className="ci-block">
           <div className="ci-title"><Termino id="rango" /></div>
           <Rango low={r.low} mid={r.yhat} high={r.high} formato={tHa} />
-          <p className="solo-lector">Entre {tHa(r.low)} y {tHa(r.high)} t/ha.</p>
+          <p className="solo-lector">Entre {tHa(r.low)} y&nbsp;{tHa(r.high)}&nbsp;t/ha.</p>
         </div>
       </div>
 
       <p className="result-summary">
         Para {r.anio} se esperan unas <strong>{tHa(r.yhat)} toneladas por hectárea</strong> cosechada.
         {cambio != null && (
-          <> En {anioReferencia} se registraron {tHa(referencia)} t/ha
+          <> En {anioReferencia} se registraron {tHa(referencia)}&nbsp;t/ha
             {Math.abs(cambio) <= CAMBIO_ESTABLE_PCT ? ", así que se espera un rendimiento similar." :
-              <>, así que se espera un cambio de <strong className={cambio >= 0 ? "pos" : "neg"}>{signed(cambio, 0)} %</strong>.</>}
+              <>, así que se espera un cambio de <strong className={cambio >= 0 ? "pos" : "neg"}>{signed(cambio, 0)}&nbsp;%</strong>.</>}
           </>
         )}
-        {" "}El rango estimado va de <strong>{tHa(r.low)}</strong> a <strong>{tHa(r.high)}</strong> t/ha.
+        {" "}El rango estimado va de <strong>{tHa(r.low)}</strong> a <strong>{tHa(r.high)}</strong>&nbsp;t/ha.
         {descartada && ` ${descartada}`}
       </p>
 
@@ -92,11 +92,11 @@ function ResultPanel({ r, modelo }) {
 
       <div className="metrics-3">
         <div className={`metric-mini risk-${v ? VARIAB_RIESGO[r.variabilidad.nivel] : ""}`}>
-          <div className="v">{r.variabilidad ? `±${r.variabilidad.cv} %` : "—"}</div>
+          <div className="v">{r.variabilidad ? `±${r.variabilidad.cv}\u00a0%` : "—"}</div>
           <div className="l">{v ? `${v.texto} (${plural(r.variabilidad.anios, "año", "años")} con datos)` : "Faltan años de datos para saber cuánto varía"}</div>
         </div>
         <div className="metric-mini">
-          <div className="v">{r.precision_cultivo ? `${fmtNum(r.precision_cultivo.error_relativo)} %` : "—"}</div>
+          <div className="v">{r.precision_cultivo ? `${fmtNum(r.precision_cultivo.error_relativo)}\u00a0%` : "—"}</div>
           <div className="l">
             {r.precision_cultivo
               ? `Error típico en ${cultivo} a un año, cuando la cifra cambió (${plural(r.precision_cultivo.n, "caso", "casos")} de prueba)${aDos ? `. El pronóstico de ${r.anio} va a dos años, y ahí el modelo falló más.` : ""}`
@@ -137,8 +137,8 @@ function Escenarios({ escenarios, anio, modelo }) {
         {lista.map((e) => (
           <li key={e.escenario} className={`scen ${e.escenario === "Neutral" ? "base" : ""}`}>
             <span>{e.escenario === "Neutral" ? "Año normal" : e.escenario}</span>
-            <strong>{tHa(e.yhat)} <small>t/ha</small></strong>
-            <span>entre {tHa(e.low)} y {tHa(e.high)}</span>
+            <strong>{tHa(e.yhat)}&nbsp;<small>t/ha</small></strong>
+            <span>entre {tHa(e.low)} y&nbsp;{tHa(e.high)}</span>
           </li>
         ))}
       </ul>
@@ -171,7 +171,7 @@ function ShapPanel({ shap }) {
               <span>{labelFeature(s.feature)}</span>
               {Math.abs(val) < 0.005
                 ? <span>Casi no lo cambia</span>
-                : <span className={up ? "pos" : "neg"}>{up ? "Sube" : "Baja"} {fmtNum(Math.abs(val), 2)} t/ha</span>}
+                : <span className={up ? "pos" : "neg"}>{up ? "Sube" : "Baja"} {fmtNum(Math.abs(val), 2)}&nbsp;t/ha</span>}
             </div>
             <BarraCentro parte={val / maxAbs} color={up ? "var(--hoja)" : "var(--riesgo)"} turno={i} />
           </div>
@@ -235,10 +235,10 @@ function Comparativo({ r }) {
             {data.filas.map((f) => (
               <tr key={f.id} role="row" className={f.actual ? "current" : ""}>
                 <th role="rowheader" scope="row">{f.municipio}{f.actual && <span className="tag-current">Tu consulta</span>}</th>
-                <td role="cell" className="num" data-th="Esperado">{tHa(f.rendimiento)} <span className="muted">t/ha</span></td>
+                <td role="cell" className="num" data-th="Esperado">{tHa(f.rendimiento)}&nbsp;<span className="muted">t/ha</span></td>
                 <td role="cell" className={`num doble ${f.cambio_pct == null ? "" : f.cambio_pct >= 0 ? "pos" : "neg"}`} data-th="Frente a su referencia">
-                  {f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)} %`}
-                  {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)} t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
+                  {f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)}\u00a0%`}
+                  {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)}&nbsp;t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
                 </td>
               </tr>
             ))}
@@ -268,10 +268,10 @@ function ClimaActual({ id, municipio }) {
         <span>Open-Meteo&nbsp;· en vivo</span>
       </div>
       <div className="weather-vals">
-        <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)} °C</span>
-        <span><Icon.drop /> <span className="solo-lector">Humedad:</span> {numero(a.humedad_pct)} %</span>
-        <span><Icon.cloudRain /> <span className="solo-lector">Lluvia:</span> {numero(a.precipitacion_mm)} mm</span>
-        <span><Icon.wind /> <span className="solo-lector">Viento:</span> {numero(a.viento_kmh)} km/h</span>
+        <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)}&nbsp;°C</span>
+        <span><Icon.drop /> <span className="solo-lector">Humedad:</span> {numero(a.humedad_pct)}&nbsp;%</span>
+        <span><Icon.cloudRain /> <span className="solo-lector">Lluvia:</span> {numero(a.precipitacion_mm)}&nbsp;mm</span>
+        <span><Icon.wind /> <span className="solo-lector">Viento:</span> {numero(a.viento_kmh)}&nbsp;km/h</span>
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ function resumenDe(serie) {
   return { base: promedios[0], pico: promedios.reduce((a, p) => (a && a.v >= p.v ? a : p), null), ultimo: conDato.at(-1) };
 }
 
-const cambio = (a, b) => `${signed(((a - b) / b) * 100, 0)} %`;
+const cambio = (a, b) => `${signed(((a - b) / b) * 100, 0)}\u00a0%`;
 
 /* ── Precios mayoristas ──────────────────────────────────────────────── */
 const VISIBLES = 15;
@@ -93,7 +93,7 @@ function Mayoristas({ periodo, ciudades, productos }) {
           <h2>Precios en centrales de abastos</h2>
           <p className="panel-sub">
             {productos.length
-              ? `Precio mayorista por kilo en ${periodo.toLowerCase()}, el último mes cargado${ciudades.length ? `, en ${plural(ciudades.length, "ciudad", "ciudades")}` : ""}.`
+              ? `Precio mayorista por kilo en ${periodo.toLowerCase().replaceAll(" ", "\u00a0")}, el último mes cargado${ciudades.length ? `, en ${plural(ciudades.length, "ciudad", "ciudades")}` : ""}.`
               : "Todavía no hay precios mayoristas cargados."}
           </p>
         </div>
@@ -198,9 +198,9 @@ export default function PreciosInsumos() {
                     <th scope="row">{i.nombre}</th>
                     <td className="num">{fmtNum(i.actual)}</td>
                     <td className={`num ${i.cambio_12m > 0 ? "neg" : i.cambio_12m < 0 ? "pos" : ""}`}>
-                      {i.cambio_12m == null ? "—" : `${signed(i.cambio_12m)} %`}
+                      {i.cambio_12m == null ? "—" : `${signed(i.cambio_12m)}\u00a0%`}
                     </td>
-                    <td className="num">{i.desde_maximo == null ? "—" : i.desde_maximo === 0 ? "En su máximo" : `${signed(i.desde_maximo)} %`}</td>
+                    <td className="num">{i.desde_maximo == null ? "—" : i.desde_maximo === 0 ? "En su máximo" : `${signed(i.desde_maximo)}\u00a0%`}</td>
                   </tr>
                 ))}
               </tbody>

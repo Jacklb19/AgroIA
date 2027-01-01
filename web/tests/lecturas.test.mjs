@@ -2,13 +2,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import {
-  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, erroresDe, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
-  lecturaPronostico, lecturaPrueba, medidaDe, mesCorto, mesDe, numero, periodoLegible, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
-} from "../app/components/lecturas.js";
+import * as lecturas from "../app/components/lecturas.js";
 import { signed } from "../lib/format.js";
 import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
 import { antiguedad, revisionDe } from "../app/components/revision.js";
+import { corriente } from "./espacios.mjs";
+
+const {
+  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, erroresDe, fechaDe, lecturaEnso, lecturaLluvia,
+  lecturaPronostico, lecturaPrueba, medidaDe, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
+} = Object.fromEntries(Object.entries(lecturas).map(([nombre, f]) => [nombre, (...datos) => corriente(f(...datos))]));
 
 const HOY = new Date(2026, 11, 30);
 
@@ -26,7 +29,11 @@ test("plurales, listas y fechas se leen en español", () => {
   assert.equal(mesDe(2026, 10), "octubre de 2026");
   assert.equal(fechaDe("2026-08-28"), "28 de agosto de 2026");
   for (const malo of ["2026-02-30", "2026-8-28", "ayer", null, undefined]) assert.equal(fechaDe(malo), null);
-  /* Las cortas van en tablas: con espacios fijos no quedan en dos renglones. */
+});
+
+test("una fecha, o una cifra con su unidad, no se parte en dos renglones", () => {
+  const { fechaCorta, mesCorto, periodoLegible } = lecturas;
+  assert.deepEqual([lecturas.fechaDe("2026-08-28"), lecturas.mesDe(2026, 10)], ["28\u00a0de\u00a0agosto\u00a0de\u00a02026", "octubre\u00a0de\u00a02026"]);
   assert.deepEqual([fechaCorta("2026-12-05"), mesCorto(2026, 10), mesCorto("2026", "01")], ["5\u00a0dic\u00a02026", "oct\u00a02026", "ene\u00a02026"]);
   assert.deepEqual(["2020-02-01 a 2026-12-31", "1991-01 a 2026-11", "2019-2025", "2014", "Mapas vigentes"].map(periodoLegible),
     ["1\u00a0feb\u00a02020 a 31\u00a0dic\u00a02026", "ene\u00a01991 a nov\u00a02026", "2019-2025", "2014", "Mapas vigentes"]);
@@ -45,7 +52,7 @@ test("el pronóstico del precio no promete más de lo que sabe el modelo", () =>
 
   const prueba = { error_pct: 11.63, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 };
   const [rango, error] = lecturaPrueba(prueba);
-  assert.equal(rango, "El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró 7 de cada 10 (68,4\u00a0%).");
+  assert.equal(rango, "El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró 7 de cada 10 (68,4 %).");
   assert.match(error, /se equivocó en promedio 11,63\s% y repetir siempre el último precio, 12,00\s%: la mejora es pequeña, del 3,1\s%\.$/);
   assert.match(lecturaPrueba({ ...prueba, dentro_del_rango_pct: 79 })[0], /lo logró \(79\s%\)/);
   assert.match(lecturaPrueba({ ...prueba, mejora_pct: -1 })[1], /no lo mejora\.$/);
@@ -66,7 +73,7 @@ test("la lluvia por región dice dónde cambia más y qué no es concluyente", (
   const datos = { desde: "2007-01", hasta: "2026-11", regiones: [region("Caribe", -18.8, 22.9, 0.013), region("Amazonía", -3.1, 1.8, 0.155)] };
   assert.deepEqual(lecturaLluvia(datos), {
     periodo: "enero de 2007 a noviembre de 2026",
-    mayor: "Donde más cambia es en la región Caribe: 18,8\u00a0% menos lluvia de lo normal con El Niño y 22,9\u00a0% más con La Niña.",
+    mayor: "Donde más cambia es en la región Caribe: 18,8 % menos lluvia de lo normal con El Niño y 22,9 % más con La Niña.",
     dudosas: "En la región Amazonía la diferencia no es concluyente.",
   });
   assert.equal(lecturaLluvia({ ...datos, regiones: datos.regiones.slice(0, 1) }).dudosas, "");
@@ -120,7 +127,7 @@ test("la confianza y los aciertos por año salen de las métricas o no se muestr
   /* El error y los aciertos son de los mismos casos: no se usa la cobertura de todas las cifras (96,8 %). */
   const cambiaron = { modelo: { error_relativo_mediano: 0.1114 }, cobertura_rango_90: 0.9272 };
   assert.deepEqual(aUno({ actualizadas: cambiaron, cobertura_rango_90: 0.968 }), [
-    "Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del 11,1\u00a0% en la mitad de los casos de prueba y el rango contuvo el valor real en el 92,7\u00a0%.",
+    "Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del 11,1 % en la mitad de los casos de prueba y el rango contuvo el valor real en el 92,7 %.",
   ]);
   assert.match(aUno({ actualizadas: { modelo: cambiaron.modelo }, cobertura_rango_90: 0.968 })[0], /casos de prueba\.$/);
   assert.equal(coberturaPorAnio({}), null);

@@ -20,6 +20,12 @@ test("el punto que separa dos datos se queda con el primero: ningún renglón em
   assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (l.includes(" · ") ? [`${f}:${i + 1}`] : []))), []);
 });
 
+test("una cifra va pegada a su unidad: no quedan en renglones distintos", () => {
+  const suelta = /(?:\}|\d)(?:<\/\w+>)? (?:<\w+[^>]*>)?(?:%|t\/ha|ha|mm|km\/h|°C)(?![\wáéíóúñ])/;
+  const textos = codigo.filter(([f]) => f.startsWith("app/components/"));
+  assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (suelta.test(l) ? [`${f}:${i + 1}`] : []))), []);
+});
+
 test("los fotogramas de la mazorca son los que pide la página, y cada foto tiene su versión pequeña", () => {
   const cuadros = Number(leer("app/components/PreciosSemana.jsx").match(/CUADROS = (\d+)/)[1]);
   assert.deepEqual(readdirSync(new URL("public/mazorca/", raiz)).sort(), Array.from({ length: cuadros }, (_, i) => `${String(i).padStart(3, "0")}.webp`));

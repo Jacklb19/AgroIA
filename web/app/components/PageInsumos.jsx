@@ -23,7 +23,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
       </th>
       <td role="cell" className="ancha" data-th="Presentación">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
       <td role="cell" className="doble" data-th="Precio">
-        <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small>hasta {cop(maximo)}</small>}
+        <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small className="junto">hasta {cop(maximo)}</small>}
       </td>
       <td role="cell" className="mes junto" data-th="Mes">{mesCorto(...mes.split("-"))}</td>
       {departamento

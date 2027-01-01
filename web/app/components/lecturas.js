@@ -14,8 +14,14 @@ export const plural = (n, uno, varios) => `${fmtNum(n, 0)} ${n === 1 ? uno : var
 /* Hasta un decimal, sin ceros de relleno: 24,3 · 12 */
 export const numero = (v) => (v == null ? "—" : Number(v).toLocaleString("es-CO", { maximumFractionDigits: 1 }));
 
+/* Los espacios de una fecha son fijos: no se parte en dos renglones. */
+const unida = (fecha) => fecha.replaceAll(" ", "\u00a0");
+
+/* Lo mismo en un texto que llega hecho de la API: cada cifra va con su unidad. */
+export const cifrasEnteras = (texto) => texto.replace(/(\d) (?=%|t\/ha)/g, "$1\u00a0");
+
 /* (2026, 10) → "octubre de 2026" */
-export const mesDe = (anio, mes) => mesLargo.format(new Date(Date.UTC(anio, mes - 1)));
+export const mesDe = (anio, mes) => unida(mesLargo.format(new Date(Date.UTC(anio, mes - 1))));
 
 /* "2026-10" o "2026-10-01" → "octubre de 2026" */
 export const mesDeIso = (iso) => mesDe(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)));
@@ -23,10 +29,10 @@ export const mesDeIso = (iso) => mesDe(Number(iso.slice(0, 4)), Number(iso.slice
 /* "2026-08-28" → "28 de agosto de 2026"; null si no es una fecha real. */
 export function fechaDe(iso) {
   const fecha = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso) : null;
-  return fecha && !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(iso) ? diaLargo.format(fecha) : null;
+  return fecha && !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(iso) ? unida(diaLargo.format(fecha)) : null;
 }
 
-/* "2026-08-28" → "28 ago" y "28 ago 2026"; (2026, 8) → "ago 2026". Para tablas y gráficas: sus espacios son fijos y no se parten en dos renglones. */
+/* "2026-08-28" → "28 ago" y "28 ago 2026"; (2026, 8) → "ago 2026". Para tablas y gráficas. */
 export const diaCorto = (iso) => `${Number(iso.slice(8, 10))}\u00a0${MESES[iso.slice(5, 7) - 1]}`;
 export const fechaCorta = (iso) => `${diaCorto(iso)}\u00a0${iso.slice(0, 4)}`;
 export const mesCorto = (anio, mes) => `${MESES[mes - 1]}\u00a0${anio}`;
@@ -114,7 +120,7 @@ export function erroresDe({ todas }) {
 
 /* Qué dice un grupo de la comparación, gane o pierda el modelo. */
 export function balance({ filas: [alpa, repetir] }) {
-  const medio = `${fmtNum(alpa.mae, 2)} frente a ${fmtNum(repetir.mae, 2)} t/ha`;
+  const medio = `${fmtNum(alpa.mae, 2)} frente a ${fmtNum(repetir.mae, 2)}\u00a0t/ha`;
   const [menosMedio, menosGrandes] = [alpa.mae < repetir.mae, alpa.rmse < repetir.rmse];
   if (menosMedio && menosGrandes) return `El modelo se equivoca menos que repetir la última cifra, en promedio (${medio}) y en los errores grandes.`;
   if (menosMedio) return `El modelo se equivoca menos en promedio que repetir la última cifra (${medio}), pero no en los errores grandes.`;
@@ -164,10 +170,10 @@ export function lecturaPronostico(pronostico, precio) {
   const dia = dias.findLast((d) => !d.sin_cambio);
   if (!dia) {
     const { fecha, low, high } = dias.at(-1);
-    return `No pronosticamos un cambio: con este producto, el modelo no acierta más que suponer que el precio sigue igual. Lo habitual es que el ${fechaDe(fecha)} esté entre ${cop(low)} y ${cop(high)}.`;
+    return `No pronosticamos un cambio: con este producto, el modelo no acierta más que suponer que el precio sigue igual. Lo habitual es que el ${fechaDe(fecha)} esté entre ${cop(low)} y\u00a0${cop(high)}.`;
   }
   const duda = dia.low <= precio && precio <= dia.high ? " Ese rango incluye el último precio, así que puede subir o bajar." : "";
-  return `Para el ${fechaDe(dia.fecha)} se espera cerca de ${cop(dia.precio)} por kilo, entre ${cop(dia.low)} y ${cop(dia.high)}.${duda}`;
+  return `Para el ${fechaDe(dia.fecha)} se espera cerca de ${cop(dia.precio)} por kilo, entre ${cop(dia.low)} y\u00a0${cop(dia.high)}.${duda}`;
 }
 
 /* Qué tan bien le fue en las pruebas a lo que se publica, sin exagerar: una frase por el rango y otra por el error. */

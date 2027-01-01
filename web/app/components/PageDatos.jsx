@@ -50,9 +50,9 @@ function CalidadModelo({ modelo }) {
         {!m && <p className="panel-empty">Esta versión del modelo no guardó sus métricas de prueba.</p>}
         {m && (
           <div className="kpi-row">
-            <div className="kpi"><div className="v">{numero(cobertura * 100)} %</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
-            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)} <small>t/ha</small></div><div className="l"><Termino id="error_medio" /> frente al valor real</div></div>
-            <div className="kpi"><div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²: explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento</div></div>
+            <div className="kpi"><div className="v">{numero(cobertura * 100)}&nbsp;%</div><div className="l">Casos en que el valor real cayó dentro del rango estimado</div></div>
+            <div className="kpi"><div className="v">{fmtNum(m.mae, 2)}&nbsp;<small>t/ha</small></div><div className="l"><Termino id="error_medio" /> frente al valor real</div></div>
+            <div className="kpi"><div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R²: explica el {fmtNum(m.r2 * 100, 0)}&nbsp;% de las diferencias de rendimiento</div></div>
           </div>
         )}
         {todas && (

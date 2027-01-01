@@ -75,7 +75,7 @@ function Errores({ medida }) {
           <h3><Termino id={id}>{nombre}</Termino></h3>
           <dl>
             {[["El modelo", modelo, "var(--hoja)"], ["Repetir la última cifra", repetir, "var(--cafe)"]].map(([quien, valor, color], i) => (
-              <div key={quien}><dt>{quien}</dt><dd>{tHa(valor)} t/ha <Barra parte={valor / Math.max(modelo, repetir)} color={color} turno={i} /></dd></div>
+              <div key={quien}><dt>{quien}</dt><dd>{tHa(valor)}&nbsp;t/ha <Barra parte={valor / Math.max(modelo, repetir)} color={color} turno={i} /></dd></div>
             ))}
           </dl>
         </div>
@@ -128,7 +128,7 @@ function PrimeroDeLaLista() {
       {fila?.ultimo_real && (
         <motion.span className="uso-primero" initial={{ opacity: 0, y: 26, scale: 0.95 }} whileInView={{ opacity: 1, y: 0, scale: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 170, damping: 22, delay: 0.15 }}>
           {foto && <img src={foto} alt="" width="64" height="64" />}
-          <span><b>{fila.cultivo.nombre} en {nombreDe({ municipio: fila.municipio.nombre, departamento: fila.municipio.departamento })}</b> {tHa(fila.yhat)} t/ha en {fila.anio}; en {fila.ultimo_real.anio} fueron {tHa(fila.ultimo_real.valor)}</span>
+          <span><b>{fila.cultivo.nombre} en {nombreDe({ municipio: fila.municipio.nombre, departamento: fila.municipio.departamento })}</b> {tHa(fila.yhat)}&nbsp;t/ha en {fila.anio}; en {fila.ultimo_real.anio} fueron {tHa(fila.ultimo_real.valor)}</span>
           <b><Cambio cambio={{ pct: fila.cambio_pct }} /></b>
         </motion.span>
       )}

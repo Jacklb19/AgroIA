@@ -65,7 +65,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
     .filter(Boolean).map(([t, v]) => `${x(t).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
 
   const cuando = mensual ? mesDeIso : fechaCorta;
-  const decir = (p) => `${cuando(p.fecha)}: ${cop(p.precio)}${p.sin_cambio ? " si no cambia" : p.pronostico ? " esperado" : ""}${p.rango ? `, entre ${cop(p.rango[0])} y ${cop(p.rango[1])}` : ""}`;
+  const decir = (p) => `${cuando(p.fecha)}: ${cop(p.precio)}${p.sin_cambio ? " si no cambia" : p.pronostico ? " esperado" : ""}${p.rango ? `, entre ${cop(p.rango[0])} y\u00a0${cop(p.rango[1])}` : ""}`;
   const alPuntero = (e) => {
     const t = desde + ((e.clientX - e.currentTarget.getBoundingClientRect().left - pad.l) * (hasta - desde)) / (w - pad.l - pad.r);
     setActivo(puntos.reduce((cerca, p, i) => (Math.abs(p.t - t) < Math.abs(puntos[cerca].t - t) ? i : cerca), 0));
@@ -108,7 +108,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
           <div className={`precio-lectura ${x(p.t) > w / 2 ? "izquierda" : ""}`} style={{ left: x(p.t) }} aria-hidden="true">
             <strong>{cop(p.precio)}</strong>
             <span>{cuando(p.fecha)}{p.pronostico && (p.sin_cambio ? "\u00a0· si no cambia" : "\u00a0· pronóstico")}</span>
-            {p.rango && <span>entre {cop(p.rango[0])} y {cop(p.rango[1])}</span>}
+            {p.rango && <span>entre {cop(p.rango[0])} y&nbsp;{cop(p.rango[1])}</span>}
           </div>
         )}
       </div>

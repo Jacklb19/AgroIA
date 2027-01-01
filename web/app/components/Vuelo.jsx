@@ -92,7 +92,7 @@ export default function Vuelo({ mapa, piloto: { cultivo, pronostico } }) {
           <li>
             <strong>Maíz en {grupos.piloto[0]?.municipio ?? "Espinal"}</strong>
             {pronostico?.yhat != null
-              ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y ${tHa(pronostico.high)}. `
+              ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y\u00a0${tHa(pronostico.high)}. `
               : "Aquí empezó Alpa. "}
             {cultivo && anio && <Link href={`/prediccion?municipio=${PILOTO.municipio}&cultivo=${cultivo.id}&anio=${anio}`} onFocus={bajar}>Ver este pronóstico</Link>}
           </li>

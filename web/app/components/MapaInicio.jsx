@@ -136,8 +136,8 @@ function Pronostico({ consulta, puntos, nota, codigo }) {
   return (
     <>
       <h2>Pronóstico de cosecha {anio}</h2>
-      {!codigo && <p>Cultivos que cambiarían más de {CAMBIO_ESTABLE_PCT} % frente al último rendimiento que aceptó el modelo. {nota}</p>}
-      {!puntos.length ? <SinMapa consulta={consulta} vacio={codigo ? `No hay pronósticos para ${DEPARTAMENTOS[codigo]}.` : "Todavía no hay pronósticos cargados para dibujar el mapa."} /> : (
+      {!codigo && <p>Cultivos que cambiarían más de {CAMBIO_ESTABLE_PCT}&nbsp;% frente al último rendimiento que aceptó el modelo. {nota}</p>}
+      {!puntos.length ? <SinMapa consulta={consulta} vacio={codigo ? `No hay pronósticos para ${sinPunto(DEPARTAMENTOS[codigo])}.` : "Todavía no hay pronósticos cargados para dibujar el mapa."} /> : (
         <>
           <Leyenda tipos={TENDENCIAS} resumen={resumen} />
           {resumen.baja ? (
@@ -145,7 +145,7 @@ function Pronostico({ consulta, puntos, nota, codigo }) {
               <strong>En {plural(resumen.baja, "municipio", "municipios")} de {fmtNum(puntos.length, 0)}</strong> bajaría al menos un cultivo.
               {" "}<Link href={`/prioridades${codigo ? `?departamento=${codigo}` : ""}`}>Ver las mayores caídas</Link>
             </p>
-          ) : <p>Ningún cultivo bajaría más de {CAMBIO_ESTABLE_PCT} %.</p>}
+          ) : <p>Ningún cultivo bajaría más de {CAMBIO_ESTABLE_PCT}&nbsp;%.</p>}
         </>
       )}
     </>

@@ -98,14 +98,14 @@ function Fila({ f }) {
         <p className="prior-estado"><estado.icon /> {estado.label}</p>
       </div>
       <dl className="prior-datos">
-        <Dato nombre="Pronóstico"><strong>{tHa(f.yhat)} t/ha</strong><small>entre {tHa(f.low)} y {tHa(f.high)}</small></Dato>
-        <Dato nombre="Referencia"><strong>{tHa(referencia)} t/ha</strong><small>en {anioReferencia}</small></Dato>
+        <Dato nombre="Pronóstico"><strong>{tHa(f.yhat)}&nbsp;t/ha</strong><small>entre {tHa(f.low)} y&nbsp;{tHa(f.high)}</small></Dato>
+        <Dato nombre="Referencia"><strong>{tHa(referencia)}&nbsp;t/ha</strong><small>en {anioReferencia}</small></Dato>
         <Dato nombre="Cambio esperado">
-          <strong className={f.cambio_pct < 0 ? "neg" : "pos"}>{f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)} %`}</strong>
+          <strong className={f.cambio_pct < 0 ? "neg" : "pos"}>{f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)}\u00a0%`}</strong>
           <small>frente a la referencia</small>
         </Dato>
         <Dato nombre="Área cosechada">
-          {f.area ? <><strong>{numero(f.area.ha)} ha</strong><small>en {f.area.anio}</small></> : <small>Sin dato</small>}
+          {f.area ? <><strong>{numero(f.area.ha)}&nbsp;ha</strong><small>en {f.area.anio}</small></> : <small>Sin dato</small>}
         </Dato>
         <Dato nombre={<>Lluvia reciente <span className="junto">(<Termino id="spi">SPI-3</Termino>)</span></>}>
           {f.sequia

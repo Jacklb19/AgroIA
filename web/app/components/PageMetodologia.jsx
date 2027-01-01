@@ -44,7 +44,7 @@ const VARIABLES = [
 
 /* Aciertos del rango en cada año de prueba, si la versión del modelo los midió. */
 function PorAnio({ cobertura: { filas, texto } }) {
-  const pct = (v) => (v == null ? "—" : `${numero(v * 100)} %`);
+  const pct = (v) => (v == null ? "—" : `${numero(v * 100)}\u00a0%`);
   return (
     <>
       <h4 className="mini-title spaced">Aciertos del rango por año</h4>
@@ -79,24 +79,24 @@ function Precision({ consulta }) {
     <>
       <div className="metric-tiles">
         <div className="metric-tile">
-          <div className="v">{numero(metricas.cobertura_rango_90 * 100)} %</div><div className="l">Aciertos del rango, a un año</div>
+          <div className="v">{numero(metricas.cobertura_rango_90 * 100)}&nbsp;%</div><div className="l">Aciertos del rango, a un año</div>
           <p>
-            Veces que el valor real cayó dentro del rango estimado. Se busca el 90 %.
-            {coberturaDos != null && ` A dos años${lejano ? `, como el pronóstico de ${lejano}` : ""}, fueron el ${numero(coberturaDos * 100)} %.`}
+            Veces que el valor real cayó dentro del rango estimado. Se busca el 90&nbsp;%.
+            {coberturaDos != null && ` A dos años${lejano ? `, como el pronóstico de ${lejano}` : ""}, fueron el ${numero(coberturaDos * 100)}\u00a0%.`}
           </p>
         </div>
         <div className="metric-tile">
-          <div className="v">{fmtNum((cambiaron ?? m).error_relativo_mediano * 100, 1)} %</div><div className="l">Error típico, a un año</div>
+          <div className="v">{fmtNum((cambiaron ?? m).error_relativo_mediano * 100, 1)}&nbsp;%</div><div className="l">Error típico, a un año</div>
           <p>
             En la mitad de los casos{cambiaron && " en que la cifra cambió"}, el pronóstico se desvió menos que esto del valor real.
-            {dos && ` A dos años, el error medio pasa de ${fmtNum(m.mae, 2)} a ${fmtNum(dos.mae, 2)} t/ha.`}
+            {dos && ` A dos años, el error medio pasa de ${fmtNum(m.mae, 2)} a ${fmtNum(dos.mae, 2)}\u00a0t/ha.`}
           </p>
         </div>
         <div className="metric-tile">
           <div className="v">{fmtNum(m.r2, 2)}</div><div className="l">R², a un año</div>
           <p>
-            El modelo explica el {fmtNum(m.r2 * 100, 0)} % de las diferencias de rendimiento entre municipios y cultivos
-            {dos && `; a dos años, el ${fmtNum(dos.r2 * 100, 0)} %`}. Es alto en parte porque cada cultivo tiene su propia escala.
+            El modelo explica el {fmtNum(m.r2 * 100, 0)}&nbsp;% de las diferencias de rendimiento entre municipios y cultivos
+            {dos && `; a dos años, el ${fmtNum(dos.r2 * 100, 0)}\u00a0%`}. Es alto en parte porque cada cultivo tiene su propia escala.
           </p>
         </div>
       </div>
@@ -303,7 +303,7 @@ export default function PageMetodologia() {
                 </p>
                 {alertas?.exactitud != null && (
                   <p>
-                    El modelo de alertas climáticas por municipio es experimental (exactitud {fmtNum(alertas.exactitud * 100, 0)} %) y no se usa
+                    El modelo de alertas climáticas por municipio es experimental (exactitud {fmtNum(alertas.exactitud * 100, 0)}&nbsp;%) y no se usa
                     en los pronósticos.
                   </p>
                 )}
@@ -393,7 +393,7 @@ export default function PageMetodologia() {
                   <ul>
                     <li>Pipeline ETL en Python: extracción de datos.gov.co, DANE, NOAA, CHIRPS y NASA, limpieza y carga (<code>run_pipeline.py</code>).</li>
                     <li>PostgreSQL con esquema estrella: dimensiones de municipio, cultivo y tiempo; hechos de producción, clima, ENSO, suelo y precios.</li>
-                    <li>Pronóstico: <code>models/train_pronostico.py</code> → XGBoost sobre el cambio logarítmico frente al último rendimiento (pérdida absoluta{metricas?.alpha != null && `, atenuación ${numero(metricas.alpha)}`}), validado con años posteriores a los de entrenamiento y con un rango del 90 %.</li>
+                    <li>Pronóstico: <code>models/train_pronostico.py</code> → XGBoost sobre el cambio logarítmico frente al último rendimiento (pérdida absoluta{metricas?.alpha != null && `, atenuación ${numero(metricas.alpha)}`}), validado con años posteriores a los de entrenamiento y con un rango del 90&nbsp;%.</li>
                     <li>Resultados en <code>pred_pronostico</code> (backtest y pronósticos por escenario) y métricas en <code>model_version</code>.</li>
                     <li>Web en Next.js; asistente con Claude o Groq y consultas SQL mediante herramientas.</li>
                   </ul>
@@ -426,7 +426,7 @@ cd web && npm ci && npm run dev`}</pre>
                             <th scope="row"><code>{c.fuente}</code></th>
                             <td className="num">{fmtNum(c.filas, 0)}</td>
                             <td className="num">{fmtNum(c.columnas, 0)}</td>
-                            <td className="num">{numero(c.completitud_media)} %</td>
+                            <td className="num">{numero(c.completitud_media)}&nbsp;%</td>
                             <td className="num">{fmtNum(c.duplicados, 0)}</td>
                             <td className="num">{fechaDe(String(c.extraido_at).slice(0, 10)) ?? "—"}</td>
                           </tr>

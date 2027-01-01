@@ -51,7 +51,7 @@ function Pronostico({ pronostico, precio }) {
               </li>
               {error && <li>Con este producto, el modelo se equivocó en promedio {numero(error.modelo_pct)}&nbsp;% y suponer que no cambia, {numero(error.sin_cambio_pct)}&nbsp;%.</li>}
               {lecturaPrueba(prueba).map((frase) => <li key={frase}>{frase}</li>)}
-              <li>Son días de lunes a viernes. Solo se saltan el 1 de enero, el 25 de diciembre y el jueves y viernes santos.</li>
+              <li>Son días de lunes a viernes. Solo se saltan el 1&nbsp;de&nbsp;enero, el 25&nbsp;de&nbsp;diciembre y el jueves y viernes santos.</li>
             </ul>
           </>
         )}

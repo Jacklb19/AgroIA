@@ -51,7 +51,7 @@ function Diferencias({ filas }) {
                 <th role="rowheader" scope="row"><FotoProducto producto={producto} />{producto.nombre}<small>en {plural(mercados, "mercado", "mercados")}</small></th>
                 <td role="cell" data-th="Más barato"><strong className="precio">{cop(barato.precio)}</strong><small><EnlaceSerie producto={producto} mercado={barato.mercado}>{barato.mercado.nombre}</EnlaceSerie></small></td>
                 <td role="cell" data-th="Más caro"><strong className="precio">{cop(caro.precio)}</strong><small><EnlaceSerie producto={producto} mercado={caro.mercado}>{caro.mercado.nombre}</EnlaceSerie></small></td>
-                <td role="cell" data-th="Diferencia">{cop(caro.precio - barato.precio)}<small>{numero((caro.precio / barato.precio - 1) * 100)} % más</small></td>
+                <td role="cell" data-th="Diferencia">{cop(caro.precio - barato.precio)}<small>{numero((caro.precio / barato.precio - 1) * 100)}&nbsp;% más</small></td>
               </tr>
             ))}
           </tbody>
@@ -90,7 +90,7 @@ function PorConfirmar({ filas }) {
   );
 }
 
-const conSigno = (v) => (v == null ? "—" : `${signed(v)} %`);
+const conSigno = (v) => (v == null ? "—" : `${signed(v)}\u00a0%`);
 
 /* Lo que más cambió en un día de precios. La fecha y el periodo van en la dirección, junto a `filtros`, que son los de la otra
    pestaña y se conservan para cuando la persona vuelva. */
