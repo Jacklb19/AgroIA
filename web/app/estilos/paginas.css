@@ -280,6 +280,8 @@
 .chat-hint { color: var(--tinta-suave); font-size: var(--letra-dato); text-align: center; }
 
 /* ── Cómo funciona ── */
+.indice { margin-bottom: var(--espacio-7); }
+.indice .chip { text-decoration: none; }
 .process { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-6); margin: 0; padding: 0; }
 .process h2 { margin-bottom: var(--espacio-3); color: var(--hoja); font-size: var(--letra-subtitulo); }
 .process p { font-size: var(--letra-dato); }

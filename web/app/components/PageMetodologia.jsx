@@ -133,6 +133,9 @@ function Carga({ fuente: { filas, periodo } }) {
   return <><span className="status ok">{fmtCompact(filas)} {filas === 1 ? "registro" : "registros"}</span>{periodo && <span className="status-periodo">{periodo}</span>}</>;
 }
 
+/* Las partes de la página, para saltar a cada una. */
+const PARTES = [["precision", "Qué tan preciso es"], ["evidencia", "El Niño y La Niña"], ["fuentes", "Fuentes"], ["limites", "Límites"], ["relieve", "Relieve y fotos"], ["glosario", "Glosario"]];
+
 export default function PageMetodologia() {
   const catalogo = useConsulta("/api/catalogo");
   const calidad = useConsulta("/api/calidad");
@@ -153,6 +156,9 @@ export default function PageMetodologia() {
           <Cabeza foto="palmas" title="Del dato público al pronóstico">
             Todo el proceso es público y reproducible: las fuentes, el código y las métricas se pueden auditar.
           </Cabeza>
+          <nav className="chip-row indice" aria-label="En esta página">
+            {PARTES.map(([id, nombre]) => <a key={id} href={`#${id}`} className="chip" onClick={() => { const parte = document.getElementById(id); if (parte.matches("details")) parte.open = true; }}>{nombre}</a>)}
+          </nav>
           <ol className="process">
             {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p) => <li key={p.titulo}><h2>{p.titulo}</h2><p>{p.texto}</p></li>)}
           </ol>
@@ -260,7 +266,7 @@ export default function PageMetodologia() {
       </section>
 
       {/* ── Limitaciones y transparencia ─────────────────────── */}
-      <section className="section">
+      <section id="limites" className="section">
         <div className="container">
           <SectionHead title="Lo que el modelo no puede ver">
             Conocer los límites es parte de usar bien la herramienta. Estas son las principales y lo que planeamos para superarlas.
