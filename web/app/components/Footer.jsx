@@ -22,7 +22,7 @@ export default function Footer() {
         <nav aria-label="Páginas de Alpa">{PAGINAS.map(([href, nombre]) => <Link key={href} href={href}>{nombre}</Link>)}</nav>
         <nav aria-label="Proyecto y fuentes">{FUERA.map(([href, nombre]) => <a key={href} href={href} target="_blank" rel="noopener noreferrer">{nombre}</a>)}</nav>
         <p className="pie-imprenta">
-          © 2026 Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA. Letra: Archivo, de Omnibus-Type.
+          © 2026 Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA. Letras: Archivo y Manuale, de Omnibus-Type.
           {" "}<Link href="/metodologia#relieve">Créditos de cada foto y del relieve</Link>
         </p>
       </div>

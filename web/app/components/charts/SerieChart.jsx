@@ -62,17 +62,17 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
         {data.map((r, i) => (w > 420 || (hasta - r.anio) % 2 === 0) && (
           <text key={r.anio} x={x(i)} y={h - 9} fill={r.pronostico != null ? "var(--aviso)" : "var(--tinta-suave)"} textAnchor="middle" fontWeight={r.pronostico != null ? 600 : 400}>{r.anio}</text>
         ))}
-        {banda && <polygon points={banda} fill="var(--aviso)" opacity="0.08" stroke="var(--aviso)" strokeOpacity="0.25" strokeDasharray="3 3" />}
-        {unir && <path d={unir} stroke="var(--aviso)" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
-        <path d={linea("pronostico")} stroke="var(--aviso)" strokeWidth="2.2" strokeDasharray="5 4" fill="none" />
+        {banda && <polygon points={banda} fill="var(--aviso-vivo)" opacity="0.08" stroke="var(--aviso-vivo)" strokeOpacity="0.25" strokeDasharray="3 3" />}
+        {unir && <path d={unir} stroke="var(--aviso-vivo)" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
+        <path d={linea("pronostico")} stroke="var(--aviso-vivo)" strokeWidth="2.2" strokeDasharray="5 4" fill="none" />
         <path d={linea("real")} stroke="var(--hoja)" strokeWidth="2.5" fill="none" strokeLinejoin="round" />
         {data.map((r, i) => (
           <g key={i}>
             {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="var(--hoja)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)} ${unidad}`}</title></circle>}
             {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="var(--tarjeta)" stroke="var(--tinta-suave)" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo descartó`}</title></circle>}
             {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="var(--tarjeta)" stroke="var(--atencion-viva)" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)} ${unidad}`}</title></circle>}
-            {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="var(--aviso)" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
-            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="var(--aviso)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y ${tHa(r.high)})`}</title></circle>}
+            {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="var(--aviso-vivo)" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
+            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="var(--aviso-vivo)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y ${tHa(r.high)})`}</title></circle>}
           </g>
         ))}
       </svg>
@@ -80,7 +80,7 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
         <span><i className="lg-real" /> Real</span>
         {hayDescartadas && <span><i className="lg-desc" /> Cifra que el modelo descartó</span>}
         {data.some((r) => r.backtest != null) && <span><i className="lg-back" /> Lo que el modelo habría predicho</span>}
-        {idxF.length > 0 && <span><i className="lg-pron" /> Pronóstico y rango estimado</span>}
+        {idxF.length > 0 && <span><i className="lg-futuro" /> Pronóstico y rango estimado</span>}
       </div>
       <TablaDatos titulo={`Rendimiento por año de ${titulo} (${unidad})`}
         columnas={["Año", "Real", ...(hayDescartadas ? ["Descartada"] : []), "Lo que el modelo habría predicho", "Pronóstico", "Rango estimado"]}

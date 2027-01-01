@@ -4,8 +4,6 @@
 @import "@radix-ui/colors/sage.css";
 @import "@radix-ui/colors/green.css";
 @import "@radix-ui/colors/orange.css";
-@import "@radix-ui/colors/red.css";
-@import "@radix-ui/colors/blue.css";
 
 :root {
   /* == Letra: tamaño == */
@@ -20,15 +18,17 @@
   --letra-monumento: clamp(58px, min(11.4vw, 23svh), 184px);         /* Los tres verbos de Inicio y la cinta de fuentes */
 
   /* == Letra: forma == */
-  --letra: var(--letra-archivo), "Segoe UI", system-ui, sans-serif;  /* Archivo, de Omnibus-Type. Una sola familia en toda la página */
+  --letra: var(--letra-archivo), "Segoe UI", system-ui, sans-serif; /* Archivo, sin remates: lectura, datos, botones y menú */
+  --letra-titulos: var(--letra-manuale), Georgia, "Times New Roman", serif; /* Manuale, con remates: títulos y cifras grandes */
   --peso-normal: 400;                                     /* Lectura */
   --peso-medio: 500;                                      /* Menú, pestañas y campos */
-  --peso-fuerte: 600;                                     /* Títulos, cifras y acciones */
-  --anchura-titulo: 109%;                                 /* Ancho de la letra en los títulos grandes */
+  --peso-fuerte: 600;                                     /* Subtítulos, cifras y acciones */
+  --peso-titulo: 500;                                     /* Títulos con remates */
+  --anchura-titulo: 109%;                                 /* Ancho de la letra del nombre Alpa */
   --anchura-dato: 96%;                                    /* Ancho de la letra en las tablas: un poco más estrecha */
-  --tramo-titulo: -0.038em;                               /* Separación entre letras de los títulos grandes */
+  --tramo-titulo: -0.022em;                               /* Separación entre letras de los títulos grandes */
   --tramo-subtitulo: -0.015em;                            /* Separación entre letras de subtítulos y cifras */
-  --renglon-titulo: 1;                                    /* Alto de línea de los títulos grandes */
+  --renglon-titulo: 1.04;                                 /* Alto de línea de los títulos grandes */
   --renglon-corto: 1.3;                                   /* Alto de línea de subtítulos, botones y etiquetas */
   --renglon-texto: 1.55;                                  /* Alto de línea de la lectura */
   --lectura: 64ch;                                        /* Ancho máximo de un párrafo */
@@ -56,61 +56,80 @@
   /* == Redondeo == */
   --redondeo-1: 6px;                                      /* Marcas, barras y avisos pequeños */
   --redondeo-2: 12px;                                     /* Campos y piezas dentro de una tarjeta */
-  --redondeo-3: 20px;                                     /* Tarjetas y paneles */
+  --redondeo-3: 24px;                                     /* Tarjetas y fichas */
+  --redondeo-4: clamp(28px, 3.4vw, 48px);                 /* Secciones oscuras, que descansan sobre el fondo */
   --redondeo-total: 999px;                                /* Botones, pestañas y etiquetas */
 
   /* == Color: marca == */
-  --campo: #0b3d2a;                                       /* Verde principal: portada, menú y bandas */
-  --campo-hondo: #072a1d;                                 /* Fichas sobre foto y pie de página */
-  --campo-claro: #14523a;                                 /* Filas alternas y cierre */
-  --hoja: #1a7045;                                        /* Cifras, enlaces y datos observados */
-  --maiz: #f7b733;                                        /* La acción principal: una por pantalla */
-  --maiz-claro: #ffc957;                                  /* El mismo botón con el cursor encima */
+  --campo-hondo: #0b2f22;                                 /* Verde más oscuro: pie de página y sombra de las secciones oscuras */
+  --campo: #14432f;                                       /* Verde principal: menú, portada y pestaña activa */
+  --campo-claro: #1f5a41;                                 /* Verde de las luces en una sección oscura */
+  --hoja: #1c6647;                                        /* Cifras, enlaces y datos observados */
+  --brote: #6fb892;                                       /* Luz verde de los fondos */
+  --rocio: #bfe0cc;                                       /* Verde suave de las fichas y de los fondos claros */
+  --naranja: #f58a33;                                     /* La acción principal: una por pantalla */
+  --naranja-claro: #ffab66;                               /* El mismo botón con el cursor encima */
+  --durazno: #ffe3cc;                                     /* Luz naranja de los fondos claros */
 
   /* == Color: superficie y texto == */
-  --fondo: #f0f6ed;                                       /* Fondo de la página */
-  --panel: #dfebda;                                       /* Secciones alternas */
+  --fondo: #f6fbf8;                                       /* Fondo de la página */
+  --panel: #e1f1e7;                                       /* Fichas verdes y botones secundarios */
   --tarjeta: #ffffff;                                     /* Tarjetas, tablas y campos */
   --hueco: var(--sage-2);                                 /* Pieza dentro de una tarjeta */
   --pista: var(--sage-4);                                 /* Fondo de las barras */
   --linea: var(--sage-5);                                 /* Renglones de las tablas */
   --contorno: var(--sage-9);                              /* Borde de los campos */
   --tinta: #0c1f14;                                       /* Texto principal */
-  --tinta-suave: #4d5f54;                                 /* Texto de apoyo */
-  --claro: #f3f8f0;                                       /* Texto sobre verde */
+  --tinta-suave: #4b5f54;                                 /* Texto de apoyo */
+  --claro: #f4faf6;                                       /* Texto sobre verde */
 
   /* == Color: estados == */
-  --bien: #14573a;                                        /* Texto de lo estable o al día */
+  --bien: #14573a;                                        /* Texto de lo estable o al día, y enlaces */
   --bien-fondo: var(--green-3);                           /* Fondo de lo estable o al día */
   --bien-linea: var(--green-7);                           /* Subrayado de un enlace en una tabla y fondo de una etiqueta con el cursor encima */
   --atencion: #9a4205;                                    /* Texto de lo que hay que revisar: caída, sequía o atraso */
   --atencion-viva: #d0670a;                               /* Marca o barra de El Niño y de lo que baja */
   --atencion-fondo: var(--orange-3);                      /* Fondo de lo que hay que revisar */
-  --riesgo: var(--red-11);                                /* Texto de una caída o un error */
-  --riesgo-fondo: var(--red-3);                           /* Fondo de una variabilidad alta */
-  --aviso: #1b5480;                                       /* Texto de información y de pronóstico */
-  --aviso-vivo: #2873ab;                                  /* Marca o barra de La Niña y del pronóstico */
-  --aviso-fondo: var(--blue-3);                           /* Fondo de un aviso informativo */
+  --riesgo: #8f2c0a;                                      /* Texto de una caída fuerte o un error */
+  --riesgo-fondo: var(--orange-4);                        /* Fondo de una variabilidad alta */
+  --aviso: #22543d;                                       /* Texto de información */
+  --aviso-vivo: #3fa37a;                                  /* Marca o barra de La Niña y del pronóstico */
+  --aviso-fondo: #e6f2ea;                                 /* Fondo de un aviso informativo */
 
   /* == Color: mapas y gráficas == */
-  --dato-extrema: #8c3b0a;                                /* Sequía extrema */
-  --dato-sequia: #d97706;                                 /* Sequía moderada o severa */
-  --dato-normal: #7c8896;                                 /* Lluvia normal */
-  --dato-lluvia: #1d4f8a;                                 /* Más lluvia */
-  --dato-estable: #5b7fa6;                                /* Sin cambio claro */
+  --dato-extrema: #9a3a06;                                /* Sequía extrema */
+  --dato-sequia: #e07a1f;                                 /* Sequía moderada o severa */
+  --dato-normal: #7d9488;                                 /* Lluvia normal, o sin cambio claro */
+  --dato-lluvia: #1d5a41;                                 /* Más lluvia */
+
+  /* == Fondo == */
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .04  0 0 0 0 .18  0 0 0 0 .11  3.4 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='.16'/%3E%3C/svg%3E"); /* Grano oscuro sobre los fondos claros */
+  --grano-noche: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .86  0 0 0 0 1  0 0 0 0 .92  3.4 0 0 0 -1.6'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='.12'/%3E%3C/svg%3E"); /* Grano claro sobre los fondos oscuros */
+  --malla-dia: radial-gradient(60% 55% at 92% 0%, color-mix(in srgb, var(--rocio) 80%, transparent), transparent), radial-gradient(34% 40% at 0% 22%, color-mix(in srgb, var(--durazno) 58%, transparent), transparent), radial-gradient(64% 60% at 78% 100%, color-mix(in srgb, var(--rocio) 62%, transparent), transparent), radial-gradient(50% 50% at 18% 104%, color-mix(in srgb, var(--panel) 100%, transparent), transparent); /* Malla de degradados de toda la página: verde suave con una luz naranja */
+  --malla-verde: radial-gradient(46% 62% at 72% 38%, color-mix(in srgb, var(--brote) 46%, transparent), transparent), radial-gradient(60% 70% at 46% 112%, color-mix(in srgb, var(--campo-claro) 100%, transparent), transparent), radial-gradient(56% 70% at 0% 0%, color-mix(in srgb, var(--campo-hondo) 90%, transparent), transparent); /* Luces y sombras verdes de las secciones oscuras */
+  --malla-campo: radial-gradient(32% 38% at 103% 104%, var(--naranja-claro), color-mix(in srgb, var(--durazno) 52%, transparent) 34%, color-mix(in srgb, var(--rocio) 20%, transparent) 64%, transparent), var(--malla-verde); /* Malla de la portada, las cabezas y el vuelo, con la luz naranja abajo */
+  --malla-noche: radial-gradient(32% 38% at 103% -6%, var(--naranja-claro), color-mix(in srgb, var(--durazno) 52%, transparent) 34%, color-mix(in srgb, var(--rocio) 20%, transparent) 64%, transparent), var(--malla-verde); /* Malla de las fichas oscuras y del cierre, con la luz naranja arriba */
+  --malla-tarjeta: radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--rocio) 30%, transparent), transparent), linear-gradient(var(--tarjeta), var(--tarjeta)); /* Blanco de las tarjetas, con una luz verde en una esquina */
+  --malla-rocio: radial-gradient(58% 70% at 50% 46%, color-mix(in srgb, var(--tarjeta) 90%, transparent), transparent), radial-gradient(40% 46% at 96% 100%, color-mix(in srgb, var(--durazno) 90%, transparent), transparent), radial-gradient(46% 60% at 0% 0%, color-mix(in srgb, var(--brote) 40%, transparent), transparent); /* Malla de las fichas y secciones de verde suave */
 
   /* == Sombra == */
-  --sombra: 0 12px 32px rgb(8 32 20 / 0.16);              /* Solo lo que flota: notas, listas abiertas y guía */
-  --anillo: 0 0 0 4px rgb(26 112 69 / 0.22);              /* Campo que se está llenando */
+  --sombra-1: 0 1px 2px rgb(11 47 34 / 0.05), 0 12px 32px -8px rgb(11 47 34 / 0.12); /* Tarjetas y fichas en reposo */
+  --sombra-2: 0 2px 6px rgb(11 47 34 / 0.06), 0 28px 56px -12px rgb(11 47 34 / 0.26); /* Tarjetas y fichas con el cursor encima */
+  --sombra: 0 16px 44px rgb(11 47 34 / 0.2);              /* Lo que flota: notas, listas abiertas y guía */
+  --filo: inset 0 1px 0 rgb(255 255 255 / 0.16);          /* Borde de luz de las piezas sobre verde oscuro */
+  --anillo: 0 0 0 4px rgb(28 102 71 / 0.22);              /* Campo que se está llenando */
 
   /* == Movimiento == */
   --tiempo-1: 0.16s;                                      /* Respuesta de un control */
   --tiempo-2: 0.4s;                                       /* Algo que entra o cambia de lugar */
   --tiempo-3: 0.9s;                                       /* Fotos y títulos que aparecen al bajar */
   --tiempo-4: 5s;                                         /* Acercamiento lento de una foto de fondo */
+  --tiempo-5: 26s;                                        /* Deriva de la malla de la portada */
+  --alza: -4px;                                           /* Cuánto sube una tarjeta al pasar el cursor */
   --curva: cubic-bezier(0.16, 1, 0.3, 1);                 /* Arranca rápido y frena suave */
 
   /* == Capas == */
+  --capa-fondo: -1;                                       /* Malla de la página, detrás de todo */
   --capa-sobre: 2;                                        /* Texto encima de una foto */
   --capa-barra: 50;                                       /* Menú de arriba */
   --capa-menu: 60;                                        /* Menú del teléfono */
@@ -131,6 +150,10 @@
     --margen: 20px;
     --espacio-8: 40px;
     --espacio-9: 64px;
-    --redondeo-3: 16px;
+    --redondeo-3: 18px;
   }
+}
+/* Quien pidió menos movimiento ve crecer la sombra, pero la tarjeta no sube. */
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  :root { --alza: 0px; }
 }

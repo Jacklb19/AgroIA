@@ -14,6 +14,7 @@ export default function useAparecer() {
       entradas.filter((e) => e.isIntersecting).forEach(({ target }, i) => {
         target.style.transitionDelay = `${i * 80}ms`;
         target.classList.remove("por-aparecer");
+        target.addEventListener("transitionend", () => { target.style.transitionDelay = ""; }, { once: true });   // el turno es solo para entrar
         mira.unobserve(target);
       });
     }, { rootMargin: "0px 0px -8% 0px" });

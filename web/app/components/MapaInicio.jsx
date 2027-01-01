@@ -161,7 +161,7 @@ function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
   };
 
   return (
-    <div className="maqueta">
+    <div className="maqueta" data-pausa={pausa || undefined}>
       <div className="maqueta-vista">
         <img src={`${RUTA}/${nombreDeCuadro(Math.round(CENTRO))}`} alt="" width="960" height="960" fetchPriority="high" className="maqueta-base" />
         <canvas id="maqueta" ref={lienzo} role="img" aria-label={etiqueta}

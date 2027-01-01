@@ -332,6 +332,7 @@ export default function PageMetodologia() {
                   <li key={archivo}><a href={`https://commons.wikimedia.org/wiki/File:${archivo}`} target="_blank" rel="noopener noreferrer" className="enlace-serie">{titulo}</a> <span>{donde}</span></li>
                 ))}
               </ul>
+              <p className="fine-print">La mazorca que se abre en los precios de Inicio no es una fotografía: se hizo con un generador de imágenes.</p>
             </div>
           </div>
         </div>

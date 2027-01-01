@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Icon } from "./icons";
 
 /* Encabezado de sección: título y bajada. */
@@ -6,12 +7,27 @@ export function SectionHead({ title, children }) {
   return <div className="section-head"><h2>{title}</h2>{children && <p>{children}</p>}</div>;
 }
 
-/* Cabeza de una página, con su único h1 y, si se da, una foto de `public/fotos`. */
-export function Cabeza({ title, foto, children }) {
+/* Una de las fotos de `public/fotos`; de cada una hay otra de 960 px en `chicas/`. `ancho` es lo que ocupa en una pantalla grande.
+   En el teléfono se declara menos ancho del real para que baje la pequeña: no se nota y pesa mucho menos. */
+const ANCHOS = { apuntes: 1600, caminante: 1920, espigas: 1920, tormenta: 1920 };
+export function Foto({ foto, ancho = "50vw", alt = "", ...resto }) {
+  return (
+    <img sizes={`(max-width: 640px) 320px, (max-width: 1100px) 100vw, ${ancho}`} srcSet={`/fotos/chicas/${foto}.webp 960w, /fotos/${foto}.webp ${ANCHOS[foto] ?? 1280}w`}
+      src={`/fotos/${foto}.webp`} alt={alt} width="1920" height="1280" {...resto} />
+  );
+}
+
+/* Cabeza de una página, con su único h1. `foto` es una de `public/fotos` y `volver`, el enlace a la lista de donde se viene:
+   [dirección, texto]. Va siempre primero en la página, porque el menú es transparente encima de ella. */
+export function Cabeza({ title, foto, volver, children }) {
   return (
     <div className="section-head cabeza">
-      {foto && <img src={`/fotos/${foto}.webp`} alt="" width="1920" height="1280" />}
-      <div><h1>{title}</h1>{children && <p>{children}</p>}</div>
+      {foto && <Foto foto={foto} ancho="40vw" />}
+      <div>
+        {volver && <Link href={volver[0]} className="link-arrow small volver"><Icon.arrow className="atras" /> {volver[1]}</Link>}
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
     </div>
   );
 }

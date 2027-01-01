@@ -813,7 +813,7 @@ test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros q
   const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA }, movimientoReducido: true });
   const cuadros = await p.evaluar(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
-    return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /relieve\/(vuelo|vuelo-alto|mazorca)\//.test(r));
+    return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /\/(vuelo|vuelo-alto|mazorca)\//.test(r));
   });
   assert.ok(cuadros.every((r) => r.endsWith("/000.webp")), cuadros.join());
   const giro = () => p.evaluar(() => performance.getEntriesByType("resource").filter((e) => /relieve\/giro\/\d+\.webp/.test(e.name)).length);

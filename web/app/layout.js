@@ -7,10 +7,13 @@ import "./estilos/inicio.css";
 import Nav from "./components/Nav";
 import Footer from "./components/Footer";
 
-/* Archivo, de Omnibus-Type (licencia OFL), servida desde la propia página. */
+/* Archivo y Manuale, las dos de Omnibus-Type (licencia OFL), servidas desde la propia página. */
 const archivo = localFont({
   src: "../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2",
   weight: "100 900", declarations: [{ prop: "font-stretch", value: "62% 125%" }], variable: "--letra-archivo", display: "swap",
+});
+const manuale = localFont({
+  src: "../node_modules/@fontsource-variable/manuale/files/manuale-latin-wght-normal.woff2", weight: "300 800", variable: "--letra-manuale", display: "swap",
 });
 
 export const metadata = {
@@ -24,7 +27,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={archivo.variable}>
+    <html lang="es" className={`${archivo.variable} ${manuale.variable}`}>
       <body>
         <a href="#main" className="skip-link">Saltar al contenido principal</a>
         <div className="app">

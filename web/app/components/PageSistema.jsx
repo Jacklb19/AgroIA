@@ -11,22 +11,28 @@ const MUESTRAS = {
   "Espacio": ({ nombre }) => <i className="muestra-espacio" style={{ width: `min(100%, var(${nombre}))` }} />,
   "Tamaño de los controles": ({ nombre }) => <i className="muestra-control" style={{ height: `var(${nombre})` }} />,
   "Redondeo": ({ nombre }) => <i className="muestra-redondeo" style={{ borderRadius: `var(${nombre})` }} />,
+  "Fondo": ({ nombre }) => <i className="muestra-fondo" style={{ background: `var(${nombre}), var(${/noche|verde|campo/.test(nombre) ? "--campo" : nombre === "--malla-dia" ? "--fondo" : "--rocio"})` }} />,
   "Sombra": ({ nombre }) => <i className="muestra-sombra" style={{ boxShadow: `var(${nombre})` }} />,
 };
 const BLOQUES = [
-  ["Letra", "Archivo, dibujada por Omnibus-Type en Buenos Aires. Es una sola familia: se ensancha en los títulos y se estrecha en las tablas.", /^Letra/],
-  ["Espacio y forma", "Toda separación sale de la misma escala. Lo que va junto se acerca y lo que cambia de tema se aleja.", /^(Espacio|Tamaño|Redondeo|Sombra)/],
-  ["Color", "El verde manda. El amarillo del maíz se reserva para la acción principal, y los demás colores solo avisan de un estado.", /^Color/],
+  ["Letra", "Dos familias de Omnibus-Type, de Buenos Aires. Manuale, con remates, lleva los títulos y las cifras grandes; Archivo, sin remates, todo lo demás.", /^Letra/],
+  ["Espacio y forma", "Toda separación sale de la misma escala. Lo que va junto se acerca y lo que cambia de tema se aleja.", /^(Espacio|Tamaño|Redondeo)/],
+  ["Color", "Una sola familia de verdes, del más hondo al casi blanco. El naranja se reserva para la acción principal y para lo que hay que revisar.", /^Color/],
+  ["Profundidad", "Los fondos son mallas de degradados con un grano fino, y cada ficha descansa sobre ellas con su sombra. Al pasar el cursor, sube un poco.", /^(Fondo|Sombra)/],
   ["Movimiento y capas", "Lo que se mueve responde a quien usa la página. Con el movimiento reducido del sistema, todo aparece quieto.", /^(Movimiento|Capas)/],
 ];
 const BIBLIOTECAS = [
   ["Radix Primitives", "https://www.radix-ui.com/primitives", "MIT", "Pestañas y menú del teléfono: teclado, foco y lectores de pantalla."],
   ["Radix Colors", "https://www.radix-ui.com/colors", "MIT", "Grises, fondos de los estados y líneas."],
   ["Lucide", "https://lucide.dev", "ISC", "Todos los íconos, con el mismo trazo."],
-  ["Archivo", "https://github.com/Omnibus-Type/Archivo", "OFL 1.1", "La letra, servida desde la propia página."],
+  ["Archivo", "https://github.com/Omnibus-Type/Archivo", "OFL 1.1", "La letra de la lectura y los datos, servida desde la propia página."],
+  ["Manuale", "https://github.com/Omnibus-Type/Manuale", "OFL 1.1", "La letra de los títulos, servida desde la propia página."],
 ];
 const PESTANAS = [{ id: "una", label: "Sequía", icon: Icon.drop }, { id: "otra", label: "Pronóstico", icon: Icon.trend }];
 const CULTIVOS = [["maiz", "Maíz"], ["arroz", "Arroz"], ["cafe", "Café"]];
+
+/* Las mallas y el grano son largos: se dice de qué están hechos. */
+const enCorto = (valor) => (valor.startsWith("url(") ? "Imagen SVG" : valor.startsWith("radial-") ? `Degradados de ${[...new Set([...valor.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]))].join(", ")}` : valor);
 
 function Grupo({ nombre, propiedades }) {
   const Muestra = MUESTRAS[nombre];
@@ -49,7 +55,7 @@ function Grupo({ nombre, propiedades }) {
             <tbody>
               {propiedades.map((p) => (
                 <tr key={p.nombre}>
-                  <th scope="row"><code>{p.nombre}</code></th><td className="valor">{p.valor}</td>
+                  <th scope="row"><code>{p.nombre}</code></th><td className="valor">{enCorto(p.valor)}</td>
                   {Muestra && <td><Muestra {...p} /></td>}
                   <td>{p.uso}</td>
                 </tr>

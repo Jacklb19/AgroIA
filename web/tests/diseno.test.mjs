@@ -11,8 +11,16 @@ const HOJAS = readdirSync(new URL("app/estilos/", raiz)).filter((f) => f !== "pr
 const hojas = HOJAS.map((f) => [f, sinComentarios(leer(`app/estilos/${f}`))]);
 const codigo = ["app/", "lib/"].flatMap((d) => readdirSync(new URL(d, raiz), { recursive: true }).filter((f) => /\.jsx?$/.test(f)).map((f) => [d + f.replaceAll("\\", "/"), leer(d + f)]));
 const css = leer("app/estilos/propiedades.css"), propiedades = leerPropiedades(css).flatMap((g) => g.propiedades);
+const ESCALAS = [...css.matchAll(/colors\/(\w+)\.css/g)].map((m) => m[1]);
 const declaraciones = hojas.flatMap(([f, texto]) => texto.split("\n").flatMap((l, i) =>
   [...l.matchAll(/(?<![\w-])([a-z-]+):\s*([^;{}]+)[;}]/g)].map(([, prop, valor]) => ({ donde: `${f}:${i + 1}`, prop, valor: valor.trim() }))));
+
+test("los fotogramas de la mazorca son los que pide la página, y cada foto tiene su versión pequeña", () => {
+  const cuadros = Number(leer("app/components/PreciosSemana.jsx").match(/CUADROS = (\d+)/)[1]);
+  assert.deepEqual(readdirSync(new URL("public/mazorca/", raiz)).sort(), Array.from({ length: cuadros }, (_, i) => `${String(i).padStart(3, "0")}.webp`));
+  const fotos = (carpeta) => readdirSync(new URL(carpeta, raiz)).filter((f) => f.endsWith(".webp")).sort();
+  assert.deepEqual(fotos("public/fotos/chicas/"), fotos("public/fotos/"));
+});
 
 test("cada propiedad tiene un nombre único y dice para qué se usa", () => {
   assert.ok(propiedades.length > 60);
@@ -43,14 +51,14 @@ test("ningún color va suelto en las hojas ni en los componentes", () => {
 
 test("toda propiedad que se usa existe y toda la que existe se usa", () => {
   const todo = [...hojas, ...codigo, ["propiedades", sinComentarios(css)]], usadas = new Set(todo.flatMap(([, t]) => [...t.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1])));
-  const definidas = new Set([...todo.flatMap(([, t]) => [...t.matchAll(/["']?(--[\w-]+)["']?:/g)].map((m) => m[1])), "--letra-archivo"]);
-  const radix = ["sage", "green", "orange", "red", "blue"].flatMap((c) => [...leer(`node_modules/@radix-ui/colors/${c}.css`).matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+  const definidas = new Set([...todo.flatMap(([, t]) => [...t.matchAll(/["']?(--[\w-]+)["']?:/g)].map((m) => m[1])), "--letra-archivo", "--letra-manuale"]);
+  const radix = ESCALAS.flatMap((c) => [...leer(`node_modules/@radix-ui/colors/${c}.css`).matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
   assert.deepEqual([...usadas].filter((v) => !definidas.has(v) && !radix.includes(v)), [], "se usan y no existen");
   assert.deepEqual(propiedades.map((p) => p.nombre).filter((n) => !usadas.has(n)), [], "existen y no se usan");
 });
 
 /* ── Contraste (WCAG 2.2): 4,5 en el texto y 3 en los bordes de los controles y las marcas ── */
-const escala = Object.fromEntries(["sage", "green", "orange", "red", "blue"].flatMap((c) =>
+const escala = Object.fromEntries(ESCALAS.flatMap((c) =>
   [...leer(`node_modules/@radix-ui/colors/${c}.css`).split("@supports")[0].matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2]])));
 const color = (nombre) => { const v = propiedades.find((p) => p.nombre === `--${nombre}`).valor; return v.startsWith("#") ? v : escala[v.slice(4, -1)]; };
 const luz = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -61,7 +69,8 @@ test("todo texto contrasta con el fondo donde va", () => {
   const pares = [
     ...["tinta", "tinta-suave", "bien", "aviso", "hoja"].flatMap((t) => SUPERFICIES.map((s) => [t, s, 4.5])),
     ...["bien", "atencion", "riesgo", "aviso"].flatMap((t) => [[t, `${t}-fondo`, 4.5], ["tinta", `${t}-fondo`, 4.5]]),
-    ...["campo", "campo-hondo", "campo-claro", "hoja"].map((s) => ["claro", s, 4.5]), ["tinta", "maiz", 4.5], ["tinta", "maiz-claro", 4.5],
+    ...["campo", "campo-hondo", "campo-claro", "hoja"].map((s) => ["claro", s, 4.5]), ["tinta", "naranja", 4.5], ["tinta", "naranja-claro", 4.5],
+    ["tinta", "rocio", 4.5], ["tinta-suave", "rocio", 4.5], ["hoja", "rocio", 4.5], ["tinta", "durazno", 4.5], ["tinta-suave", "durazno", 4.5],
     ["contorno", "tarjeta", 3], ["hoja", "pista", 3], ["atencion-viva", "tarjeta", 3], ["aviso-vivo", "tarjeta", 3],
   ];
   assert.deepEqual(pares.filter(([a, b, min]) => contraste(a, b) < min).map(([a, b]) => `${a} sobre ${b}: ${contraste(a, b).toFixed(2)}`), []);

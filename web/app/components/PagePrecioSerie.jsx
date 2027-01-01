@@ -78,10 +78,7 @@ function OtrosMercados({ ultimo }) {
   );
 }
 
-function Volver() {
-  return <Link href="/precios" className="link-arrow small volver"><Icon.arrow className="atras" /> Todos los precios</Link>;
-}
-
+const VOLVER = ["/precios", "Todos los precios"];
 const EN_LA_CENTRAL = "Precio al que se vende en la central mayorista, no el que recibe quien produce.";
 
 /* `children` dice qué falta en el enlace. */
@@ -105,8 +102,7 @@ function Serie({ producto, mercado, dias }) {
   if (!datos) {
     return (
       <>
-        <Volver />
-        <Cabeza title={titulo}>{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</Cabeza>
+        <Cabeza title={titulo} volver={VOLVER}>{EN_LA_CENTRAL} Aquí verás el último dato, cómo ha cambiado y qué se espera.</Cabeza>
         <Estado consulta={consulta} cargando="Cargando el precio…" fallo="No pudimos cargar este precio." />
       </>
     );
@@ -118,8 +114,7 @@ function Serie({ producto, mercado, dias }) {
   const periodos = PERIODOS.filter(([n], i) => i < 2 || historia > PERIODOS[i - 1][0]);
   return (
     <>
-      <Volver />
-      <Cabeza title={titulo}>{EN_LA_CENTRAL}</Cabeza>
+      <Cabeza title={titulo} volver={VOLVER}>{EN_LA_CENTRAL}</Cabeza>
       <Boletin actualizacion={actualizacion} />
       {parada > SIN_REPORTAR && (
         <Aviso>Este mercado no reporta este producto desde el {fechaDe(ultimo.fecha)}. El último boletín es del {fechaDe(actualizacion.fecha)}.</Aviso>

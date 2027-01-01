@@ -12,10 +12,7 @@ import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
 
 const RECORDAR = { recordar: true };
-
-function Volver() {
-  return <Link href="/precios/insumos" className="link-arrow small volver"><Icon.arrow className="atras" /> Todos los insumos</Link>;
-}
+const VOLVER = ["/precios/insumos", "Todos los insumos"];
 
 /* `children` dice qué falta en el enlace. */
 function SinSerie({ children }) {
@@ -70,8 +67,7 @@ function Serie({ insumo, departamento }) {
   if (!datos) {
     return (
       <>
-        <Volver />
-        <Cabeza title="Precio de un insumo">Aquí verás su precio en cada departamento y cómo ha cambiado mes a mes, en pesos de cada mes y sin descontar la inflación.</Cabeza>
+        <Cabeza title="Precio de un insumo" volver={VOLVER}>Aquí verás su precio en cada departamento y cómo ha cambiado mes a mes, en pesos de cada mes y sin descontar la inflación.</Cabeza>
         <Estado consulta={consulta} cargando="Cargando el precio…" fallo="No pudimos cargar este insumo." />
       </>
     );
@@ -82,8 +78,7 @@ function Serie({ insumo, departamento }) {
   const cuantos = plural(departamentos.length, "departamento", "departamentos");
   return (
     <>
-      <Volver />
-      <Cabeza title={nombre}>
+      <Cabeza title={nombre} volver={VOLVER}>
         Precio promedio{presentacion && <> al por menor de la presentación de <strong>{presentacion}</strong></>}, en pesos, según lo que se reporta en cada departamento.
       </Cabeza>
 

@@ -10,7 +10,7 @@ import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
-import { TIPOS, ajusteEntre, buscarMunicipio, camaraEn, nombreDe, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
+import { TIPOS, ajusteEntre, avanceDe, buscarMunicipio, camaraEn, nombreDe, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
 import { claseSequia, nivelSequia } from "../lib/sequia.js";
@@ -273,6 +273,29 @@ test("los cuadros se cargan repartidos y sin repetir, y se muestra el más cerca
   cargados[0] = cargados[7] = "imagen";
   assert.equal(masCercano(cargados, 4), 7);
   assert.equal(masCercano(cargados, 3), 0);
+});
+
+test("en el vuelo, la imagen ajustada cubre siempre la escena", () => {
+  const fuera = 0.04 / 1.08;     // lo que la imagen se sale de la escena (.vuelo-toma)
+  for (const nombre of ["vuelo", "vuelo-alto"]) {
+    const { m } = JSON.parse(readFileSync(new URL(`../public/relieve/${nombre}.json`, import.meta.url)));
+    for (const salto of [1, 2]) for (let q = 0; q <= m.length - 1; q += 0.25) {
+      const k = masCercano(m.map((_, i) => i % salto === 0), Math.round(q)), [a, b, c, d, e, f] = ajusteEntre(m[k], camaraEn(m, q));
+      for (const u of [fuera, 1 - fuera]) for (const v of [fuera, 1 - fuera]) {
+        const x = (d * (u - e) - c * (v - f)) / (a * d - b * c), y = (a * (v - f) - b * (u - e)) / (a * d - b * c);
+        assert.ok(Math.min(x, y) >= 0 && Math.max(x, y) <= 1, `${nombre}, cuadro ${q}: la esquina cae en ${x.toFixed(3)}, ${y.toFixed(3)}`);
+      }
+    }
+  }
+});
+
+test("lo recorrido de un bloque va de 0 a 1, sea más alto que la pantalla o quepa en ella", () => {
+  const alto = 800;
+  for (const [caja, parte] of [[[10, 2400], 0], [[-800, 2400], 0.5], [[-1600, 2400], 1], [[-3000, 2400], 1]]) assert.equal(avanceDe({ top: caja[0], height: caja[1] }, alto), parte);
+  const pieza = (top) => avanceDe({ top, height: 348 }, alto);
+  assert.equal(pieza(800), 0, "antes de asomar la mitad no ha empezado");
+  assert.ok(pieza(400) > 0.3 && pieza(400) < 0.7, "a media pantalla va por la mitad");
+  assert.equal(pieza(90), 1, "termina antes de salir de la pantalla");
 });
 
 test("cada tipo de punto se distingue por su forma, no solo por su color", () => {

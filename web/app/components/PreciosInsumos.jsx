@@ -41,7 +41,7 @@ function IndiceChart({ serie }) {
         {serie.map((d, i) => d.mes === 1 && (w > 500 || serie.length < 48 || d.anio % 2 === 0) && (
           <text key={d.periodo} x={x(i)} y={h - 8} fill="var(--tinta-suave)" textAnchor="middle">{d.anio}</text>
         ))}
-        <path d={path("agroquimicos")} stroke="var(--aviso)" strokeWidth="2" strokeDasharray="6 3" fill="none" />
+        <path d={path("agroquimicos")} stroke="var(--hoja)" strokeWidth="2" strokeDasharray="6 3" fill="none" />
         <path d={path("fertilizantes")} stroke="var(--atencion-viva)" strokeWidth="2.5" fill="none" />
         {maximo != null && (
           <>
@@ -54,7 +54,7 @@ function IndiceChart({ serie }) {
       </svg>
       <div className="chart-legend">
         <span><i className="lg-fert" /> Fertilizantes</span>
-        <span><i className="lg-pron" /> Agroquímicos</span>
+        <span><i className="lg-agro" /> Agroquímicos</span>
       </div>
       <TablaDatos titulo="Índice de precios de insumos por mes" columnas={["Mes", ...GRUPOS]}
         filas={serie.map((d, i) => [meses[i], fmtNum(d.fertilizantes), fmtNum(d.agroquimicos)])} />
