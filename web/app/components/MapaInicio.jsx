@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { enlaceSinDatos } from "./direccion";
 import { Icon } from "./icons";
-import { enLista, mesDe, plural } from "./lecturas";
+import { enLista, mesDe, plural, sinPunto } from "./lecturas";
 import Mapa3D from "./Mapa3D";
 import ProductosDepartamento, { MEDIDAS, PRODUCTOS, losPrimeros } from "./ProductosDepartamento";
 import Segmentos from "./Segmentos";
@@ -90,7 +90,7 @@ function Ficha({ codigo, cosechas, hayPronosticos, elegido, anio, onQuitar }) {
               <p>
                 <strong>{fmtNum(d.area_ha, 0)} hectáreas</strong> cosechadas en {datos.anio}, de {plural(d.cultivos, "cultivo", "cultivos")} en {plural(d.municipios, "municipio", "municipios")}.
               </p>
-            ) : <p>La EVA de {datos.anio} no trae cosechas de {nombre}.</p>}
+            ) : <p>La EVA de {datos.anio} no trae cosechas de {sinPunto(nombre)}.</p>}
             {hayPronosticos && <p><Link href={`/prioridades?departamento=${codigo}`}>Qué revisar primero en {nombre}</Link></p>}
           </motion.div>
         )}
@@ -152,7 +152,6 @@ function Pronostico({ consulta, puntos, nota, codigo }) {
   );
 }
 
-const sinPunto = (nombre) => nombre.replace(/\.$/, "");      // «Bogotá, D.C.» ya trae el suyo
 
 /* La aguja de la brújula: la punta naranja mira al norte. */
 const Aguja = () => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 1.5 16.2 12H7.8z" fill="var(--naranja)" /><path d="M12 22.5 7.8 12h8.4z" fill="currentColor" /></svg>;

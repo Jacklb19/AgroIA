@@ -310,6 +310,17 @@ test("cada consulta queda en el historial: «atrás» vuelve a la anterior", { s
   await p.cerrar();
 });
 
+test("un enlace que solo trae el municipio muestra un pronóstico suyo", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion?municipio=73671");
+  const [municipio, cultivo, anio] = await p.evaluar(() => ["municipio", "cultivo", "anio"].map((k) => new URLSearchParams(location.search).get(k)));
+  assert.ok(municipio === "73671" && Number(cultivo) > 0 && Number(anio) > 2025, `quedó en ${await p.evaluar(() => location.search)}`);
+  assert.match(await texto(p, ".result-filled .sub"), new RegExp(`^Saldaña, Tolima · cosecha ${anio}$`));
+  /* Al cambiar el formulario se sale de ese enlace: no se consulta sola otra vez. */
+  await elegir(p, "#f-anio", await p.evaluar((a) => String(Number(a) + 1), anio));
+  assert.equal(await p.evaluar(() => location.search), "");
+  await p.cerrar();
+});
+
 test("un enlace a algo que no existe lo dice en palabras simples y sale de la dirección", { skip: omitir }, async () => {
   const p = await abrir("datos", "/prediccion");
   const revisarEnlace = async (ruta, aviso, queda) => {
@@ -960,6 +971,11 @@ test("una dirección que no existe responde 404 con la página de Alpa, también
     await conDireccion(p, "/");
     await p.cerrar();
   }
+  /* Aunque empiece como una que sí existe: el menú no la da por suya. */
+  const p = await abrir("datos", "/precios/no-existe");
+  assert.deepEqual([await texto(p, "main h1"), await p.evaluar(() => document.querySelectorAll("header [aria-current]").length)], ["No encontramos esta página", 0]);
+  await revisar(p, "404 dentro de Precios");
+  await p.cerrar();
 });
 
 test("el tablero se carga solo, en vertical si el teléfono lo está, y sin dirección dice que está en preparación", { skip: omitir }, async () => {
@@ -1238,9 +1254,15 @@ test("Bogotá se nombra una sola vez, en la pestaña y para quien oye la página
   for (const ruta of ["/?municipio=11001", "/?departamento=11"]) {
     const p = await abrir("datos", ruta, { respuestas });
     assert.equal(await p.evaluar(() => document.title), "Bogotá, D.C. · Alpa", ruta);
-    assert.match(await p.evaluar(() => document.querySelector(".portada .solo-lector[role=status]").textContent), /^Bogotá, D\.C\. ?(?!.*(D\.C\.\.|Bogotá))/, ruta);
+    assert.match(await p.evaluar(() => document.querySelector(".portada .solo-lector[role=status]").textContent), /^Bogotá, D\.C\. (?!.*Bogotá)/, ruta);      // «D.C.. » también falla
     await p.cerrar();
   }
+  /* No tiene pronósticos, y la EVA podría no traer cosechas suyas: esas frases acaban en su nombre. */
+  const p = await abrir("datos", "/?departamento=11", { respuestas });
+  assert.match(await texto(p, ".portada"), /no trae cosechas de Bogotá, D\.C\.(?!\.)/);
+  await pulsar(p, "[role=tab]", "Pronóstico");
+  assert.match(await texto(p, ".portada"), /No hay pronósticos para Bogotá, D\.C\.(?!\.)/);
+  await p.cerrar();
 });
 
 test("si no llega la imagen del mapa, no queda el signo de imagen rota", { skip: omitir }, async () => {
@@ -1931,24 +1953,26 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
 });
 
 test("la consulta acompaña al pronóstico si cabe entera, y el menú nunca tapa lo que se enfoca en ella", { skip: omitir }, async () => {
-  for (const [ancho, alto, acompana] of [[1280, 585, false], [1366, 641, false], [920, 768, true], [1024, 768, true], [1366, 768, true], [1440, 900, true]]) {
-    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true });
-    const { entera, tapados } = await p.evaluar(async () => {
+  /* El clima de hoy llega después y alarga la consulta. */
+  const clima = { "/api/clima/actual?*": { actual: { temperatura_c: 27.4, humedad_pct: 61, precipitacion_mm: 0.2, viento_kmh: 9.3, es_de_dia: true } } };
+  for (const [ancho, alto, acompana] of [[1280, 585, false], [1366, 641, false], [920, 768, false], [920, 900, true], [1366, 768, true], [1440, 900, true]]) {
+    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true, respuestas: clima });
+    const { fija, entera, tapados } = await p.evaluar(async () => {
       const cuadros = () => new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
       const bajar = async () => { window.scrollTo({ top: 760, behavior: "instant" }); await cuadros(); };
       const seVe = (e) => { const r = e.getBoundingClientRect(); return r.top >= document.querySelector("header").getBoundingClientRect().bottom && r.bottom <= innerHeight; };
       const consulta = document.querySelector(".form-card"), tapados = [];
       await bajar();
-      const entera = seVe(consulta);
+      const entera = seVe(consulta), fija = getComputedStyle(consulta).position === "sticky";
       for (const campo of [...consulta.querySelectorAll("button, a, input")].filter((e) => e.checkVisibility() && e.tabIndex >= 0)) {
         await bajar();
         campo.focus();
         await cuadros();
         if (!seVe(campo)) tapados.push(campo.id || campo.innerText);
       }
-      return { entera, tapados };
+      return { fija, entera, tapados };
     });
-    assert.deepEqual([entera, tapados], [acompana, []], `a ${ancho} × ${alto}`);
+    assert.deepEqual([fija, entera, tapados], [acompana, acompana, []], `a ${ancho} × ${alto}`);
     await p.cerrar();
   }
 });

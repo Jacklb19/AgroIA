@@ -342,7 +342,7 @@
 .model-grid .data-table { min-width: 0; }
 .model-grid .table-scroll { border-radius: var(--redondeo-3); background: var(--malla-tarjeta); }
 /* La consulta acompaña al resultado mientras se baja, si cabe entera debajo del menú: a un campo que queda detrás de él no se llega con el teclado. */
-@media (min-width: 901px) and (min-height: 760px) { .predict-grid > .form-card { position: sticky; top: calc(var(--barra) + var(--espacio-4)); } }
+@media (min-width: 901px) { .predict-grid > .form-card[data-cabe] { position: sticky; top: calc(var(--barra) + var(--espacio-4)); } }
 .razon h3 { font-size: var(--letra-subtitulo); }
 .razon p { max-width: 44ch; margin-top: var(--espacio-3); }
 .creditos { list-style: none; columns: 2; column-gap: var(--espacio-6); margin: var(--espacio-4) 0 0; padding: 0; font-size: var(--letra-dato); line-height: var(--renglon-corto); }

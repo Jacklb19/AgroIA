@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import { Icon } from "./icons";
@@ -21,10 +21,10 @@ const Marca = (props) => <Link href="/" className="brand" aria-label="Alpa, inic
 
 /* En el teléfono el menú es un diálogo de Radix: ocupa la pantalla, retiene el foco y se cierra con Escape. */
 export default function Nav() {
-  const pathname = usePathname();
+  const pagina = useSelectedLayoutSegment();      // null en Inicio; una dirección que no existe no es de ninguna, aunque empiece como una que sí
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
-  const esta = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const esta = (href) => href === `/${pagina ?? ""}`;
   const actual = (href) => (esta(href) ? "page" : undefined);
 
   return (

@@ -278,6 +278,17 @@ function ClimaActual({ id, municipio }) {
   );
 }
 
+/* Anota en la consulta (`data-cabe`) si cabe entera debajo del menú. Su alto cambia con el municipio, el clima y el tamaño de la letra:
+   por eso se mide. */
+function anotarSiCabe(consulta) {
+  const medir = () => consulta.toggleAttribute("data-cabe", document.querySelector("header").offsetHeight + consulta.offsetHeight + 2 * AIRE <= window.innerHeight);
+  const cambios = new ResizeObserver(medir);
+  cambios.observe(consulta);
+  window.addEventListener("resize", medir);
+  return () => { cambios.disconnect(); window.removeEventListener("resize", medir); };
+}
+const AIRE = 16;      // lo que la separa del menú y del borde de abajo
+
 /* ── Siguientes pasos ────────────────────────────────────────────────── */
 const FOLLOW_TABS = [
   { id: "hacer",    label: "Qué hacer",              icon: Icon.checkCircle },
@@ -339,13 +350,18 @@ export default function PagePrediccion() {
     : pedido.anio && String(anio) !== pedido.anio ? "un año"
     : null;
   const enviada = completa && listo && !ajeno ? { id_municipio: pedido.municipio, id_cultivo: pedido.cultivo, anio: pedido.anio } : null;
-  const comprobando = completa && !listo && !sinPronosticos && ![lista, catalogo, modelo].some((c) => c.error);
+  const comprobando = pedido.municipio && !listo && !sinPronosticos && ![lista, catalogo, modelo].some((c) => c.error);
   useEffect(() => {
     if (!ajeno) return;
     setBorrador(eleccion);     // lo que sí existe queda elegido en el formulario
     setAviso(`${enlaceSinPronostico([ajeno])} Elige la consulta en el formulario.`);
     ponerDireccion();
   }, [ajeno]);
+  /* Un enlace que solo trae el municipio se completa con el cultivo y el año que propone el formulario: quien llega ve un pronóstico. */
+  const aMedias = Boolean(pedido.municipio && listo && cultivo && !ajeno && !completa);
+  useEffect(() => {
+    if (aMedias) ponerDireccion({ municipio: muni.id, cultivo: cultivo.id, anio });
+  }, [aMedias]);
 
   const pronostico = useConsulta(enviada && "/api/prediccion", enviada);
   const r = pronostico.datos?.sin_datos ? null : pronostico.datos;
@@ -412,7 +428,7 @@ export default function PagePrediccion() {
           {aviso && !completa && <AvisoEnlace>{aviso}</AvisoEnlace>}
 
           <div className="predict-grid">
-            <form id="consulta" className="form-card" onSubmit={onSubmit}>
+            <form id="consulta" className="form-card" onSubmit={onSubmit} ref={anotarSiCabe}>
               <h2>Tu consulta</h2>
 
               <div className="form-row cols2" ref={tourRefs.muni}>
@@ -445,7 +461,7 @@ export default function PagePrediccion() {
 
               {muni && <ClimaActual id={muni.id} municipio={muni.nombre} />}
               <p className="field-hint">
-                {cultivo && `${plural(cultivos.length, "cultivo", "cultivos")} con pronóstico en ${muni.nombre}.`} {porQueAnio(modelo.datos)} {sinPronostico(cobertura.datos)}
+                {cultivo && `${plural(cultivos.length, "cultivo", "cultivos")} con pronóstico en ${sinPunto(muni.nombre)}.`} {porQueAnio(modelo.datos)} {sinPronostico(cobertura.datos)}
               </p>
             </form>
 
