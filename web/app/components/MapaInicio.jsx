@@ -5,7 +5,7 @@ import { PILOTO } from "./contenido";
 import { Icon } from "./icons";
 import { mesDe, plural } from "./lecturas";
 import { marcar, nombreDeCuadro, rodear, useQuieto, useSecuencia } from "./secuencia";
-import { Panel, Tabs } from "./Tabs";
+import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { Estado } from "./ui";
 import { fmtNum, signed } from "@/lib/format";
@@ -303,11 +303,11 @@ export default function MapaInicio({ consulta, nota }) {
       <Maqueta puntos={capas[vista]} etiqueta={etiquetas[vista] ?? "Maqueta del relieve de Colombia"} elegido={enVista} onElegir={tocar}>
         {consulta.datos && <Buscador texto={texto} onTexto={setTexto} elegido={elegido} opciones={busqueda.opciones} total={busqueda.total} sequia={capas.sequia} pronostico={capas.pronostico} anio={anio} />}
       </Maqueta>
-      <div className="hero-panel">
-        <Tabs grupo="mapa" etiqueta="Qué muestra la maqueta" opciones={VISTAS} activa={vista} onCambio={setVista} />
-        <Panel grupo="mapa" id="sequia" activa={vista}>{vista === "sequia" && <Sequia consulta={consulta} />}</Panel>
-        <Panel grupo="mapa" id="pronostico" activa={vista}>{vista === "pronostico" && <Pronostico consulta={consulta} puntos={capas.pronostico} nota={nota} />}</Panel>
-      </div>
+      <Pestanas className="hero-panel" activa={vista} onCambio={setVista}>
+        <Tabs etiqueta="Qué muestra la maqueta" opciones={VISTAS} />
+        <Panel id="sequia"><Sequia consulta={consulta} /></Panel>
+        <Panel id="pronostico"><Pronostico consulta={consulta} puntos={capas.pronostico} nota={nota} /></Panel>
+      </Pestanas>
     </>
   );
 }

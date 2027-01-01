@@ -3,7 +3,7 @@ import { REPO_URL, DOCS_URL } from "./contenido";
 
 const PAGINAS = [
   ["/prioridades", "Qué revisar primero"], ["/prediccion", "Predicción"], ["/precios", "Precios"],
-  ["/datos", "Explorar datos"], ["/asistente", "Asistente"], ["/metodologia", "Cómo funciona"],
+  ["/datos", "Explorar datos"], ["/asistente", "Asistente"], ["/metodologia", "Cómo funciona"], ["/sistema", "Sistema de diseño"],
 ];
 const FUERA = [
   [REPO_URL, "Código en GitHub"], [DOCS_URL, "Documentación"], ["/api/openapi", "API pública"],
@@ -22,7 +22,7 @@ export default function Footer() {
         <nav aria-label="Páginas de Alpa">{PAGINAS.map(([href, nombre]) => <Link key={href} href={href}>{nombre}</Link>)}</nav>
         <nav aria-label="Proyecto y fuentes">{FUERA.map(([href, nombre]) => <a key={href} href={href} target="_blank" rel="noopener noreferrer">{nombre}</a>)}</nav>
         <p className="pie-imprenta">
-          © 2026 Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA.
+          © 2026 Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA. Letra: Archivo, de Omnibus-Type.
           {" "}<Link href="/metodologia#relieve">Créditos de cada foto y del relieve</Link>
         </p>
       </div>

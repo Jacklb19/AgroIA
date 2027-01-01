@@ -10,7 +10,7 @@ import Tablero from "./Tablero";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
-import { Panel, Tabs } from "./Tabs";
+import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { Estado, Cabeza, Source } from "./ui";
 import useConsulta from "./useConsulta";
@@ -224,9 +224,10 @@ export default function PageDatos() {
           Empieza por el resumen: qué tan confiable es el modelo y qué se espera para cada cultivo. Luego revisa los precios de
           cada mes y de los insumos, y de cuándo es cada dato.
         </Cabeza>
-        <Tabs grupo="datos" etiqueta="Vistas de datos" opciones={TABS} activa={activa}
-          onCambio={(id) => ponerDireccion({ vista: id === TABS[0].id ? "" : id })} />
-        {TABS.map(({ id, Vista }) => <Panel key={id} grupo="datos" id={id} activa={activa}>{id === activa && <Vista />}</Panel>)}
+        <Pestanas activa={activa} onCambio={(id) => ponerDireccion({ vista: id === TABS[0].id ? "" : id })}>
+          <Tabs etiqueta="Vistas de datos" opciones={TABS} />
+          {TABS.map(({ id, Vista }) => <Panel key={id} id={id}><Vista /></Panel>)}
+        </Pestanas>
       </div>
     </section>
   );

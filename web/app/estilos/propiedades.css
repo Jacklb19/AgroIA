@@ -1,0 +1,136 @@
+/* Sistema de diseño de Alpa: todas las propiedades, con su valor y para qué se usa.
+   Es el único archivo con valores sueltos de letra, espacio, color, redondeo, sombra y movimiento; los demás solo usan estos nombres
+   (lo comprueba tests/diseno.test.mjs). La página /sistema se arma leyendo este archivo: el comentario de cada línea es su descripción. */
+@import "@radix-ui/colors/sage.css";
+@import "@radix-ui/colors/green.css";
+@import "@radix-ui/colors/orange.css";
+@import "@radix-ui/colors/red.css";
+@import "@radix-ui/colors/blue.css";
+
+:root {
+  /* == Letra: tamaño == */
+  --letra-nota: 13px;                                     /* Créditos, rótulos de las gráficas y letra menuda */
+  --letra-dato: 15px;                                     /* Tablas, etiquetas, botones pequeños y texto de apoyo */
+  --letra-texto: 17px;                                    /* Lectura corrida */
+  --letra-entrada: clamp(19px, 13px + 0.6vw, 22px);       /* Frase que acompaña un título y nombre de una tarjeta */
+  --letra-subtitulo: clamp(22px, 15px + 0.8vw, 27px);     /* Subtítulos y cifras de una ficha */
+  --letra-seccion: clamp(28px, 16px + 1.7vw, 42px);       /* Título de una sección en las páginas de datos */
+  --letra-titulo: clamp(32px, 14px + 3.4vw, 66px);        /* Título de una página y de las secciones de Inicio */
+  --letra-portada: clamp(44px, min(20px + 4vw, 10.5svh), 96px);      /* Título de la portada */
+  --letra-monumento: clamp(58px, min(11.4vw, 23svh), 184px);         /* Los tres verbos de Inicio y la cinta de fuentes */
+
+  /* == Letra: forma == */
+  --letra: var(--letra-archivo), "Segoe UI", system-ui, sans-serif;  /* Archivo, de Omnibus-Type. Una sola familia en toda la página */
+  --peso-normal: 400;                                     /* Lectura */
+  --peso-medio: 500;                                      /* Menú, pestañas y campos */
+  --peso-fuerte: 600;                                     /* Títulos, cifras y acciones */
+  --anchura-titulo: 109%;                                 /* Ancho de la letra en los títulos grandes */
+  --anchura-dato: 96%;                                    /* Ancho de la letra en las tablas: un poco más estrecha */
+  --tramo-titulo: -0.038em;                               /* Separación entre letras de los títulos grandes */
+  --tramo-subtitulo: -0.015em;                            /* Separación entre letras de subtítulos y cifras */
+  --renglon-titulo: 1;                                    /* Alto de línea de los títulos grandes */
+  --renglon-corto: 1.3;                                   /* Alto de línea de subtítulos, botones y etiquetas */
+  --renglon-texto: 1.55;                                  /* Alto de línea de la lectura */
+  --lectura: 64ch;                                        /* Ancho máximo de un párrafo */
+
+  /* == Espacio == */
+  --espacio-1: 4px;                                       /* Entre una etiqueta y su valor */
+  --espacio-2: 8px;                                       /* Entre un ícono y su texto */
+  --espacio-3: 12px;                                      /* Entre piezas de un mismo grupo */
+  --espacio-4: 16px;                                      /* Relleno de piezas pequeñas y separación entre tarjetas */
+  --espacio-5: 24px;                                      /* Relleno de una tarjeta */
+  --espacio-6: 32px;                                      /* Entre columnas y entre grupos */
+  --espacio-7: 48px;                                      /* Entre bloques de una sección */
+  --espacio-8: 64px;                                      /* Entre el título de la página y su contenido */
+  --espacio-9: 96px;                                      /* Entre secciones de una página de datos */
+  --espacio-seccion: clamp(88px, 24px + 8.6vw, 168px);    /* Entre secciones de Inicio */
+  --margen: clamp(20px, 3.2vw, 56px);                     /* Borde izquierdo y derecho de toda la página */
+  --pagina: 1440px;                                       /* Ancho máximo del contenido */
+
+  /* == Tamaño de los controles == */
+  --toque: 44px;                                          /* Lo mínimo que se puede tocar con el dedo */
+  --control: 48px;                                        /* Campos y listas */
+  --boton: 54px;                                          /* Botón principal */
+  --barra: 72px;                                          /* Menú de arriba */
+
+  /* == Redondeo == */
+  --redondeo-1: 6px;                                      /* Marcas, barras y avisos pequeños */
+  --redondeo-2: 12px;                                     /* Campos y piezas dentro de una tarjeta */
+  --redondeo-3: 20px;                                     /* Tarjetas y paneles */
+  --redondeo-total: 999px;                                /* Botones, pestañas y etiquetas */
+
+  /* == Color: marca == */
+  --campo: #0b3d2a;                                       /* Verde principal: portada, menú y bandas */
+  --campo-hondo: #072a1d;                                 /* Fichas sobre foto y pie de página */
+  --campo-claro: #14523a;                                 /* Filas alternas y cierre */
+  --hoja: #1a7045;                                        /* Cifras, enlaces y datos observados */
+  --maiz: #f7b733;                                        /* La acción principal: una por pantalla */
+  --maiz-claro: #ffc957;                                  /* El mismo botón con el cursor encima */
+
+  /* == Color: superficie y texto == */
+  --fondo: #f0f6ed;                                       /* Fondo de la página */
+  --panel: #dfebda;                                       /* Secciones alternas */
+  --tarjeta: #ffffff;                                     /* Tarjetas, tablas y campos */
+  --hueco: var(--sage-2);                                 /* Pieza dentro de una tarjeta */
+  --pista: var(--sage-4);                                 /* Fondo de las barras */
+  --linea: var(--sage-5);                                 /* Renglones de las tablas */
+  --contorno: var(--sage-9);                              /* Borde de los campos */
+  --tinta: #0c1f14;                                       /* Texto principal */
+  --tinta-suave: #4d5f54;                                 /* Texto de apoyo */
+  --claro: #f3f8f0;                                       /* Texto sobre verde */
+
+  /* == Color: estados == */
+  --bien: #14573a;                                        /* Texto de lo estable o al día */
+  --bien-fondo: var(--green-3);                           /* Fondo de lo estable o al día */
+  --bien-linea: var(--green-7);                           /* Subrayado de un enlace en una tabla y fondo de una etiqueta con el cursor encima */
+  --atencion: #9a4205;                                    /* Texto de lo que hay que revisar: caída, sequía o atraso */
+  --atencion-viva: #d0670a;                               /* Marca o barra de El Niño y de lo que baja */
+  --atencion-fondo: var(--orange-3);                      /* Fondo de lo que hay que revisar */
+  --riesgo: var(--red-11);                                /* Texto de una caída o un error */
+  --riesgo-fondo: var(--red-3);                           /* Fondo de una variabilidad alta */
+  --aviso: #1b5480;                                       /* Texto de información y de pronóstico */
+  --aviso-vivo: #2873ab;                                  /* Marca o barra de La Niña y del pronóstico */
+  --aviso-fondo: var(--blue-3);                           /* Fondo de un aviso informativo */
+
+  /* == Color: mapas y gráficas == */
+  --dato-extrema: #8c3b0a;                                /* Sequía extrema */
+  --dato-sequia: #d97706;                                 /* Sequía moderada o severa */
+  --dato-normal: #7c8896;                                 /* Lluvia normal */
+  --dato-lluvia: #1d4f8a;                                 /* Más lluvia */
+  --dato-estable: #5b7fa6;                                /* Sin cambio claro */
+
+  /* == Sombra == */
+  --sombra: 0 12px 32px rgb(8 32 20 / 0.16);              /* Solo lo que flota: notas, listas abiertas y guía */
+  --anillo: 0 0 0 4px rgb(26 112 69 / 0.22);              /* Campo que se está llenando */
+
+  /* == Movimiento == */
+  --tiempo-1: 0.16s;                                      /* Respuesta de un control */
+  --tiempo-2: 0.4s;                                       /* Algo que entra o cambia de lugar */
+  --tiempo-3: 0.9s;                                       /* Fotos y títulos que aparecen al bajar */
+  --tiempo-4: 5s;                                         /* Acercamiento lento de una foto de fondo */
+  --curva: cubic-bezier(0.16, 1, 0.3, 1);                 /* Arranca rápido y frena suave */
+
+  /* == Capas == */
+  --capa-sobre: 2;                                        /* Texto encima de una foto */
+  --capa-barra: 50;                                       /* Menú de arriba */
+  --capa-menu: 60;                                        /* Menú del teléfono */
+  --capa-nota: 100;                                       /* Explicación de una palabra */
+  --capa-salto: 999;                                      /* Enlace para saltar al contenido */
+}
+
+/* En la tableta y en el teléfono cambian estas medidas; las demás ya se ajustan solas. */
+@media (max-width: 900px) {
+  :root { --letra-monumento: clamp(54px, min(16.5vw, 16svh), 120px); }
+}
+@media (max-width: 640px) {
+  :root {
+    --letra-texto: 16px;
+    --letra-seccion: clamp(24px, 7.2vw, 36px);
+    --letra-titulo: clamp(28px, 8.6vw, 46px);
+    --letra-portada: clamp(30px, 10.4vw, 64px);
+    --margen: 20px;
+    --espacio-8: 40px;
+    --espacio-9: 64px;
+    --redondeo-3: 16px;
+  }
+}

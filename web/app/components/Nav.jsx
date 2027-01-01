@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Icon } from "./icons";
 
 const LINKS = [
@@ -14,62 +15,38 @@ const LINKS = [
   { href: "/metodologia", label: "Cómo funciona" },
 ];
 
+const Marca = (props) => <Link href="/" className="brand" aria-label="Alpa, inicio" {...props}><Icon.sprout size={26} /> <strong>Alpa</strong></Link>;
+
+/* En el teléfono el menú es un diálogo de Radix: ocupa la pantalla, retiene el foco y se cierra con Escape. */
 export default function Nav() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const boton = useRef(null);
-
-  useEffect(() => { setOpen(false); }, [pathname]);
-
-  /* Escape cierra el menú del teléfono y devuelve el foco al botón que lo abrió. */
-  const onKeyDown = (e) => {
-    if (e.key !== "Escape" || !open) return;
-    setOpen(false);
-    boton.current.focus();
+  const [abierto, setAbierto] = useState(false);
+  const cerrar = () => setAbierto(false);
+  const enlace = ({ href, label }, clase, alPulsar) => {
+    const activo = href === "/" ? pathname === "/" : pathname.startsWith(href);
+    return <Link key={href} href={href} className={`${clase} ${activo ? "active" : ""}`} aria-current={activo ? "page" : undefined} onClick={alPulsar}>{label}</Link>;
   };
 
-  const isActive = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-
   return (
-    <header className="nav" onKeyDown={onKeyDown}>
+    <header className="nav">
       <div className="container nav-inner">
-        <Link href="/" className="brand" aria-label="Alpa, inicio"><Icon.sprout size={26} /> <strong>Alpa</strong></Link>
+        <Marca />
+        <nav className="nav-links" aria-label="Principal">{LINKS.slice(1).map((l) => enlace(l, "nav-link"))}</nav>
 
-        <nav className="nav-links" aria-label="Principal">
-          {LINKS.slice(1).map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`nav-link ${isActive(l.href) ? "active" : ""}`}
-              aria-current={isActive(l.href) ? "page" : undefined}
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-
-        <button
-          ref={boton}
-          type="button"
-          className={`nav-hamburger ${open ? "open" : ""}`}
-          onClick={() => setOpen(!open)}
-          aria-label={open ? "Cerrar menú" : "Abrir menú"}
-          aria-expanded={open}
-        >
-          <span /><span /><span />
-        </button>
+        <Dialog.Root open={abierto} onOpenChange={setAbierto}>
+          <Dialog.Trigger className="nav-hamburger" aria-label="Abrir menú"><Icon.menu /></Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Content className="nav-mobile" aria-describedby={undefined}>
+              <Dialog.Title className="solo-lector">Menú</Dialog.Title>
+              <div className="nav-mobile-cabeza">
+                <Marca onClick={cerrar} />
+                <Dialog.Close className="nav-hamburger" aria-label="Cerrar menú"><Icon.close /></Dialog.Close>
+              </div>
+              <nav aria-label="Principal móvil">{LINKS.map((l) => enlace(l, "nav-mobile-link", cerrar))}</nav>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       </div>
-
-      {open && (
-        <nav className="nav-mobile" aria-label="Principal móvil">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={`nav-mobile-link ${isActive(l.href) ? "active" : ""}`}
-              aria-current={isActive(l.href) ? "page" : undefined}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-      )}
     </header>
   );
 }

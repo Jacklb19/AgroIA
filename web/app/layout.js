@@ -1,6 +1,17 @@
-import "./globals.css";
+import localFont from "next/font/local";
+import "./estilos/propiedades.css";
+import "./estilos/base.css";
+import "./estilos/componentes.css";
+import "./estilos/paginas.css";
+import "./estilos/inicio.css";
 import Nav from "./components/Nav";
 import Footer from "./components/Footer";
+
+/* Archivo, de Omnibus-Type (licencia OFL), servida desde la propia página. */
+const archivo = localFont({
+  src: "../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2",
+  weight: "100 900", declarations: [{ prop: "font-stretch", value: "62% 125%" }], variable: "--letra-archivo", display: "swap",
+});
 
 export const metadata = {
   title: {
@@ -13,16 +24,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,300..400&display=swap"
-          rel="stylesheet"
-        />
-        <link rel="stylesheet" href="/styles.css" />
-      </head>
+    <html lang="es" className={archivo.variable}>
       <body>
         <a href="#main" className="skip-link">Saltar al contenido principal</a>
         <div className="app">

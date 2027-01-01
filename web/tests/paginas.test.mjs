@@ -12,8 +12,9 @@ import { consultar } from "../lib/db.js";
 import { RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
+const PANEL = "[role=tabpanel][data-state=active]";
 const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista=informe", "/precios/serie?producto=1&mercado=1",
-  "/precios/insumos", "/precios/insumos/serie?insumo=1", "/datos", "/asistente", "/metodologia"];
+  "/precios/insumos", "/precios/insumos/serie?insumo=1", "/datos", "/asistente", "/metodologia", "/sistema"];
 /* Base migrada y sin datos. Sin DB_VACIA se crea con load.migrate, que necesita Python con requirements.txt, y se borra
    al terminar. */
 const PROPIA = !process.env.DB_VACIA;
@@ -60,7 +61,7 @@ after(async () => {
 /* Abre una ruta sin salir a internet. `respuestas` sustituye lo que devuelve la API: { "/api/x": cuerpo }. */
 async function abrir(caso, ruta, { respuestas, ...medidas } = {}) {
   const p = await navegador.abrirPagina(medidas);
-  await p.cdp("Network.setBlockedURLs", { urls: ["*fonts.googleapis.com*", "*fonts.gstatic.com*", "*app.powerbi.com*", "*/api/clima/*"] });
+  await p.cdp("Network.setBlockedURLs", { urls: ["*app.powerbi.com*", "*/api/clima/*"] });
   if (respuestas) {
     await p.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
       const respuestas = ${JSON.stringify(respuestas)}, original = window.fetch;
@@ -137,7 +138,7 @@ for (const [caso, titulo] of [["datos", "con datos"], ["vacia", "con la base vac
         const p = await abrir(caso, ruta, medidas);
         await revisar(p, nombre);
         const avisos = await p.evaluar(() => document.querySelectorAll("[role=alert]").length);
-        assert.equal(avisos > 0, caso === "caida" && ruta !== "/asistente", `${nombre}: ${avisos} avisos de fallo`);
+        assert.equal(avisos > 0, caso === "caida" && !["/asistente", "/sistema"].includes(ruta), `${nombre}: ${avisos} avisos de fallo`);
         if (ruta === "/datos") {
           for (const pestana of ["Precios", "Tablero", "De cuándo son"]) {
             await pulsar(p, "[role=tab]", pestana);
@@ -168,12 +169,12 @@ test("Predicción abre con El Espinal y maíz, y muestra los tres estados de la 
     assert.match(await texto(p, ".forecast-review"), detalle);
     assert.match(await texto(p, ".result-card [role=status]"), /^Pronóstico listo: Maíz en /);
     vistos.add(await p.evaluar(() => {
-      const { borderLeftStyle, borderLeftColor } = getComputedStyle(document.querySelector(".forecast-review"));
-      return `${document.querySelector(".forecast-review-status svg").innerHTML} ${borderLeftStyle} ${borderLeftColor}`;
+      const estado = document.querySelector(".forecast-review-status"), { color, backgroundColor } = getComputedStyle(estado);
+      return `${estado.querySelector("svg").innerHTML} ${color} ${backgroundColor}`;
     }));
     await revisar(p, etiqueta);
   }
-  assert.equal(vistos.size, 3, "cada estado debe tener su icono y su borde");
+  assert.equal(vistos.size, 3, "cada estado debe tener su icono y su color");
   await p.cerrar();
 });
 
@@ -350,11 +351,11 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
   assert.match(await texto(p, ".prior-balance"), /^\d+ pronósticos de \d+ cumplen/);
   await pulsar(p, "[role=tab]", "Municipios con sequía");
   assert.equal(await p.evaluar(() => location.search), "?area_min=500&lista=sequia");
-  assert.match(await texto(p, "#lista-sequia"), /^No hay cultivos con pronóstico en municipios con sequía con ese filtro, según la lluvia de noviembre de 2026/);
+  assert.match(await texto(p, PANEL), /^No hay cultivos con pronóstico en municipios con sequía con ese filtro, según la lluvia de noviembre de 2026/);
   await revisar(p, "sin cultivos en sequía");
   await p.ir(`${web.datos.url}/prioridades?area_min=30&lista=sequia`);
   assert.equal(await p.evaluar(() => document.querySelector("#p-area").selectedOptions[0].text), "Desde 30 hectáreas", "un enlace con otra área se respeta");
-  assert.match(await texto(p, "#lista-sequia"), /^Todavía no hay datos de lluvia/);
+  assert.match(await texto(p, PANEL), /^Todavía no hay datos de lluvia/);
   await p.cerrar();
 
   const municipio = { id: "73671", nombre: "Saldaña", departamento: "Tolima" };
@@ -366,7 +367,7 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
   };
   for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
-    assert.match(await texto(q, "#lista-sequia"), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
+    assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
     assert.match(await q.evaluar(() => document.querySelector("#p-anio").innerText), /El próximo \(2026\)/);
     await revisar(q, `sequía a ${medidas.ancho} px`);
     await q.cerrar();
@@ -635,6 +636,7 @@ test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }
   assert.equal(await abierto(), "true");
   await p.tecla("Tab");
   await p.tecla("Escape");
+  await p.evaluar(() => new Promise((listo) => setTimeout(listo, 50)));     // el foco vuelve cuando el diálogo ya se quitó
   assert.deepEqual([await abierto(), await p.evaluar(() => document.activeElement.classList.contains("nav-hamburger"))], ["false", true]);
   await p.cerrar();
 });
@@ -726,23 +728,23 @@ const MAPA = (() => {
 
 test("el mapa de Inicio abre en sequía, con su mes, y el pronóstico dice dónde bajan cultivos", { skip: omitir }, async () => {
   const p = await abrir("datos", "/", { respuestas: { "/api/mapa": MAPA } });
-  assert.match(await texto(p, "#mapa-sequia"), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
+  assert.match(await texto(p, PANEL), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
   const nombre = () => p.evaluar(() => document.querySelector("#maqueta").getAttribute("aria-label"));
   assert.match(await nombre(), /lluvia de 4 municipios en noviembre de 2026/);
   const marcas = () => p.evaluar(() => [...document.querySelectorAll(".hero-panel .stack-legend i")]
     .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]));
   assert.deepEqual(await marcas(), Array(4).fill([true, true]), "las marcas de la leyenda son pequeñas y tienen color");
-  await pulsar(p, "#mapa-pronostico-tab");
+  await pulsar(p, "[role=tab]", "Pronóstico");
   assert.deepEqual(await marcas(), Array(3).fill([true, true]));
-  assert.match(await texto(p, "#mapa-pronostico"), /^Pronóstico de cosecha 2026[\s\S]*Algún cultivo baja\s+1[\s\S]*Sin cambios claros\s+1[\s\S]*En 1 municipio de 3 bajaría al menos un cultivo/);
+  assert.match(await texto(p, PANEL), /^Pronóstico de cosecha 2026[\s\S]*Algún cultivo baja\s+1[\s\S]*Sin cambios claros\s+1[\s\S]*En 1 municipio de 3 bajaría al menos un cultivo/);
   assert.match(await nombre(), /3 municipios: en 1 bajaría/);
   await revisar(p, "Inicio con el pronóstico");
   await p.cerrar();
   const v = await abrir("vacia", "/");
-  assert.match(await texto(v, "#mapa-sequia"), /Todavía no hay datos de lluvia/);
+  assert.match(await texto(v, PANEL), /Todavía no hay datos de lluvia/);
   await v.cerrar();
   const c = await abrir("caida", "/");
-  assert.match(await texto(c, "#mapa-sequia"), /El mapa no está disponible/);
+  assert.match(await texto(c, PANEL), /El mapa no está disponible/);
   await c.cerrar();
 });
 
@@ -1007,7 +1009,7 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
   });
   for (const [tecla, pestana] of [["ArrowRight", "Precios e insumos"], ["End", "De cuándo son"], ["ArrowRight", "Resumen"], ["ArrowLeft", "De cuándo son"], ["Home", "Resumen"]]) {
     await p.tecla(tecla);
-    for (let i = 0; i < 40 && (await estado())[1] !== "true"; i++) await new Promise((listo) => setTimeout(listo, 25));     // la vista viaja por la dirección
+    for (let i = 0; i < 40 && (await estado()).slice(0, 2).join() !== `${pestana},true`; i++) await new Promise((listo) => setTimeout(listo, 25));     // la vista viaja por la dirección
     assert.deepEqual(await estado(), [pestana, "true", true], tecla);
   }
   await p.cerrar();

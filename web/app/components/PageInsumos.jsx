@@ -86,7 +86,7 @@ export default function PageInsumos() {
         {filas?.length > 0 && (
           <>
             <div className="card table-scroll" aria-busy={!consulta.datos}>
-              <table role="table" className="data-table compact al-borde fichas">
+              <table role="table" className="data-table compact fichas">
                 <caption className="solo-lector">Último precio en pesos de cada insumo</caption>
                 <thead role="rowgroup">
                   <tr role="row">

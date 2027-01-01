@@ -5,7 +5,7 @@ import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
-import { Panel, Tabs } from "./Tabs";
+import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
@@ -93,7 +93,7 @@ function Fila({ f }) {
       <div className="prior-quien">
         <h2>{f.cultivo.nombre} en {f.municipio.nombre}</h2>
         <p>{f.municipio.departamento} · cosecha {f.anio}</p>
-        <p className="prior-estado"><estado.icon size={14} /> {estado.label}</p>
+        <p className="prior-estado"><estado.icon /> {estado.label}</p>
       </div>
       <dl className="prior-datos">
         <Dato nombre="Pronóstico"><strong>{tHa(f.yhat)} t/ha</strong><small>entre {tHa(f.low)} y {tHa(f.high)}</small></Dato>
@@ -182,24 +182,26 @@ export default function PagePrioridades() {
           abre cada uno para ver su evidencia.
         </Cabeza>
 
-        <Tabs grupo="lista" etiqueta="Cómo ordenar" opciones={LISTAS} activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })} />
+        <Pestanas activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })}>
+          <Tabs etiqueta="Cómo ordenar" opciones={LISTAS} />
 
-        <div className="card prior-filtros">
-          <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
-            onCambio={(departamento) => filtrar({ departamento })} />
-          <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
-            opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
-          <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
-            todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El próximo (${modelo.datos.anio_proximo})` : "Todos los años"}
-            onCambio={(anio) => filtrar({ anio })} />
-          <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
-            onCambio={(area_min) => filtrar({ area_min })} />
-          {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
-        </div>
+          <div className="card prior-filtros">
+            <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
+              onCambio={(departamento) => filtrar({ departamento })} />
+            <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
+              opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
+            <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
+              todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El próximo (${modelo.datos.anio_proximo})` : "Todos los años"}
+              onCambio={(anio) => filtrar({ anio })} />
+            <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
+              onCambio={(area_min) => filtrar({ area_min })} />
+            {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
+          </div>
 
-        {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
-        {!filas && <Estado consulta={consulta} cargando="Buscando qué revisar primero…" fallo="No pudimos cargar las prioridades." />}
-        {LISTAS.map(({ id }) => <Panel key={id} grupo="lista" id={id} activa={lista}>{id === lista && resultados}</Panel>)}
+          {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
+          {!filas && <Estado consulta={consulta} cargando="Buscando qué revisar primero…" fallo="No pudimos cargar las prioridades." />}
+          {LISTAS.map(({ id }) => <Panel key={id} id={id}>{resultados}</Panel>)}
+        </Pestanas>
       </div>
     </section>
   );

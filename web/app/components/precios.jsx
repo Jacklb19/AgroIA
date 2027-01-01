@@ -14,9 +14,9 @@ const SECCIONES = [["/precios", "Productos en las centrales"], ["/precios/insumo
 export function SeccionesPrecios() {
   const actual = usePathname();
   return (
-    <nav className="chip-row secciones" aria-label="Qué precios ver">
+    <nav className="secciones" aria-label="Qué precios ver">
       {SECCIONES.map(([href, nombre]) => (
-        <Link key={href} href={href} className={`chip ${href === actual ? "active" : ""}`} aria-current={href === actual ? "page" : undefined}>{nombre}</Link>
+        <Link key={href} href={href} aria-current={href === actual ? "page" : undefined}>{nombre}</Link>
       ))}
     </nav>
   );

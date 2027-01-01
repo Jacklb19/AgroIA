@@ -55,24 +55,24 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
       <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label={`Rendimiento por año de ${titulo}, de ${desde} a ${hasta}. Los valores están en la tabla siguiente.`}>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" strokeDasharray="2 4" />
-            <text x={pad.l - 8} y={y(v) + 3} fontSize="13" fill="#6b7280" textAnchor="end">{fmtNum(v, decimales)}</text>
+            <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--linea)" strokeDasharray="2 4" />
+            <text x={pad.l - 8} y={y(v) + 3} fill="var(--tinta-suave)" textAnchor="end">{fmtNum(v, decimales)}</text>
           </g>
         ))}
         {data.map((r, i) => (w > 420 || (hasta - r.anio) % 2 === 0) && (
-          <text key={r.anio} x={x(i)} y={h - 9} fontSize="13" fill={r.pronostico != null ? "#1e4d7b" : "#6b7280"} textAnchor="middle" fontWeight={r.pronostico != null ? 600 : 400}>{r.anio}</text>
+          <text key={r.anio} x={x(i)} y={h - 9} fill={r.pronostico != null ? "var(--aviso)" : "var(--tinta-suave)"} textAnchor="middle" fontWeight={r.pronostico != null ? 600 : 400}>{r.anio}</text>
         ))}
-        {banda && <polygon points={banda} fill="#1e4d7b" opacity="0.08" stroke="#1e4d7b" strokeOpacity="0.25" strokeDasharray="3 3" />}
-        {unir && <path d={unir} stroke="#1e4d7b" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
-        <path d={linea("pronostico")} stroke="#1e4d7b" strokeWidth="2.2" strokeDasharray="5 4" fill="none" />
-        <path d={linea("real")} stroke="#1a7a4a" strokeWidth="2.5" fill="none" strokeLinejoin="round" />
+        {banda && <polygon points={banda} fill="var(--aviso)" opacity="0.08" stroke="var(--aviso)" strokeOpacity="0.25" strokeDasharray="3 3" />}
+        {unir && <path d={unir} stroke="var(--aviso)" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
+        <path d={linea("pronostico")} stroke="var(--aviso)" strokeWidth="2.2" strokeDasharray="5 4" fill="none" />
+        <path d={linea("real")} stroke="var(--hoja)" strokeWidth="2.5" fill="none" strokeLinejoin="round" />
         {data.map((r, i) => (
           <g key={i}>
-            {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="#1a7a4a" stroke="white" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)} ${unidad}`}</title></circle>}
-            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="white" stroke="#6b7280" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo descartó`}</title></circle>}
-            {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="white" stroke="#d97706" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)} ${unidad}`}</title></circle>}
-            {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="#1e4d7b" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
-            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="#1e4d7b" stroke="white" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y ${tHa(r.high)})`}</title></circle>}
+            {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="var(--hoja)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)} ${unidad}`}</title></circle>}
+            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="var(--tarjeta)" stroke="var(--tinta-suave)" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo descartó`}</title></circle>}
+            {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="var(--tarjeta)" stroke="var(--atencion-viva)" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)} ${unidad}`}</title></circle>}
+            {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="var(--aviso)" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
+            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="var(--aviso)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y ${tHa(r.high)})`}</title></circle>}
           </g>
         ))}
       </svg>

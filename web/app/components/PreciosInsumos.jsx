@@ -34,19 +34,19 @@ function IndiceChart({ serie }) {
         aria-label={`Índice de precios de fertilizantes y agroquímicos, de ${meses[0]} a ${meses.at(-1)}. Los valores están en la tabla siguiente.`}>
         {ticks.map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" strokeDasharray="2 4" />
-            <text x={pad.l - 8} y={y(v) + 3} fontSize="13" fill="#6b7280" textAnchor="end">{v}</text>
+            <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--linea)" strokeDasharray="2 4" />
+            <text x={pad.l - 8} y={y(v) + 3} fill="var(--tinta-suave)" textAnchor="end">{v}</text>
           </g>
         ))}
         {serie.map((d, i) => d.mes === 1 && (w > 500 || serie.length < 48 || d.anio % 2 === 0) && (
-          <text key={d.periodo} x={x(i)} y={h - 8} fontSize="13" fill="#6b7280" textAnchor="middle">{d.anio}</text>
+          <text key={d.periodo} x={x(i)} y={h - 8} fill="var(--tinta-suave)" textAnchor="middle">{d.anio}</text>
         ))}
-        <path d={path("agroquimicos")} stroke="#1e4d7b" strokeWidth="2" strokeDasharray="6 3" fill="none" />
-        <path d={path("fertilizantes")} stroke="#d97706" strokeWidth="2.5" fill="none" />
+        <path d={path("agroquimicos")} stroke="var(--aviso)" strokeWidth="2" strokeDasharray="6 3" fill="none" />
+        <path d={path("fertilizantes")} stroke="var(--atencion-viva)" strokeWidth="2.5" fill="none" />
         {maximo != null && (
           <>
-            <circle cx={x(pico)} cy={y(maximo)} r="4.5" fill="#d97706" stroke="white" strokeWidth="1.5" />
-            <text x={Math.max(mitad, Math.min(x(pico), w - mitad))} y={y(maximo) - 10} fontSize="13" fontWeight="600" fill="#b45309" textAnchor="middle">
+            <circle cx={x(pico)} cy={y(maximo)} r="4.5" fill="var(--atencion-viva)" stroke="var(--tarjeta)" strokeWidth="1.5" />
+            <text x={Math.max(mitad, Math.min(x(pico), w - mitad))} y={y(maximo) - 10} fontWeight="600" fill="var(--atencion)" textAnchor="middle">
               Máximo: {fmtNum(maximo, 0)} ({meses[pico]})
             </text>
           </>
@@ -110,7 +110,7 @@ function Mayoristas({ periodo, ciudades, productos }) {
           </div>
           {encontrados.length > 0 && (
             <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de precios mayoristas">
-              <table className="data-table compact al-borde">
+              <table className="data-table compact">
                 <thead><tr><th scope="col">Producto</th><th scope="col">Precio promedio (COP/kg)</th><th scope="col">Mínimo – máximo entre centrales</th><th scope="col">Centrales</th></tr></thead>
                 <tbody>
                   {visibles.map((p) => (

@@ -87,7 +87,7 @@ function Mensaje({ msg, onHablar, hablando }) {
             onClick={onHablar}
             aria-label={hablando ? "Detener lectura" : "Escuchar respuesta"}
           >
-            {hablando ? <Icon.stop size={12} /> : <Icon.volume size={13} />}
+            {hablando ? <Icon.stop /> : <Icon.volume />}
             {hablando ? "Detener" : "Escuchar"}
           </button>
         )}
@@ -214,7 +214,7 @@ function Conversacion() {
             <div className="idea-groups">
               {IDEAS.map((g) => (
                 <div key={g.tema} className="idea-group">
-                  <h3 className="idea-title"><g.icon size={14} /> {g.tema}</h3>
+                  <h3 className="idea-title"><g.icon /> {g.tema}</h3>
                   {g.preguntas.map((q) => (
                     <button key={q} type="button" className="chat-chip"
                       onClick={() => { messagesRef.current.focus(); enviar(q); }}>{q}</button>
@@ -321,13 +321,13 @@ export default function PageAsistente({ disponible }) {
         <div className={`chat-layout ${disponible ? "" : "inactivo"}`}>
           <aside className="chat-sidebar">
             <div className="chat-sidebar-card">
-              <h2 className="cs-title"><Icon.sparkles size={14} /> Qué puede hacer</h2>
+              <h2 className="cs-title"><Icon.sparkles /> Qué puede hacer</h2>
               <ul className="cs-list">
                 {CAPACIDADES.map((c) => <li key={c}>{c}</li>)}
               </ul>
             </div>
             <div className="chat-sidebar-card note">
-              <h2 className="cs-title"><Icon.info size={14} /> Ten en cuenta</h2>
+              <h2 className="cs-title"><Icon.info /> Ten en cuenta</h2>
               <p>
                 Solo responde sobre el agro colombiano y la plataforma Alpa. Las respuestas se basan en sus datos y
                 pueden contener errores: úsalas como orientación y confírmalas con un asistente técnico antes de

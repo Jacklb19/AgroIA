@@ -85,8 +85,6 @@ export default function PageInicio({ video }) {
 
   return (
     <div className="inicio" ref={pagina}>
-      <link rel="stylesheet" href="/inicio.css" precedence="default" />
-
       <section className="portada">
         <div className="marco">
           <div className="portada-texto">

@@ -89,19 +89,19 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
         <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
           {alturas.map((v) => (
             <g key={v}>
-              <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="#e5e7eb" />
-              <text x={pad.l - 8} y={y(v) + 3.5} fontSize="13" fill="#6b7280" textAnchor="end">{cop(v)}</text>
+              <line x1={pad.l} x2={w - pad.r} y1={y(v)} y2={y(v)} stroke="var(--linea)" />
+              <text x={pad.l - 8} y={y(v) + 3.5} fill="var(--tinta-suave)" textAnchor="end">{cop(v)}</text>
             </g>
           ))}
           {marcas(desde, hasta, Math.max(2, Math.floor((w - pad.l) / 78))).map((m) => (
-            <text key={m.t} x={Math.max(pad.l, Math.min(x(m.t), w - 24))} y={h - 9} fontSize="13" fill="#6b7280" textAnchor="middle">{m.texto}</text>
+            <text key={m.t} x={Math.max(pad.l, Math.min(x(m.t), w - 24))} y={h - 9} fill="var(--tinta-suave)" textAnchor="middle">{m.texto}</text>
           ))}
-          {conRango.length > 0 && <polygon points={banda} fill="#2b6cb0" opacity="0.13" />}
-          {futuros.length > 0 && <path d={linea([ultimo, ...futuros].filter(Boolean))} stroke="#2b6cb0" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
-          <path d={linea(observados)} stroke="#1a7a4a" strokeWidth="2" fill="none" strokeLinejoin="round" />
-          {p && <line x1={x(p.t)} x2={x(p.t)} y1={pad.t} y2={h - pad.b} stroke="#9ca3af" />}
+          {conRango.length > 0 && <polygon points={banda} fill="var(--aviso-vivo)" opacity="0.13" />}
+          {futuros.length > 0 && <path d={linea([ultimo, ...futuros].filter(Boolean))} stroke="var(--aviso-vivo)" strokeWidth="2" strokeDasharray="5 4" fill="none" />}
+          <path d={linea(observados)} stroke="var(--hoja)" strokeWidth="2" fill="none" strokeLinejoin="round" />
+          {p && <line x1={x(p.t)} x2={x(p.t)} y1={pad.t} y2={h - pad.b} stroke="var(--contorno)" />}
           {[...sueltos, ultimo, p].filter(Boolean).map((q, i) => (
-            <circle key={i} cx={x(q.t)} cy={y(q.precio)} r="4.5" fill={q.pronostico ? "#2b6cb0" : "#1a7a4a"} stroke="white" strokeWidth="2" />
+            <circle key={i} cx={x(q.t)} cy={y(q.precio)} r="4.5" fill={q.pronostico ? "var(--aviso-vivo)" : "var(--hoja)"} stroke="var(--tarjeta)" strokeWidth="2" />
           ))}
         </svg>
         {p && (

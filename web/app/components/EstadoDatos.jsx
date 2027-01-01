@@ -52,7 +52,7 @@ export default function EstadoDatos() {
     <div className="fade-in">
       <Lectura fuentes={fuentes} />
       <div className="card table-scroll">
-        <table role="table" className="data-table compact al-borde fichas">
+        <table role="table" className="data-table compact fichas pares">
           <caption className="solo-lector">Último dato de cada fuente</caption>
           <thead role="rowgroup">
             <tr role="row">{["Fuente", "Último dato", "Se actualiza", "La consultamos", "Estado"].map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr>

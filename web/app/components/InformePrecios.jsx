@@ -38,7 +38,7 @@ function Diferencias({ filas }) {
         </div>
       </div>
       <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de mercados">
-        <table role="table" className="data-table compact al-borde fichas">
+        <table role="table" className="data-table compact fichas">
           <caption className="solo-lector">Mercado más barato y más caro de cada producto</caption>
           <thead role="rowgroup">
             <tr role="row">{["Producto", "Más barato", "Más caro", "Diferencia por kilo"].map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr>

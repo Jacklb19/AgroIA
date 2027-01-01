@@ -5,7 +5,7 @@ import { leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { fechaCorta, fechaDe, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, SeccionesPrecios, rangoDelDia } from "./precios";
-import { Panel, Tabs } from "./Tabs";
+import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
@@ -90,7 +90,7 @@ function Buscador() {
       {filas?.length > 0 && (
         <>
           <div className="card table-scroll" aria-busy={!consulta.datos}>
-            <table role="table" className="data-table compact al-borde fichas">
+            <table role="table" className="data-table compact fichas">
               <caption className="solo-lector">Último precio mayorista de cada producto en cada mercado</caption>
               <thead role="rowgroup">
                 <tr role="row">
@@ -134,9 +134,11 @@ export default function PagePrecios() {
           produce</strong>: falta descontar el transporte, las pérdidas y los intermediarios.
         </Cabeza>
         <SeccionesPrecios />
-        <Tabs grupo="precios" etiqueta="Vistas de precios" opciones={VISTAS} activa={vista} onCambio={cambiar} />
-        <Panel grupo="precios" id="buscar" activa={vista}>{vista === "buscar" && <Buscador />}</Panel>
-        <Panel grupo="precios" id="informe" activa={vista}>{vista === "informe" && <InformePrecios filtros={filtros} />}</Panel>
+        <Pestanas activa={vista} onCambio={cambiar}>
+          <Tabs etiqueta="Vistas de precios" opciones={VISTAS} />
+          <Panel id="buscar"><Buscador /></Panel>
+          <Panel id="informe"><InformePrecios filtros={filtros} /></Panel>
+        </Pestanas>
       </div>
     </section>
   );

@@ -14,6 +14,37 @@ No todo es exacto, y la página lo dice junto a la maqueta y en «Cómo funciona
 - San Andrés y Providencia van cerca de la costa y ampliadas. Su contorno es real; su relieve y su color son aproximados.
 - El valle del final del vuelo es una imagen hecha con inteligencia artificial.
 
+## Sistema de diseño
+
+Cada medida y cada color tiene un nombre, un valor y un uso. Se ven todos, con las piezas funcionando, en la página `/sistema`.
+
+| Archivo de `web/app/estilos/` | Qué tiene |
+|---|---|
+| `propiedades.css` | El único con valores sueltos: letra, espacio, tamaño de los controles, redondeo, color, sombra, movimiento y capas |
+| `base.css` | Letra, enlaces, estructura, foco y movimiento reducido |
+| `componentes.css` | Las piezas que se repiten: menú, botones, tarjetas, tablas, pestañas, campos, etiquetas, avisos y pie |
+| `paginas.css`, `inicio.css` | Lo propio de cada página |
+
+Para cambiar algo en toda la página se cambia su propiedad. Para agregar una, se escribe en `propiedades.css` con un comentario que diga para qué se usa: `/sistema` la muestra sola. `tests/diseno.test.mjs` falla si aparece una medida o un color suelto, si se usa un nombre que no existe, si sobra uno o si un texto no contrasta con su fondo.
+
+- **Espacio**: nueve pasos, de 4 a 96 px. Lo que va junto se separa con los pequeños y lo que cambia de tema, con los grandes.
+- **Cajas**: una tarjeta se distingue por su fondo, no por un borde, y dentro de ella no hay otra tarjeta con borde. Las tablas solo llevan renglones.
+- **Estados**: ícono, texto y color juntos, en una etiqueta.
+- **Anchos en que cambia la página**: 1100, 900 y 640 px.
+
+### Bibliotecas
+
+Van dentro de la página al compilar, así que la política de seguridad ya no permite código, hojas ni letras de otros sitios.
+
+| Biblioteca | Licencia | Qué hace |
+|---|---|---|
+| [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono: teclado, foco y lectores de pantalla |
+| [Radix Colors](https://www.radix-ui.com/colors) | MIT | Grises, líneas y fondos de los estados |
+| [Lucide](https://lucide.dev) | ISC | Los íconos, en `web/app/components/icons.js` |
+| [Archivo](https://github.com/Omnibus-Type/Archivo) | OFL 1.1 | La letra |
+
+Se dejaron las del navegador donde ya eran mejores: las listas desplegables (en el teléfono abren el selector del sistema), el control de giro, los bloques que se despliegan y la guía paso a paso.
+
 ## Color
 
 El verde es el color principal. El resto existe para que el verde se lea y para que la acción se vea.
@@ -45,11 +76,15 @@ Contraste medido entre texto y fondo. La norma WCAG AA pide 4,5:
 
 ## Letras
 
-Newsreader para los títulos e Inter para todo lo demás. Los títulos de Inicio y los de cada página caben en dos líneas y nada que se lea baja de 13 px, desde 360 px de ancho.
+Archivo, de Omnibus-Type (Buenos Aires), en toda la página. Es una letra variable: en los títulos se ensancha (109 %) y en las tablas se estrecha un poco (96 %), así una sola familia hace los dos trabajos. Sus cifras tienen el mismo ancho, y por eso las columnas de precios quedan alineadas.
+
+La sirve la propia página (`next/font`, 103 KB) y ya no se pide nada a Google. Los signos que Archivo no trae (▲, ▼, ≥, ≤, →, ₂) salen con la letra del sistema.
+
+Son nueve tamaños. Los títulos caben en dos líneas y nada que se lea baja de 13 px, desde 320 px de ancho.
 
 ## Movimiento
 
-Todo está escrito a mano en CSS y JavaScript, sin librerías: la política de seguridad de la página no deja cargar código de otros sitios.
+Está escrito a mano en CSS y JavaScript. Los tiempos y la curva son propiedades; los de las piezas de Radix también.
 
 - La maqueta tiene 41 imágenes; el vuelo, 31. `web/lib/maqueta.js` ajusta cada una al punto intermedio con la cámara exacta que usó Blender, así el giro no va a saltos. En el teléfono se carga la mitad.
 - Las imágenes se piden al acercarse a ellas. De la maqueta se cargan primero las del vaivén y el resto solo si alguien la gira más.

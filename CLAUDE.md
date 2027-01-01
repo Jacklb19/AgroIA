@@ -40,7 +40,7 @@ extract/ clean/ load/ validate/ utils/ config/   ETL en Python
 load/migrations/   esquema: 000-… numeradas y R__ repetibles (vistas y permisos)
 models/            entrenamiento y versiones
 powerbi/           generador del informe, datos que lee y validación contra SQL
-web/               Next.js: app/, app/api/, lib/, tests/
+web/               Next.js: app/, app/api/, lib/, tests/; el diseño está en app/estilos/ y se ve en /sistema
 infra/             Huawei Cloud
 docs/              planteamiento, método, modelo, arquitectura; docs/alpa/ para operar
 run_pipeline.py    rendimiento, clima, suelo, precios mensuales
@@ -71,7 +71,7 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
 5. Publicar AlpaTelefono en la cuenta de Steven y poner su dirección en `urlTelefono` (`web/app/components/tableros.js`). Falta verlo en pantalla.
-6. Rediseño de la página: propuesta en la rama `alpa/rediseno`, con su explicación en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual.
+6. Rediseño de la página: propuesta en la rama `alpa/rediseno`, con su sistema de diseño (letra Archivo, Radix y Lucide) en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual.
 7. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
 
 ## 7. Decisiones del usuario
@@ -83,4 +83,5 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 - 30 dic 2026: la base en la nube va en Supabase, en el proyecto nuevo `alpa-colombia` (`qkvtujygnajhjazyvcbl`). El otro proyecto de esa cuenta es de otra aplicación: no se toca.
 - 31 dic 2026: Steven pidió seguir el plan bloque por bloque, con una revisión independiente de cada uno «hasta que esté 10/10».
 - 31 dic 2026: el informe de Power BI se carga solo, con un botón para abrirlo en otra pestaña; se hace un segundo informe para el teléfono, y el rediseño de la página va en otra rama como propuesta, con el verde como color principal.
+- 31 dic 2026: para el rediseño, Steven pidió otra letra, otros espaciados y bibliotecas de diseño, «con todas las propiedades bien identificadas».
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.

@@ -15,30 +15,30 @@ import lluvia from "@/public/lluvia_enso.json";
 /* Los años salen de las métricas del modelo; si faltan, el texto se lee igual sin ellos. */
 const proceso = ([desde, hasta], prueba) => [
   {
-    icon: "database", titulo: "Reunimos", tono: "blue",
+    titulo: "Reunimos",
     texto: `Producción agrícola oficial${desde ? ` de ${desde} a ${hasta}` : ""} (Evaluaciones Agropecuarias Municipales), clima (IDEAM, NASA POWER y CHIRPS), aptitud del suelo y precios de insumos (UPRA), precios mayoristas (DANE) y el índice de El Niño / La Niña (NOAA).`,
   },
   {
-    icon: "filter", titulo: "Limpiamos y unimos", tono: "green",
+    titulo: "Limpiamos y unimos",
     texto: <>Cada registro se asocia a su municipio con el código oficial <Termino id="divipola" />. El rendimiento se calcula como producción ÷ área cosechada y se descartan valores imposibles.</>,
   },
   {
-    icon: "cpu", titulo: "Entrenamos el modelo", tono: "amber",
+    titulo: "Entrenamos el modelo",
     texto: "XGBoost parte del último rendimiento registrado en cada municipio y aprende cuánto suele cambiar según el cultivo, la región, el suelo y el área. El Niño y La Niña se calculan aparte, como escenarios.",
   },
   {
-    icon: "checkCircle", titulo: "Validamos", tono: "violet",
+    titulo: "Validamos",
     texto: `Para ${prueba.length ? enLista(prueba) : "cada año de prueba"}, el modelo se entrena solo con los años anteriores y se compara con lo que realmente pasó. No es una prueba completamente ciega: esos resultados estaban a la vista mientras se comparaban diseños.`,
   },
 ];
 
 const VARIABLES = [
-  { icon: "calendar", t: "Historia del municipio", d: "Rendimiento de los años anteriores, su promedio y cuánto ha variado." },
-  { icon: "wheat",    t: "Cultivo y región",       d: "Cómo le va al cultivo en el país y en el departamento, y dónde queda el municipio." },
-  { icon: "layers",   t: "Suelo",                  d: "Aptitud del suelo para el cultivo según la UPRA." },
-  { icon: "cloudRain",t: "Clima habitual",         d: "Lluvia y temperatura normales del municipio, no las de la próxima temporada." },
-  { icon: "sun",      t: "El Niño / La Niña",      d: "No entra en el pronóstico central: se suma aparte el efecto que tuvo en las cosechas registradas." },
-  { icon: "trend",    t: "Escala de producción",   d: "Área cosechada del último año registrado." },
+  { t: "Historia del municipio", d: "Rendimiento de los años anteriores, su promedio y cuánto ha variado." },
+  { t: "Cultivo y región", d: "Cómo le va al cultivo en el país y en el departamento, y dónde queda el municipio." },
+  { t: "Suelo", d: "Aptitud del suelo para el cultivo según la UPRA." },
+  { t: "Clima habitual", d: "Lluvia y temperatura normales del municipio, no las de la próxima temporada." },
+  { t: "El Niño / La Niña", d: "No entra en el pronóstico central: se suma aparte el efecto que tuvo en las cosechas registradas." },
+  { t: "Escala de producción", d: "Área cosechada del último año registrado." },
 ];
 
 /* Aciertos del rango en cada año de prueba, si la versión del modelo los midió. */
@@ -150,22 +150,11 @@ export default function PageMetodologia() {
       {/* ── Proceso ──────────────────────────────────────────── */}
       <section className="section page-top">
         <div className="container">
-          <Cabeza foto="palmas" title="Del dato público al pronóstico, paso a paso">
+          <Cabeza foto="palmas" title="Del dato público al pronóstico">
             Todo el proceso es público y reproducible: las fuentes, el código y las métricas se pueden auditar.
           </Cabeza>
           <ol className="process">
-            {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p) => {
-              const I = Icon[p.icon];
-              return (
-                <li key={p.titulo} className={`process-step ${p.tono}`}>
-                  <div className="process-top">
-                    <span className="icon-chip"><I size={18} /></span>
-                  </div>
-                  <h2>{p.titulo}</h2>
-                  <p>{p.texto}</p>
-                </li>
-              );
-            })}
+            {proceso(metricas?.anios_datos ?? [], aniosDePrueba(metricas)).map((p) => <li key={p.titulo}><h2>{p.titulo}</h2><p>{p.texto}</p></li>)}
           </ol>
         </div>
       </section>
@@ -181,17 +170,7 @@ export default function PageMetodologia() {
           <div className="model-bloques">
             <div>
               <h3 className="sub-title">Qué información usa</h3>
-              <div className="var-grid">
-                {VARIABLES.map((v) => {
-                  const I = Icon[v.icon];
-                  return (
-                    <div key={v.t} className="var-item">
-                      <span className="icon-chip sm"><I size={15} /></span>
-                      <div><strong>{v.t}</strong><p>{v.d}</p></div>
-                    </div>
-                  );
-                })}
-              </div>
+              <dl className="var-grid">{VARIABLES.map((v) => <div key={v.t}><dt>{v.t}</dt><dd>{v.d}</dd></div>)}</dl>
               <p className="callout">
                 <Icon.info size={16} />
                 <span>
@@ -400,9 +379,9 @@ export default function PageMetodologia() {
                 <div>
                   <h3>Recursos</h3>
                   <ul className="dev-links">
-                    <li><a href={REPO_URL} target="_blank" rel="noopener noreferrer"><Icon.github size={14} /> Repositorio en GitHub</a></li>
-                    <li><a href={DOCS_URL} target="_blank" rel="noopener noreferrer"><Icon.book size={14} /> Documentación (diccionario de datos, arquitectura, validación)</a></li>
-                    <li><a href="/api/openapi" target="_blank" rel="noopener noreferrer"><Icon.code size={14} /> API pública (OpenAPI 3.1)</a></li>
+                    <li><a href={REPO_URL} target="_blank" rel="noopener noreferrer"><Icon.github /> Repositorio en GitHub</a></li>
+                    <li><a href={DOCS_URL} target="_blank" rel="noopener noreferrer"><Icon.book /> Documentación (diccionario de datos, arquitectura, validación)</a></li>
+                    <li><a href="/api/openapi" target="_blank" rel="noopener noreferrer"><Icon.code /> API pública (OpenAPI 3.1)</a></li>
                   </ul>
                   <h3 className="spaced">Reproducir</h3>
                   <pre className="code-block">{`python -m load.migrate

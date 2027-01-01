@@ -9,7 +9,7 @@ import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { NO_USADA, cifraDescartada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
-import { Panel, Tabs } from "./Tabs";
+import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Fallo, Cabeza, RiskBadge } from "./ui";
 import useConsulta from "./useConsulta";
@@ -266,10 +266,10 @@ function ClimaActual({ id }) {
         <span>Open-Meteo · en vivo</span>
       </div>
       <div className="weather-vals">
-        <span><Icon.thermo size={13} /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)} °C</span>
-        <span><Icon.drop size={13} /> <span className="solo-lector">Humedad:</span> {numero(a.humedad_pct)} %</span>
-        <span><Icon.cloudRain size={13} /> <span className="solo-lector">Lluvia:</span> {numero(a.precipitacion_mm)} mm</span>
-        <span><Icon.wind size={13} /> <span className="solo-lector">Viento:</span> {numero(a.viento_kmh)} km/h</span>
+        <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)} °C</span>
+        <span><Icon.drop /> <span className="solo-lector">Humedad:</span> {numero(a.humedad_pct)} %</span>
+        <span><Icon.cloudRain /> <span className="solo-lector">Lluvia:</span> {numero(a.precipitacion_mm)} mm</span>
+        <span><Icon.wind /> <span className="solo-lector">Viento:</span> {numero(a.viento_kmh)} km/h</span>
       </div>
     </div>
   );
@@ -284,16 +284,16 @@ const FOLLOW_TABS = [
 function FollowUp({ r }) {
   const [tab, setTab] = useState("hacer");
   return (
-    <div className="card followup fade-in">
+    <Pestanas className="card followup fade-in" activa={tab} onCambio={setTab}>
       <div className="followup-head">
         <h2>Siguientes pasos</h2>
-        <Tabs grupo="pasos" etiqueta="Siguientes pasos" opciones={FOLLOW_TABS} activa={tab} onCambio={setTab} />
+        <Tabs etiqueta="Siguientes pasos" opciones={FOLLOW_TABS} />
       </div>
       <div className="card-body">
-        <Panel grupo="pasos" id="hacer" activa={tab}>{tab === "hacer" && <Recomendacion muni={r.municipio.id} cultivo={r.cultivo.id} />}</Panel>
-        <Panel grupo="pasos" id="comparar" activa={tab}>{tab === "comparar" && <Comparativo r={r} />}</Panel>
+        <Panel id="hacer"><Recomendacion muni={r.municipio.id} cultivo={r.cultivo.id} /></Panel>
+        <Panel id="comparar"><Comparativo r={r} /></Panel>
       </div>
-    </div>
+    </Pestanas>
   );
 }
 
@@ -395,7 +395,7 @@ export default function PagePrediccion() {
 
           <div className="predict-grid">
             <form className="form-card" onSubmit={onSubmit}>
-              <h2><span className="icon-chip sm"><Icon.filter size={15} /></span> Tu consulta</h2>
+              <h2>Tu consulta</h2>
 
               <div className="form-row" ref={tourRefs.muni}>
                 <div className="form-row cols2" style={{ marginBottom: 0 }}>
@@ -459,9 +459,9 @@ export default function PagePrediccion() {
                   <div className="lupa"><Icon.search size={30} strokeWidth={1.6} /></div>
                   <h2 className="head">Tu resultado aparecerá aquí</h2>
                   <ul className="empty-list">
-                    <li><Icon.check size={14} /> Toneladas por hectárea que se esperan cosechar</li>
-                    <li><Icon.check size={14} /> Rango estimado y qué tan estable ha sido el cultivo</li>
-                    <li><Icon.check size={14} /> Los factores que más influyen y qué hacer</li>
+                    <li><Icon.check /> Toneladas por hectárea que se esperan cosechar</li>
+                    <li><Icon.check /> Rango estimado y qué tan estable ha sido el cultivo</li>
+                    <li><Icon.check /> Los factores que más influyen y qué hacer</li>
                   </ul>
                 </div>
               )}

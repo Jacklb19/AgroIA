@@ -1,10 +1,10 @@
-/* Orígenes que usan las páginas: fuentes de Google y tableros de Power BI. Todo lo demás se bloquea.
+/* Orígenes que usan las páginas: solo los tableros de Power BI. Todo lo demás se bloquea.
    Next incrusta scripts en cada página, por eso 'unsafe-inline'. */
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
   "img-src 'self' data:",
   "frame-src https://app.powerbi.com",
   "object-src 'none'",
