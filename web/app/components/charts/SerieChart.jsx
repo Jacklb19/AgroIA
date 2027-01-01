@@ -69,7 +69,7 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
         {data.map((r, i) => (
           <g key={i}>
             {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="#1a7a4a" stroke="white" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)} ${unidad}`}</title></circle>}
-            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="white" stroke="#6b7280" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo descartó`}</title></circle>}
+            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="white" stroke="#6b7280" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo no usó`}</title></circle>}
             {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="white" stroke="#d97706" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)} ${unidad}`}</title></circle>}
             {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="#1e4d7b" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
             {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="#1e4d7b" stroke="white" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y ${tHa(r.high)})`}</title></circle>}
@@ -78,12 +78,12 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
       </svg>
       <div className="chart-legend">
         <span><i className="lg-real" /> Real</span>
-        {hayDescartadas && <span><i className="lg-desc" /> Cifra que el modelo descartó</span>}
+        {hayDescartadas && <span><i className="lg-desc" /> Cifra que el modelo no usó</span>}
         {data.some((r) => r.backtest != null) && <span><i className="lg-back" /> Lo que el modelo habría predicho</span>}
         {idxF.length > 0 && <span><i className="lg-pron" /> Pronóstico y rango estimado</span>}
       </div>
       <TablaDatos titulo={`Rendimiento por año de ${titulo} (${unidad})`}
-        columnas={["Año", "Real", ...(hayDescartadas ? ["Descartada"] : []), "Lo que el modelo habría predicho", "Pronóstico", "Rango estimado"]}
+        columnas={["Año", "Real", ...(hayDescartadas ? ["Sin usar"] : []), "Lo que el modelo habría predicho", "Pronóstico", "Rango estimado"]}
         filas={data.map((r) => [
           r.anio, ...[r.real, ...(hayDescartadas ? [r.descartado] : []), r.backtest, r.pronostico].map(tHa),
           r.pronostico != null ? `${tHa(r.low)} a ${tHa(r.high)}` : "—",

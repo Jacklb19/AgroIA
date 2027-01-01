@@ -30,13 +30,17 @@ export function fechaDe(iso) {
 export const diaCorto = (iso) => `${Number(iso.slice(8, 10))} ${MESES[iso.slice(5, 7) - 1]}`;
 export const fechaCorta = (iso) => `${diaCorto(iso)} ${iso.slice(0, 4)}`;
 
-/* Por qué el modelo no usó una cifra publicada. Puede ser el rendimiento o una caída brusca del área; no se guarda cuál. */
-export const NO_USADA = "que el modelo no usó: el rendimiento o el área parecen un error de reporte";
+/* Por qué el modelo no usó una cifra publicada. Si es de después de la última cosecha con que se entrenó (`hasta`), todavía no la conoce.
+   Si no, la descartó por el rendimiento o por una caída brusca del área; no se guarda cuál. */
+export function noUsada(anio, hasta) {
+  if (hasta == null) return "que el modelo no usó";
+  return `que el modelo no usó: ${anio > hasta ? `se entrenó con cosechas hasta ${hasta}` : "el rendimiento o el área parecen un error de reporte"}`;
+}
 
-/* Aviso de que la EVA trae una cifra posterior a la referencia, que el modelo descartó; vacío si no la hay. */
-export function cifraDescartada(ultimo, anioReferencia) {
+/* Aviso de que la EVA trae una cifra posterior a la referencia, que el modelo no usó; vacío si no la hay. */
+export function cifraDescartada(ultimo, anioReferencia, hasta) {
   if (anioReferencia == null || !(ultimo?.anio > anioReferencia)) return "";
-  return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)} t/ha en ${ultimo.anio}, ${NO_USADA}.`;
+  return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)} t/ha en ${ultimo.anio}, ${noUsada(ultimo.anio, hasta)}.`;
 }
 
 /* Por qué el año que se muestra todavía es un pronóstico; vacío si no se sabe. */

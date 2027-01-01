@@ -7,7 +7,7 @@ import SerieChart from "./charts/SerieChart";
 import TourOverlay from "./TourOverlay";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { NO_USADA, cifraDescartada, entrenadoHasta, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
+import { cifraDescartada, entrenadoHasta, noUsada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Fallo, SectionHead, RiskBadge } from "./ui";
@@ -45,8 +45,8 @@ function ResultPanel({ r, modelo }) {
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
   const cambio = referencia > 0 ? (r.yhat / referencia - 1) * 100 : null;
   /* El error de cada cultivo se midió a un año. Un pronóstico que va a dos lo dice. */
-  const { metricas } = modelo ?? {}, aDos = r.anio - entrenadoHasta(modelo) > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
-  const descartada = cifraDescartada(r.ultimo_real, anioReferencia);
+  const { metricas } = modelo ?? {}, hasta = entrenadoHasta(modelo), aDos = r.anio - hasta > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
+  const descartada = cifraDescartada(r.ultimo_real, anioReferencia, hasta);
   const serie = [
     ...r.historia.map(({ anio, real, backtest }) =>
       (descartada && anio > anioReferencia ? { anio, descartado: real, backtest } : { anio, real, backtest })),
@@ -210,10 +210,11 @@ function Recomendacion({ muni, cultivo }) {
 }
 
 /* ── Comparar con la región ──────────────────────────────────────────── */
-function Comparativo({ r }) {
+function Comparativo({ r, hasta }) {
   const consulta = useConsulta(`/api/comparativo?muni=${r.municipio.id}&cultivo=${r.cultivo.id}&anio=${r.anio}`);
   const data = consulta.datos;
   const cultivo = r.cultivo.nombre.toLowerCase();
+  const razones = new Set(data?.filas.filter((f) => cifraDescartada(f.ultimo_real, f.referencia_anio)).map((f) => noUsada(f.ultimo_real.anio, hasta)));
   if (!data) return <Estado consulta={consulta} cargando="Buscando municipios para comparar…" fallo="No pudimos hacer la comparación." />;
   if (data.filas.length < 2) {
     return <p className="panel-empty">No hay otros municipios de {data.departamento ?? "este departamento"} con pronóstico de {cultivo} para {r.anio}.</p>;
@@ -249,7 +250,7 @@ function Comparativo({ r }) {
       </div>
       <p className="panel-foot">
         La referencia es el último rendimiento que aceptó el modelo en cada municipio.
-        {data.filas.some((f) => cifraDescartada(f.ultimo_real, f.referencia_anio)) && ` * La EVA trae una cifra más reciente ${NO_USADA}.`}
+        {[...razones].map((razon) => ` * La EVA trae una cifra más reciente ${razon}.`)}
         {" "}Las diferencias reflejan lo que cada municipio ha reportado en las Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>).</span>
       </p>
     </>
@@ -285,7 +286,7 @@ const FOLLOW_TABS = [
   { id: "comparar", label: "Comparar con la región", icon: Icon.barChart },
 ];
 
-function FollowUp({ r }) {
+function FollowUp({ r, hasta }) {
   const [tab, setTab] = useState("hacer");
   return (
     <div className="card followup fade-in">
@@ -295,7 +296,7 @@ function FollowUp({ r }) {
       </div>
       <div className="card-body">
         <Panel grupo="pasos" id="hacer" activa={tab}>{tab === "hacer" && <Recomendacion muni={r.municipio.id} cultivo={r.cultivo.id} />}</Panel>
-        <Panel grupo="pasos" id="comparar" activa={tab}>{tab === "comparar" && <Comparativo r={r} />}</Panel>
+        <Panel grupo="pasos" id="comparar" activa={tab}>{tab === "comparar" && <Comparativo r={r} hasta={hasta} />}</Panel>
       </div>
     </div>
   );
@@ -483,7 +484,7 @@ export default function PagePrediccion() {
             </div>
           </div>
 
-          {r && <FollowUp r={r} />}
+          {r && <FollowUp r={r} hasta={entrenadoHasta(modelo.datos)} />}
         </div>
       </section>
     </>

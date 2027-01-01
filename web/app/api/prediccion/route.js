@@ -75,7 +75,7 @@ export const POST = ruta("prediccion", async (request) => {
   const historia = (r.historia || []).map((h) => ({ anio: h.anio, real: redondear(h.real), backtest: redondear(h.backtest) }));
   const ultimo = historia.findLast((h) => h.real != null);
   const evidencia = evidenciaDe(r.version);
-  /* Lo que la EVA publica después de la referencia es un dato que el modelo descartó. */
+  /* Lo que la EVA publica después de la referencia es un dato que el modelo descartó o que salió después de entrenarlo. */
   const aceptada = historia.filter((h) => !(h.anio > guardado.referencia_anio && guardado.referencia_anio != null));
 
   return {

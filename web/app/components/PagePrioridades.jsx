@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import { cifraDescartada, entrenadoHasta, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
@@ -83,10 +83,10 @@ function Dato({ nombre, children }) {
   return <div><dt>{nombre}</dt><dd>{children}</dd></div>;
 }
 
-function Fila({ f }) {
+function Fila({ f, hasta }) {
   const { nivel, referencia_t_ha: referencia, referencia_anio: anioReferencia } = f.prioridad_revision;
   const estado = STATES[nivel];
-  const descartada = cifraDescartada(f.ultimo_real, anioReferencia);
+  const descartada = cifraDescartada(f.ultimo_real, anioReferencia, hasta);
   const destino = new URLSearchParams({ municipio: f.municipio.id, cultivo: f.cultivo.id, anio: f.anio });
   return (
     <li className={`prior-fila ${nivel}`}>
@@ -156,7 +156,7 @@ export default function PagePrioridades() {
       {filas?.length > 0 && (
         <>
           <ol className="prior-lista">
-            {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} />)}
+            {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} hasta={entrenadoHasta(modelo.datos)} />)}
           </ol>
           {faltanFilas && (limite < MAXIMO
             ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
