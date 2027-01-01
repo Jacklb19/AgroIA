@@ -367,7 +367,7 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
   for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
     assert.match(await texto(q, "#lista-sequia"), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
-    assert.match(await q.evaluar(() => document.querySelector("#p-anio").innerText), /El próximo \(2026\)/);
+    assert.match(await q.evaluar(() => document.querySelector("#p-anio").innerText), /El más cercano \(2026\)/);
     await revisar(q, `sequía a ${medidas.ancho} px`);
     await q.cerrar();
   }
@@ -594,10 +594,12 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   assert.equal(primeros, 10);
   await pulsar(p, ".ver-otros", "Ver los 15 precios");
   assert.equal((await porConfirmar())[1], 15);
+  await p.evaluar(() => document.querySelector("#inf-fecha").focus());
   await escribir(p, "[role=tabpanel]:not([hidden]) select", antes);
   await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
   assert.ok(hoy > antes);
   assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más inusuales");
+  assert.deepEqual(await p.evaluar(() => { const { id, value } = document.activeElement; return [id, value]; }), ["inf-fecha", antes], "al cambiar de fecha, el foco sigue en la lista");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
 
@@ -651,6 +653,15 @@ test("una dirección que no existe responde 404 con la página de Alpa, también
     await conDireccion(p, "/");
     await p.cerrar();
   }
+});
+
+test("si una página falla, lo dice en español y deja volver a intentar", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prioridades", { respuestas: { "/api/prioridades?limite=20": { fromDB: true, conteo: {}, filas: [{}] } } });
+  assert.match(await texto(p, "main"), /Esta página no se pudo mostrar[\s\S]*Volver a intentar\s+Ir al inicio$/);
+  await p.evaluar(() => { window.deAntes = true; });
+  await pulsar(p, "main button", "Volver a intentar");
+  assert.equal(await p.evaluar(() => window.deAntes ?? null), null, "se vuelve a cargar entera");
+  await p.cerrar();
 });
 
 test("el tablero se carga solo, en vertical si el teléfono lo está, y sin dirección dice que está en preparación", { skip: omitir }, async () => {
@@ -827,6 +838,12 @@ test("los precios mayoristas se buscan por producto o cultivo y empiezan con una
     ...Array.from({ length: 18 }, (_, i) => producto(`Producto ${i + 1}`, null)), producto("Hartón verde", "Plátano"), producto("Papa criolla", "Papa"),
   ];
   const mayoristas = { periodo: "Noviembre de 2026", ciudades: ["Ibagué", "Neiva", "Pasto"], productos };
+  /* Tres meses del índice: todavía no hay un año completo con el que comparar. */
+  const indice = [1, 2, 3].map((mes) => ({ anio: 2021, mes, fertilizantes: 100 + mes, agroquimicos: 100 }));
+  const corto = await abrir("datos", "/datos?vista=precios", { respuestas: { "/api/economia": { fromDB: true, indice, insumos: [], mayoristas } } });
+  assert.deepEqual(await corto.evaluar(() => [...document.querySelectorAll(".kpi .l")].map((e) => e.innerText)), ["Índice de fertilizantes en marzo de 2021"]);
+  await revisar(corto, "un índice sin ningún año completo");
+  await corto.cerrar();
   const p = await abrir("datos", "/datos", { respuestas: { "/api/economia": { fromDB: true, indice: [], insumos: [], mayoristas } } });
   await pulsar(p, "[role=tab]", "Precios");
   const filas = () => p.evaluar(() => [...document.querySelectorAll("[aria-label='Tabla de precios mayoristas'] tbody th")].map((x) => x.innerText));

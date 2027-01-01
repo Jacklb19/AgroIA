@@ -172,7 +172,7 @@ export default function PreciosInsumos() {
                   <div className="l">Ese mes frente al promedio de {resumen.base.anio}</div>
                 </div>
               )}
-              {resumen.pico !== resumen.base && (
+              {resumen.base && resumen.pico !== resumen.base && (
                 <div className="kpi">
                   <div className="v">{cambio(resumen.pico.v, resumen.base.v)}</div>
                   <div className="l">Promedio de {resumen.pico.anio}, el año más caro, frente al de {resumen.base.anio}</div>

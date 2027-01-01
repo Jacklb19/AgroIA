@@ -43,7 +43,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 Alpa · Equipo SUMAK · Universidad Cooperativa de Colombia</span>
+          <span>© Alpa · Equipo SUMAK · Universidad Cooperativa de Colombia</span>
           <span>Hecho con datos abiertos</span>
         </div>
       </div>
