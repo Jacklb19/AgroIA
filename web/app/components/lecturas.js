@@ -104,8 +104,11 @@ const aDosAnios = (metricas) => grupo("Todas, a dos años", metricas?.a_dos_anio
 export const comparacion = (metricas) =>
   [aUnAnio(metricas), grupo("Solo las cifras que cambiaron", metricas?.actualizadas), aDosAnios(metricas)].filter(Boolean);
 
-/* La última cosecha que conoció el modelo. No siempre es la última oficial: la EVA puede cargarse antes de volver a entrenar. */
-export const entrenadoHasta = (modelo) => modelo?.metricas?.anios_datos?.[1] ?? modelo?.anio_oficial;
+/* La última cosecha con que se entrenó el modelo, si su versión la guardó. No siempre es la última oficial: la EVA puede cargarse antes de
+   volver a entrenar. */
+export const ultimaCosecha = (modelo) => modelo?.metricas?.anios_datos?.[1];
+/* Para contar a cuántos años va un pronóstico: si no se guardó, se cuenta desde la última oficial. */
+export const entrenadoHasta = (modelo) => ultimaCosecha(modelo) ?? modelo?.anio_oficial;
 
 /* Lo medido con la misma anticipación que el año que se muestra. El de 2027 se hizo con cosechas hasta 2025 y se juzga con las pruebas a dos
    años, donde el modelo falla más. Si va a uno, o la versión no guardó esas pruebas, con las de un año. `conCambio` son los aciertos del

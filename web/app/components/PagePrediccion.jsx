@@ -8,7 +8,7 @@ import TourOverlay from "./TourOverlay";
 import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { cifraDescartada, entrenadoHasta, noUsada, numero, plural, porQueAnio, sinPronostico, sinPunto, supuestosEscenarios } from "./lecturas";
+import { cifraDescartada, entrenadoHasta, noUsada, numero, plural, porQueAnio, sinPronostico, sinPunto, supuestosEscenarios, ultimaCosecha } from "./lecturas";
 import Selector from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
@@ -45,8 +45,8 @@ function ResultPanel({ r, modelo }) {
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
   const cambio = referencia > 0 ? (r.yhat / referencia - 1) * 100 : null;
   /* El error de cada cultivo se midió a un año. Un pronóstico que va a dos lo dice. */
-  const { metricas } = modelo ?? {}, hasta = entrenadoHasta(modelo), aDos = r.anio - hasta > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
-  const descartada = cifraDescartada(r.ultimo_real, anioReferencia, hasta);
+  const { metricas } = modelo ?? {}, aDos = r.anio - entrenadoHasta(modelo) > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
+  const descartada = cifraDescartada(r.ultimo_real, anioReferencia, ultimaCosecha(modelo));
   const serie = [
     ...r.historia.map(({ anio, real, backtest }) =>
       (descartada && anio > anioReferencia ? { anio, descartado: real, backtest } : { anio, real, backtest })),
@@ -212,7 +212,9 @@ function Comparativo({ r, hasta }) {
   const consulta = useConsulta(`/api/comparativo?muni=${r.municipio.id}&cultivo=${r.cultivo.id}&anio=${r.anio}`);
   const data = consulta.datos;
   const cultivo = r.cultivo.nombre.toLowerCase();
-  const razones = new Set(data?.filas.filter((f) => cifraDescartada(f.ultimo_real, f.referencia_anio)).map((f) => noUsada(f.ultimo_real.anio, hasta)));
+  /* Por qué el modelo no usó la última cifra de un municipio. Cada motivo lleva su marca: * y **. */
+  const motivo = (f) => cifraDescartada(f.ultimo_real, f.referencia_anio) && noUsada(f.ultimo_real.anio, hasta);
+  const motivos = [...new Set(data?.filas.map(motivo).filter(Boolean))], marca = (m) => "*".repeat(motivos.indexOf(m) + 1);
   if (!data) return <Estado consulta={consulta} cargando="Buscando municipios para comparar…" fallo="No pudimos hacer la comparación." />;
   if (data.filas.length < 2) {
     return <p className="panel-empty">No hay otros municipios de {data.departamento ?? "este departamento"} con pronóstico de {cultivo} para {r.anio}.</p>;
@@ -239,7 +241,7 @@ function Comparativo({ r, hasta }) {
                 <td role="cell" className="num" data-th="Esperado">{tHa(f.rendimiento)}&nbsp;<span className="muted">t/ha</span></td>
                 <td role="cell" className={`num doble ${f.cambio_pct == null ? "" : f.cambio_pct >= 0 ? "pos" : "neg"}`} data-th="Frente a su referencia">
                   {f.cambio_pct == null ? "—" : `${signed(f.cambio_pct)}\u00a0%`}
-                  {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)}&nbsp;t/ha en {f.referencia_anio}{cifraDescartada(f.ultimo_real, f.referencia_anio) && "*"}</small>}
+                  {f.referencia_anio != null && <small>{tHa(f.referencia_t_ha)}&nbsp;t/ha en {f.referencia_anio}{marca(motivo(f))}</small>}
                 </td>
               </tr>
             ))}
@@ -248,7 +250,7 @@ function Comparativo({ r, hasta }) {
       </div>
       <p className="panel-foot">
         La referencia es el último rendimiento que aceptó el modelo en cada municipio.
-        {[...razones].map((razon) => ` * La EVA trae una cifra más reciente ${razon}.`)}
+        {motivos.map((m) => ` ${marca(m)} La EVA trae una cifra más reciente ${m}.`)}
         {" "}Las diferencias reflejan lo que cada municipio ha reportado en las Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>).</span>
       </p>
     </>
@@ -507,7 +509,7 @@ export default function PagePrediccion() {
             </div>
           </div>
 
-          {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><FollowUp key={claveDe(hoja)} r={hoja} hasta={entrenadoHasta(modelo.datos)} /></div>}
+          {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><FollowUp key={claveDe(hoja)} r={hoja} hasta={ultimaCosecha(modelo.datos)} /></div>}
         </div>
       </section>
     </>
