@@ -39,7 +39,7 @@ const VARIAB = {
 const VARIAB_RIESGO = { BAJO: "bajo", MEDIO: "medio", ALTO: "alto" };
 
 /* ── Resultado ───────────────────────────────────────────────────────── */
-function ResultPanel({ r, modelo, alCambiar }) {
+function ResultPanel({ r, modelo, otros, alElegir }) {
   const v = r.variabilidad ? VARIAB[r.variabilidad.nivel] : null;
   const cultivo = r.cultivo.nombre.toLowerCase(), { foto } = cultivoVisual(r.cultivo.nombre);
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
@@ -62,7 +62,7 @@ function ResultPanel({ r, modelo, alCambiar }) {
           <div className="sub">{r.municipio.nombre}, {r.municipio.departamento}&nbsp;· <span className="junto">cosecha {r.anio}</span></div>
         </div>
         {v && <RiskBadge nivel={VARIAB_RIESGO[r.variabilidad.nivel]} label={v.label} />}
-        {alCambiar && <button type="button" className="btn-link otro-cultivo" onClick={alCambiar}>Ver otro cultivo <Icon.chevron size={18} /></button>}
+        {otros.length > 0 && <Selector id="otro-cultivo" clase="otro-cultivo" etiqueta="Ver otro cultivo" oculta guia="Ver otro cultivo" opciones={otros} onCambio={alElegir} />}
       </div>
 
       <div className="result-main">
@@ -387,6 +387,9 @@ export default function PagePrediccion() {
   }, []);
   const esperando = Boolean(enviada || comprobando || aMedias);
   const viejo = !pronostico.datos && (esperando || cambiada) ? ultimo.current : null, hoja = r ?? viejo;
+  /* Si se vuelve a elegir lo que ya estaba, no hay nada que consultar: se deshace el cambio. */
+  const deshecho = Boolean(cambiada && !completa && viejo && cultivo && claveDe(viejo) === claveDe({ municipio: muni, cultivo, anio }));
+  useEffect(() => { if (deshecho) window.history.back(); }, [deshecho]);
   const caidas = [lista, modelo].filter((c) => c.error);
 
   const tourRefs = {
@@ -412,15 +415,22 @@ export default function PagePrediccion() {
     pronostico.reintentar();     // aunque la consulta sea la misma, se pide de nuevo
   };
 
-  /* En pantallas angostas el resultado queda debajo del formulario; de ahí se vuelve a la lista de cultivos, ya abierta. */
+  const opciones = cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).mini }]);
+
+  /* En pantallas angostas el resultado queda debajo del formulario. De ahí se pasa a otro cultivo del mismo municipio sin volver a él, y como
+     la tarjeta que llega es nueva, se le devuelve el foco a su lista. */
+  const desdeElResultado = useRef(false);
   useEffect(() => {
-    if ((pronostico.datos || pronostico.error) && window.innerWidth <= 900) tourRefs.result.current.scrollIntoView();
+    if (!pronostico.datos && !pronostico.error) return;
+    if (window.innerWidth <= 900) tourRefs.result.current.scrollIntoView();
+    if (desdeElResultado.current) document.getElementById("otro-cultivo")?.focus({ preventScroll: true });
+    desdeElResultado.current = false;
   }, [pronostico.datos, pronostico.error]);
-  const verOtroCultivo = () => {
-    const lista = document.getElementById("f-cultivo");
-    lista.scrollIntoView({ block: "center", behavior: "instant" });
-    lista.focus({ preventScroll: true });
-    lista.click();
+  const verOtro = (id) => {
+    setAviso("");
+    setCambiada(false);
+    desdeElResultado.current = true;
+    ponerDireccion({ municipio: r.municipio.id, cultivo: id, anio: r.anio }, "pushState");
   };
 
   return (
@@ -459,7 +469,7 @@ export default function PagePrediccion() {
               <div className="form-row cols2 cultivo-y-anio">
                 <div className="field" ref={tourRefs.cultivo}>
                   <Selector id="f-cultivo" etiqueta="Cultivo" guia={!muni || catalogo.error ? "—" : catalogo.datos ? "Sin cultivos con datos" : "Cargando cultivos…"} valor={cultivo?.id} disabled={!cultivo}
-                    opciones={cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).mini }])} onCambio={(id) => elegir({ cultivo: id })} />
+                    opciones={opciones} onCambio={(id) => elegir({ cultivo: id })} />
                 </div>
                 <div className="field" ref={tourRefs.anio}>
                   <Selector id="f-anio" etiqueta="Año" guia="—" valor={anio} disabled={!anio} opciones={anios.map((a) => [a, a])} onCambio={(a) => elegir({ anio: a })} />
@@ -485,7 +495,7 @@ export default function PagePrediccion() {
                 {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${tHa(r.yhat)}\u00a0toneladas por hectárea en ${r.anio}.`}
               </p>
               {viejo && (
-                <div className="result-aviso">
+                <div className="result-aviso" data-encima={(esperando && !cambiada && !pronostico.error) || undefined}>
                   {pronostico.error
                     ? <Fallo reintentar={pronostico.reintentar}>No pudimos obtener el pronóstico. {pronostico.error}</Fallo>
                     : (
@@ -518,7 +528,7 @@ export default function PagePrediccion() {
                   <p className="sub">{pronostico.datos.motivo} Prueba con otro cultivo o año.</p>
                 </div>
               )}
-              {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><ResultPanel key={claveDe(hoja)} r={hoja} modelo={modelo.datos} alCambiar={cultivos.length > 1 ? verOtroCultivo : null} /></div>}
+              {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><ResultPanel key={claveDe(hoja)} r={hoja} modelo={modelo.datos} otros={opciones.filter(([id]) => id !== hoja.cultivo.id)} alElegir={verOtro} /></div>}
             </div>
           </div>
 

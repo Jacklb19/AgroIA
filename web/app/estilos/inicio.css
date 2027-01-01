@@ -23,7 +23,6 @@
 .portada[data-departamento] > .marco { grid-template-columns: var(--lado) minmax(0, 1fr) var(--lado); grid-template-rows: auto 1fr auto; grid-template-areas: "texto . orden" "izquierda . derecha" "panel panel mandos"; row-gap: var(--espacio-4); padding-top: clamp(12px, 2.2svh, 28px); }
 /* Con un enlace a un departamento (layout.js) no se alcanza a ver la portada del país. Si el código tarda en llegar, aparece igual. */
 [data-directo] .portada > .marco > * { animation: aguarda 0s var(--tiempo-4) backwards; }
-@keyframes aguarda { from { visibility: hidden; } }
 /* El espacio libre alrededor de los textos deja pasar el puntero: el mapa queda debajo. */
 .portada > .marco > :not(.mapa3d) { z-index: var(--capa-sobre); pointer-events: none; }
 .portada > .marco > :not(.mapa3d) :is(h1, h2, p, a, button, label, li, [role=group], .tabs, .segmentos, .stack-legend, .notice-bar, .municipio-elegido) { pointer-events: auto; }

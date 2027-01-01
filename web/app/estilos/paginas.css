@@ -54,7 +54,7 @@
 .weather-vals span { display: inline-flex; align-items: center; gap: var(--espacio-1); }
 @container (max-width: 365px) { .weather-vals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.result-card { min-height: 500px; }
+.result-card { position: relative; min-height: 500px; }
 .result-card:has(.result-filled) { padding: 0; background: none; }
 .result-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 440px; padding: var(--espacio-5); color: var(--tinta-suave); text-align: center; }
 .lupa { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: var(--espacio-4); border-radius: var(--redondeo-total); background: var(--panel); color: var(--campo); }
@@ -71,7 +71,12 @@
 .result-head > div { flex: 1; min-width: 0; }
 .result-head h2 { font-size: var(--letra-subtitulo); }
 .result-head .sub { margin-top: var(--espacio-1); color: var(--tinta-suave); font-size: var(--letra-dato); }
-.otro-cultivo { display: none; }
+/* Solo en pantallas angostas: en las demás el formulario está al lado. */
+.selector.otro-cultivo { display: none; flex: none; margin-left: auto; }
+.selector.otro-cultivo .selector-boton { gap: var(--espacio-2); height: var(--toque); padding: 0; background: none; box-shadow: none; color: var(--aviso); font-weight: var(--peso-fuerte); }
+.selector.otro-cultivo .selector-boton:hover .selector-valor { text-decoration: underline; text-underline-offset: 4px; }
+/* De un pronóstico a otro la tarjeta no se mueve: el aviso va encima y solo sale si la respuesta tarda. */
+.result-aviso[data-encima] { position: absolute; z-index: var(--capa-sobre); inset: var(--espacio-4) var(--espacio-4) auto; animation: aguarda 0s var(--tiempo-3) backwards; }
 .result-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-4) var(--espacio-6); padding-bottom: var(--espacio-5); }
 .result-main > div { flex: 1 1 230px; min-width: 0; }
 .result-main > .ci-block { flex: 2 1 300px; }
@@ -448,7 +453,7 @@
   .model-grid, .lluvia-grid { gap: var(--espacio-6); }
   .prior-filtros, .var-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .result-card { min-height: 0; }
-  .otro-cultivo { display: inline-flex; min-height: var(--toque); margin-left: auto; }
+  .selector.otro-cultivo { display: grid; }
   .result-empty { min-height: 280px; }
   .chat-sidebar { position: static; order: 2; }
   .chat-sidebar-card:first-child { display: none; }

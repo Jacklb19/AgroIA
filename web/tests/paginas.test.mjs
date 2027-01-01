@@ -96,8 +96,8 @@ const escribir = async (p, selector, valor) => {
   }, selector, valor);
   await p.reposo();
 };
-/* Un clic de verdad en el primer elemento a la vista que empieza por `nombre`, cuando ya terminó de moverse. */
-const tocar = async (p, selector, nombre = "") => {
+/* Un clic de verdad, o un toque con el dedo, en el primer elemento a la vista que empieza por `nombre`, cuando ya terminó de moverse. */
+const tocar = async (p, selector, nombre = "", { dedo = false } = {}) => {
   const { x, y } = await p.evaluar(async (s, n) => {
     const cuadro = () => new Promise((r) => requestAnimationFrame(r));
     const halla = () => [...document.querySelectorAll(s)].find((e) => e.checkVisibility() && e.innerText.replaceAll("\u00a0", " ").startsWith(n));
@@ -110,8 +110,13 @@ const tocar = async (p, selector, nombre = "") => {
       for (let i = 0; i < 4; i++) await cuadro();
     }
   }, selector, corriente(nombre));
-  await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-  for (const type of ["mousePressed", "mouseReleased"]) await p.cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  if (dedo) {
+    await p.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+    for (const [type, touchPoints] of [["touchStart", [{ x, y }]], ["touchEnd", []]]) await p.cdp("Input.dispatchTouchEvent", { type, touchPoints });
+  } else {
+    await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    for (const type of ["mousePressed", "mouseReleased"]) await p.cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  }
   await p.reposo();
 };
 /* Las listas desplegables: elegir una opción por lo que se lee en ella, cuál está elegida y cuáles hay. */
@@ -2066,19 +2071,55 @@ test("la consulta no se va de la vista si crece mientras acompaña al pronóstic
   await p.cerrar();
 });
 
-test("en el teléfono, del pronóstico se llega a los otros cultivos sin buscar el formulario", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 390, alto: 844 });
-  await tocar(p, ".otro-cultivo");
-  const { abierta, aLaVista, otro } = await p.evaluar(() => {
-    const opciones = [...document.querySelectorAll("[role=option]")].filter((e) => e.checkVisibility()), caja = document.querySelector("#f-cultivo").getBoundingClientRect();
-    return { abierta: document.querySelector("#f-cultivo").getAttribute("aria-expanded"), aLaVista: caja.top > 0 && caja.bottom < innerHeight, otro: opciones.find((e) => !e.innerText.startsWith("Maíz")).innerText };
+test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al formulario", { skip: omitir }, async () => {
+  /* Con más de ocho cultivos la lista trae buscador: si al abrirla con el dedo el cursor cayera en él, saldría el teclado. */
+  const reales = await fetch(`${web.datos.url}/api/cultivos?muni=73268`).then((r) => r.json());
+  const muchos = [...reales, ...Array.from({ length: 9 }, (_, i) => ({ ...reales[0], id: 900 + i, nombre: `Otro más ${i}` }))];
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 390, alto: 844, respuestas: { "/api/cultivos?muni=73268": muchos } });
+  await tocar(p, "#otro-cultivo", "", { dedo: true });
+  const { abierta, buscador, escribiendo, opciones } = await p.evaluar(() => {
+    const visibles = (s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility());
+    return { abierta: document.querySelector("#otro-cultivo").getAttribute("aria-expanded"), buscador: visibles(".selector-buscar input").length, escribiendo: document.activeElement.tagName === "INPUT",
+      opciones: visibles("[role=option]").map((e) => e.innerText) };
   });
-  assert.deepEqual([abierta, aLaVista], ["true", true]);
-  await tocar(p, "[role=option]", otro);
-  assert.equal(await elegida(p, "#f-cultivo"), otro);
+  assert.deepEqual([abierta, buscador, escribiendo, opciones.includes("Maíz"), opciones.length], ["true", 1, false, false, muchos.length - 1]);
+
+  /* La tarjeta no se mueve mientras llega el otro, y el aviso solo sale si tarda. */
+  const otro = reales.find((c) => c.nombre !== "Maíz");
+  await p.evaluar(() => {
+    const original = window.fetch, arriba = () => Math.round(document.querySelector(".hoja").getBoundingClientRect().top + window.scrollY);
+    const inicial = arriba();
+    window.espera = [];
+    window.fetch = async (url, ...resto) => {
+      if (url !== "/api/prediccion" || window.espera.length) return original(url, ...resto);      // solo tarda la primera
+      for (const ms of [300, 1200]) {
+        await new Promise((r) => setTimeout(r, ms));
+        window.espera.push([arriba() - inicial, document.querySelector(".hoja").matches("[data-vieja]"), document.querySelector(".result-aviso").checkVisibility({ visibilityProperty: true })]);
+      }
+      return original(url, ...resto);
+    };
+  });
+  await tocar(p, "[role=option]", otro.nombre, { dedo: true });
+  assert.deepEqual(await p.evaluar(async () => {
+    for (let i = 0; i < 100 && window.espera.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+    return window.espera;
+  }), [[0, true, false], [0, true, true]]);
+  await p.reposo();
+  await conDireccion(p, `/prediccion?municipio=73268&cultivo=${otro.id}&anio=2026`);
+  const mirar = async () => [await texto(p, ".result-head h2"), await elegida(p, "#f-cultivo"), await texto(p, ".result-aviso"), await p.evaluar(() => document.activeElement.id)];
+  assert.deepEqual(await mirar(), [otro.nombre, otro.nombre, null, "otro-cultivo"], "el formulario dice lo mismo y el foco sigue en la lista");
+  await p.evaluar(() => history.back());
+  await p.reposo();
+  assert.deepEqual((await mirar()).slice(0, 3), ["Maíz", "Maíz", null], "«atrás» vuelve al anterior");
   await p.cerrar();
   const q = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 900 });
-  assert.equal(await q.evaluar(() => document.querySelector(".otro-cultivo").checkVisibility()), false, "al lado del formulario no hace falta");
+  assert.equal(await q.evaluar(() => document.querySelector("#otro-cultivo").checkVisibility()), false, "al lado del formulario no hace falta");
+  /* Si se cambia de cultivo y se vuelve al que estaba, el pronóstico deja de verse como viejo sin consultarlo otra vez. */
+  await elegir(q, "#f-cultivo", otro.nombre);
+  assert.match(await texto(q, ".result-aviso"), /^Cambiaste la consulta/);
+  await elegir(q, "#f-cultivo", "Maíz");
+  await conDireccion(q, "/prediccion?municipio=73268&cultivo=1&anio=2026");
+  assert.deepEqual([await texto(q, ".result-aviso"), await q.evaluar(() => document.querySelectorAll("[data-vieja]").length)], [null, 0]);
   await q.cerrar();
 });
 
