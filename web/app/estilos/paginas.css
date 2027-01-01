@@ -39,7 +39,10 @@
 .form-card h2 { margin-bottom: var(--espacio-5); font-size: var(--letra-entrada); }
 .form-row { margin-bottom: var(--espacio-5); }
 .form-row.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--espacio-4); }
+.form-row.cultivo-y-anio { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
 .btn-tour-start { margin-top: var(--espacio-3); }
+.hoja { transition: opacity var(--tiempo-2), filter var(--tiempo-2); }
+.hoja[data-vieja] { opacity: 0.46; filter: saturate(0.3); }      /* el resultado de la consulta anterior, mientras llega el nuevo */
 .weather-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3); margin-top: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--redondeo-2); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-noche); color: var(--claro); font-size: var(--letra-dato); line-height: var(--renglon-corto); }
 .weather-place { display: flex; flex-direction: column; }
 .weather-vals { display: flex; flex-wrap: wrap; gap: var(--espacio-3); margin-left: auto; }
@@ -407,7 +410,7 @@
   .prior-datos > :last-child { grid-column: 1 / -1; }
   .prior-fila .link-arrow { grid-column: 1; grid-row: auto; }
   .form-card, .result-card, .result-filled, .precio-hoy, .tablero { padding: var(--espacio-4); }
-  .form-row.cols2, .metrics-3, .kpi-row, .scen-row, .process, .var-grid, .limits-list, .piezas, .razones, .idea-groups, .tablero-paginas, .inactivo .chat-sidebar { grid-template-columns: minmax(0, 1fr); }
+  .form-row.cols2:not(.cultivo-y-anio), .metrics-3, .kpi-row, .scen-row, .process, .var-grid, .limits-list, .piezas, .razones, .idea-groups, .tablero-paginas, .inactivo .chat-sidebar { grid-template-columns: minmax(0, 1fr); }
   .result-head { flex-wrap: wrap; gap: var(--espacio-3); }
   .result-head > div { flex-basis: calc(100% - 64px - var(--espacio-3)); }
   .result-head > img { width: 64px; height: 64px; }

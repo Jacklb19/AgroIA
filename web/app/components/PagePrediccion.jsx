@@ -253,7 +253,7 @@ function Comparativo({ r }) {
 }
 
 /* ── Clima en vivo (Open-Meteo) ──────────────────────────────────────── */
-function ClimaActual({ id }) {
+function ClimaActual({ id, municipio }) {
   const { datos, error } = useConsulta(id && `/api/clima/actual?id=${id}`);
   const a = datos?.actual;
   if (!a) return <p className="field-hint">{error || datos ? "El clima de hoy no está disponible en este momento." : "Consultando el clima de hoy…"}</p>;
@@ -262,7 +262,7 @@ function ClimaActual({ id }) {
     <div className="weather-now">
       <Sky size={20} />
       <div className="weather-place">
-        <strong>Clima ahora</strong>
+        <strong>Clima ahora en {municipio}</strong>
         <span>Open-Meteo · en vivo</span>
       </div>
       <div className="weather-vals">
@@ -299,6 +299,7 @@ function FollowUp({ r }) {
 
 /* ── Página ──────────────────────────────────────────────────────────── */
 const CAMPOS = ["municipio", "cultivo", "anio"];
+const claveDe = ({ municipio, cultivo, anio }) => [municipio.id, cultivo.id, anio].join();
 const RECORDAR = { recordar: true };
 
 /* La consulta vive en la dirección (?municipio=&cultivo=&anio=): recargarla o compartirla muestra el mismo pronóstico, y
@@ -345,6 +346,19 @@ export default function PagePrediccion() {
 
   const pronostico = useConsulta(enviada && "/api/prediccion", enviada);
   const r = pronostico.datos?.sin_datos ? null : pronostico.datos;
+
+  /* Al cambiar la consulta, el último resultado sigue a la vista, apagado y con un aviso, hasta que llega el nuevo: si desapareciera, la
+     página daría un salto. */
+  const ultimo = useRef(null);
+  const [cambiada, setCambiada] = useState(false);
+  useEffect(() => { if (r) ultimo.current = r; }, [r]);
+  useEffect(() => {
+    const alVolver = () => setCambiada(false);
+    window.addEventListener("popstate", alVolver);
+    return () => window.removeEventListener("popstate", alVolver);
+  }, []);
+  const esperando = Boolean(enviada || comprobando);
+  const viejo = !pronostico.datos && (esperando || cambiada) ? ultimo.current : null, hoja = r ?? viejo;
   const caidas = [lista, modelo].filter((c) => c.error);
 
   const tourRefs = {
@@ -356,6 +370,7 @@ export default function PagePrediccion() {
      nueva ocupa la entrada del formulario sin consultar: «atrás» va de un pronóstico al anterior. */
   const elegir = (cambio) => {
     setAviso("");
+    if (r) setCambiada(true);
     setBorrador({ ...eleccion, ...cambio });
     if (completa) ponerDireccion({}, "pushState");
     else ponerDireccion();
@@ -394,39 +409,29 @@ export default function PagePrediccion() {
           {aviso && !completa && <AvisoEnlace>{aviso}</AvisoEnlace>}
 
           <div className="predict-grid">
-            <form className="form-card" onSubmit={onSubmit}>
+            <form id="consulta" className="form-card" onSubmit={onSubmit}>
               <h2>Tu consulta</h2>
 
-              <div className="form-row" ref={tourRefs.muni}>
-                <div className="form-row cols2" style={{ marginBottom: 0 }}>
-                  <div className="field">
-                    <Selector id="f-depto" etiqueta="Departamento" guia={lista.error ? "No disponible" : lista.datos ? "Sin municipios" : "Cargando…"} valor={muni?.departamento} disabled={!muni}
-                      opciones={deptos.map((d) => [d, d])} onCambio={(d) => elegir({ municipio: municipios.find((m) => m.departamento === d).id })} />
-                  </div>
-                  <div className="field">
-                    <Selector id="f-muni" etiqueta="Municipio" guia="—" valor={muni?.id} disabled={!muni} onCambio={(id) => elegir({ municipio: id })}
-                      opciones={municipios.filter((m) => m.departamento === muni?.departamento).map((m) => [m.id, m.nombre])} />
-                  </div>
-                </div>
-                {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
-                {muni && <ClimaActual id={muni.id} />}
-              </div>
-
-              <div className="form-row" ref={tourRefs.cultivo}>
+              <div className="form-row cols2" ref={tourRefs.muni}>
                 <div className="field">
+                  <Selector id="f-depto" etiqueta="Departamento" guia={lista.error ? "No disponible" : lista.datos ? "Sin municipios" : "Cargando…"} valor={muni?.departamento} disabled={!muni}
+                    opciones={deptos.map((d) => [d, d])} onCambio={(d) => elegir({ municipio: municipios.find((m) => m.departamento === d).id })} />
+                </div>
+                <div className="field">
+                  <Selector id="f-muni" etiqueta="Municipio" guia="—" valor={muni?.id} disabled={!muni} onCambio={(id) => elegir({ municipio: id })}
+                    opciones={municipios.filter((m) => m.departamento === muni?.departamento).map((m) => [m.id, m.nombre])} />
+                </div>
+              </div>
+              <div className="form-row cols2 cultivo-y-anio">
+                <div className="field" ref={tourRefs.cultivo}>
                   <Selector id="f-cultivo" etiqueta="Cultivo" guia={!muni || catalogo.error ? "—" : catalogo.datos ? "Sin cultivos con datos" : "Cargando cultivos…"} valor={cultivo?.id} disabled={!cultivo}
                     opciones={cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).foto }])} onCambio={(id) => elegir({ cultivo: id })} />
-                  {cultivo && <p className="field-hint">{plural(cultivos.length, "cultivo", "cultivos")} con pronóstico en {muni.nombre}.</p>}
-                  {catalogo.error && <Fallo reintentar={catalogo.reintentar}>No pudimos cargar los cultivos. {catalogo.error}</Fallo>}
+                </div>
+                <div className="field" ref={tourRefs.anio}>
+                  <Selector id="f-anio" etiqueta="Año" guia="—" valor={anio} disabled={!anio} opciones={anios.map((a) => [a, a])} onCambio={(a) => elegir({ anio: a })} />
                 </div>
               </div>
-
-              <div className="form-row" ref={tourRefs.anio}>
-                <div className="field">
-                  <Selector id="f-anio" etiqueta="¿Qué año quieres consultar?" guia="—" valor={anio} disabled={!anio} opciones={anios.map((a) => [a, a])} onCambio={(a) => elegir({ anio: a })} />
-                  {porQueAnio(modelo.datos) && <p className="field-hint">{porQueAnio(modelo.datos)}</p>}
-                </div>
-              </div>
+              {catalogo.error && <Fallo reintentar={catalogo.reintentar}>No pudimos cargar los cultivos. {catalogo.error}</Fallo>}
 
               <button ref={tourRefs.submit} type="submit" className="btn-block" disabled={!cultivo || !anio}>
                 Ver pronóstico <Icon.arrow className="arrow" />
@@ -434,13 +439,31 @@ export default function PagePrediccion() {
               <button type="button" className="btn-tour-start" onClick={() => setTourActive(true)}>
                 <Icon.play /> Ver guía paso a paso
               </button>
+
+              {muni && <ClimaActual id={muni.id} municipio={muni.nombre} />}
+              <p className="field-hint">
+                {cultivo && `${plural(cultivos.length, "cultivo", "cultivos")} con pronóstico en ${muni.nombre}.`} {porQueAnio(modelo.datos)} {sinPronostico(cobertura.datos)}
+              </p>
             </form>
 
             <div className="result-card" ref={tourRefs.result}>
               <p className="solo-lector" role="status">
                 {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${tHa(r.yhat)} toneladas por hectárea en ${r.anio}.`}
               </p>
-              {!enviada && !comprobando && (
+              {viejo && (
+                <div className="result-aviso">
+                  {pronostico.error
+                    ? <Fallo reintentar={pronostico.reintentar}>No pudimos obtener el pronóstico. {pronostico.error}</Fallo>
+                    : (
+                      <div className="notice-bar info">
+                        <Icon.info size={16} />
+                        <span role="status">{esperando ? "Consultando el pronóstico…" : `Cambiaste la consulta. Este resultado es de ${viejo.cultivo.nombre.toLowerCase()} en ${viejo.municipio.nombre}, ${viejo.anio}.`}</span>
+                        {!esperando && <button type="submit" form="consulta" className="btn-link">Ver el nuevo <Icon.arrow className="arrow" /></button>}
+                      </div>
+                    )}
+                </div>
+              )}
+              {!esperando && !viejo && (
                 <div className="result-empty">
                   <div className="lupa"><Icon.search size={30} strokeWidth={1.6} /></div>
                   <h2 className="head">Tu resultado aparecerá aquí</h2>
@@ -451,7 +474,7 @@ export default function PagePrediccion() {
                   </ul>
                 </div>
               )}
-              {(enviada || comprobando) && !pronostico.datos && (
+              {esperando && !pronostico.datos && !viejo && (
                 <Estado consulta={pronostico} cargando="Consultando el pronóstico…" fallo="No pudimos obtener el pronóstico." />
               )}
               {pronostico.datos?.sin_datos && (
@@ -461,11 +484,11 @@ export default function PagePrediccion() {
                   <p className="sub">{pronostico.datos.motivo} Prueba con otro cultivo o año.</p>
                 </div>
               )}
-              {r && <ResultPanel r={r} modelo={modelo.datos} />}
+              {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><ResultPanel key={claveDe(hoja)} r={hoja} modelo={modelo.datos} /></div>}
             </div>
           </div>
 
-          {r && <FollowUp r={r} />}
+          {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><FollowUp key={claveDe(hoja)} r={hoja} /></div>}
         </div>
       </section>
     </>
