@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-PASOS, ALTO = 3, 900        # pasos de una foto a la siguiente y alto de cada fotograma
+PASOS, ALTO = 3, 660        # pasos de una foto a la siguiente y alto de cada fotograma
 origen, destino = Path(__file__).parent / "fotos", Path(__file__).parents[2] / "web/public/mazorca"
 
 

@@ -1,8 +1,9 @@
-"""Maqueta 3D del relieve de Colombia para Inicio. Corre dentro de Blender, sin ventana:
+"""Relieve de Colombia para el vuelo y el cierre de Inicio, con las mismas alturas, colores y luz del mapa 3D de la portada, que sale de
+`mapa3d.py`. Corre dentro de Blender, sin ventana, después de `preparar.py`:
 
     blender -b --factory-startup -P arte/relieve/maqueta.py -- <toma> <carpeta de salida> [cuadros] [lado] [muestras]
 
-Tomas: `giro` (la maqueta gira con la mano), `vuelo` y `vuelo-alto` (del país al valle del Magdalena, acostado y de pie) y `cierre`.
+Tomas: `vuelo` y `vuelo-alto` (del país al valle del Magdalena, acostado y de pie) y `cierre`.
 Cada cuadro sale en PNG con transparencia, y `camaras.json` guarda cómo se proyecta un punto de la maqueta en cada uno:
 con eso la página dibuja encima los municipios con sus datos del día.
 """
@@ -18,32 +19,20 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 AQUI = Path(__file__).parent
+MAPA = AQUI.parents[1] / "web" / "public" / "mapa3d"
+MALLAS, VALLE = (AQUI / "maqueta" / n for n in ("mallas.npz", "valle.png"))
 TOMA, SALIDA, *resto = sys.argv[sys.argv.index("--") + 1:]
 CUADROS, LADO, MUESTRAS = (int(v) for v in (resto + ["41", "1200", "96"][len(resto):]))
 SALIDA = Path(SALIDA)
 
 LON0, LAT0 = -73.6, 4.4         # centro de la maqueta
-ALTO = 1.15 / 5700              # unidades por metro: 22 veces la altura real, para que el relieve se lea
-FONDO = -0.95                   # hasta dónde baja el corte de tierra
+ALTO = 15 / 111_320             # unidades por metro: 15 veces la altura real, como en la portada
+FONDO = -0.5                    # hasta dónde baja el corte de tierra
 
 
 def srgb(hexa):
     c = np.array([int(hexa[i:i + 2], 16) / 255 for i in (1, 3, 5)])
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def mezclar(valor, paradas):
-    xs = [p for p, _ in paradas]
-    cs = np.array([srgb(c) for _, c in paradas])
-    return np.stack([np.interp(valor, xs, cs[:, i]) for i in range(3)], -1)
-
-
-def color(z, lluvia):
-    """Verde según la lluvia habitual en tierra baja; con la altura pasa a páramo, roca y nieve."""
-    bajo = mezclar(lluvia, [(300, "#b89f57"), (900, "#93984a"), (1500, "#5f8c36"), (2400, "#33752f"), (3500, "#1d5a29"), (6500, "#113f20")])
-    alto = mezclar(z, [(1500, "#4c8433"), (2400, "#86a043"), (3000, "#a99c58"), (3500, "#a08a62"), (4100, "#8d8071"), (4600, "#cfd2cb"), (4900, "#f8faf7")])
-    k = np.clip((z - 700) / 1500, 0, 1)[..., None]
-    return bajo * (1 - k) + alto * k
 
 
 def crear(nombre, vertices, caras, material, suave=True):
@@ -71,27 +60,37 @@ def nodo(arbol, tipo, **valores):
     return n
 
 
-def material_suelo():
+def material_suelo(valle):
+    """La imagen del país y, encima, la del valle. Ya traen su luz: se ven tal cual y no alumbran a lo demás."""
     m = bpy.data.materials.new("Suelo")
     m.use_nodes = True
     a = m.node_tree
-    b = next(n for n in a.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Roughness"].default_value = 0.92
-    b.inputs["Specular IOR Level"].default_value = 0.18
-    atributo = a.nodes.new("ShaderNodeAttribute")
-    atributo.attribute_name = "tinte"
-    ruido = nodo(a, "ShaderNodeTexNoise", Scale=26.0, Detail=9.0, Roughness=0.68)
-    tono = nodo(a, "ShaderNodeHueSaturation")
-    rango = nodo(a, "ShaderNodeMapRange", **{"From Min": 0.3, "From Max": 0.7, "To Min": 0.78, "To Max": 1.2})
+    a.nodes.clear()
     coord = a.nodes.new("ShaderNodeTexCoord")
-    a.links.new(coord.outputs["Object"], ruido.inputs["Vector"])
-    a.links.new(ruido.outputs[0], rango.inputs["Value"])
-    a.links.new(rango.outputs[0], tono.inputs["Value"])
-    a.links.new(atributo.outputs["Color"], tono.inputs["Color"])
-    a.links.new(tono.outputs[0], b.inputs["Base Color"])
-    relieve = nodo(a, "ShaderNodeBump", Strength=0.22, Distance=0.02)
-    a.links.new(ruido.outputs[0], relieve.inputs["Height"])
-    a.links.new(relieve.outputs[0], b.inputs["Normal"])
+    fotos = []
+    for ruta, (oeste, sur, este, norte) in ((MAPA / "pais.webp", json.loads((MAPA / "mapa.json").read_text())["caja"]), (VALLE, valle)):
+        lugar = a.nodes.new("ShaderNodeMapping")
+        lugar.inputs["Location"].default_value = (-(oeste - LON0) / (este - oeste), -(sur - LAT0) / (norte - sur), 0)
+        lugar.inputs["Scale"].default_value = (1 / (este - oeste), 1 / (norte - sur), 0)
+        foto = a.nodes.new("ShaderNodeTexImage")
+        foto.image, foto.extension, foto.interpolation = bpy.data.images.load(str(ruta)), "CLIP" if fotos else "EXTEND", "Cubic"
+        foto.image.alpha_mode = "CHANNEL_PACKED"
+        a.links.new(coord.outputs["Object"], lugar.inputs["Vector"])
+        a.links.new(lugar.outputs["Vector"], foto.inputs["Vector"])
+        fotos.append(foto)
+    cerca = a.nodes.new("ShaderNodeValue")
+    cerca.name = "Cerca"                # cuánto se ve la del valle: lo cambia cada cuadro
+    parte = a.nodes.new("ShaderNodeMath")
+    parte.operation = "MULTIPLY"
+    union = a.nodes.new("ShaderNodeMix")
+    union.data_type = "RGBA"
+    factor, abajo, arriba = (next(e for e in union.inputs if e.name == n and e.type == t) for n, t in (("Factor", "VALUE"), ("A", "RGBA"), ("B", "RGBA")))
+    luz, negro, mezcla, rayo, sale = (a.nodes.new(f"ShaderNode{n}") for n in ("Emission", "BsdfDiffuse", "MixShader", "LightPath", "OutputMaterial"))
+    negro.inputs["Color"].default_value = (0, 0, 0, 1)
+    for de, a_ in ((cerca.outputs[0], parte.inputs[0]), (fotos[1].outputs["Alpha"], parte.inputs[1]), (parte.outputs[0], factor), (fotos[0].outputs["Color"], abajo), (fotos[1].outputs["Color"], arriba),
+                   (next(x for x in union.outputs if x.type == "RGBA"), luz.inputs["Color"]), (rayo.outputs["Is Camera Ray"], mezcla.inputs[0]), (negro.outputs[0], mezcla.inputs[1]),
+                   (luz.outputs[0], mezcla.inputs[2]), (mezcla.outputs[0], sale.inputs["Surface"])):
+        a.links.new(de, a_)
     return m
 
 
@@ -109,8 +108,8 @@ def material_corte():
     ejes = a.nodes.new("ShaderNodeSeparateXYZ")
     suma = a.nodes.new("ShaderNodeMath")
     suma.operation = "MULTIPLY_ADD"
-    suma.inputs[1].default_value = 0.34
-    rango = nodo(a, "ShaderNodeMapRange", **{"From Min": FONDO + 0.17, "From Max": 0.22, "To Min": 0.0, "To Max": 1.0})
+    suma.inputs[1].default_value = -0.36 * FONDO
+    rango = nodo(a, "ShaderNodeMapRange", **{"From Min": FONDO * 0.82, "From Max": FONDO * -0.23, "To Min": 0.0, "To Max": 1.0})
     rampa = a.nodes.new("ShaderNodeValToRGB")
     capas = [(0.0, "#2a1c13"), (0.16, "#4c3120"), (0.30, "#6f4529"), (0.42, "#8a5a35"), (0.50, "#a87848"), (0.56, "#7a4c2c"), (0.70, "#5b3923"), (0.84, "#3a2618"), (1.0, "#22170f")]
     e = rampa.color_ramp.elements
@@ -132,7 +131,7 @@ def material_corte():
     return m
 
 
-def bloque(nombre, lat, lon, z, lluvia, dentro, contorno, suelo, corte):
+def bloque(nombre, lat, lon, z, dentro, contorno, suelo, corte):
     """Superficie dentro del contorno y, por debajo de su borde, el corte de tierra."""
     n = z.shape[1]
     llena = dentro[:-1, :-1] & dentro[1:, :-1] & dentro[:-1, 1:] & dentro[1:, 1:]
@@ -162,10 +161,7 @@ def bloque(nombre, lat, lon, z, lluvia, dentro, contorno, suelo, corte):
     usados = np.unique(caras)
     nuevo = np.full(len(puntos), -1)
     nuevo[usados] = np.arange(len(usados))
-    ob = crear(nombre, puntos[usados], nuevo[caras], suelo)
-    capa = ob.data.color_attributes.new("tinte", "FLOAT_COLOR", "POINT")
-    rgb = color(z.ravel()[usados], lluvia.ravel()[usados])
-    capa.data.foreach_set("color", np.c_[rgb, np.ones(len(rgb))].astype("float32").ravel())
+    crear(nombre, puntos[usados], nuevo[caras], suelo)
     # Corte: cada arista del borde baja hasta el fondo.
     ids, inv = np.unique(borde, return_inverse=True)
     inv = inv.reshape(borde.shape)
@@ -179,12 +175,10 @@ def bloque(nombre, lat, lon, z, lluvia, dentro, contorno, suelo, corte):
 def escena():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
-    suelo, corte = material_suelo(), material_corte()
-    d = np.load(AQUI / "maqueta.npz")
-    bloque("Colombia", d["lat"], d["lon"], d["z"], d["lluvia"], d["dentro"], d["contorno"], suelo, corte)
-    for i in (1, 2):
-        if f"isla{i}_z" in d:
-            bloque(f"Isla {i}", *(d[f"isla{i}_{k}"] for k in ("lat", "lon", "z", "lluvia", "dentro", "contorno")), suelo, corte)
+    d = np.load(MALLAS)
+    suelo, corte = material_suelo(d["valle"].tolist()), material_corte()
+    for i in range(d["piezas"]):
+        bloque(f"Pieza {i}", *(d[f"{k}{i}"] for k in ("lat", "lon", "z", "dentro", "contorno")), suelo, corte)
 
     mundo = bpy.data.worlds.new("Cielo")
     s.world = mundo
@@ -192,8 +186,9 @@ def escena():
     f = next(n for n in mundo.node_tree.nodes if n.type == "BACKGROUND")
     f.inputs[0].default_value = (0.70, 0.80, 0.86, 1)
     f.inputs[1].default_value = 0.42
-    for nombre, giro, fuerza, tono, angulo in (("Sol", (math.radians(52), 0, math.radians(-128)), 5.4, (1, 0.92, 0.78), 2.0),
-                                               ("Relleno", (math.radians(60), 0, math.radians(35)), 0.7, (0.75, 0.88, 1), 40)):
+    # El suelo ya trae su luz: estas solo alumbran el corte de tierra y dan la sombra sobre la mesa.
+    for nombre, giro, fuerza, tono, angulo in (("Sol", (math.radians(52), 0, math.radians(-128)), 2.6, (1, 0.94, 0.84), 24),
+                                               ("Relleno", (math.radians(60), 0, math.radians(-35)), 1.9, (1, 0.93, 0.84), 40)):
         luz = bpy.data.lights.new(nombre, "SUN")
         luz.energy, luz.color, luz.angle = fuerza, tono, math.radians(angulo)
         ob = bpy.data.objects.new(nombre, luz)
@@ -204,9 +199,8 @@ def escena():
     bpy.context.object.is_shadow_catcher = True
 
     s.render.engine = "CYCLES"
-    s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = MUESTRAS, True, True
-    s.cycles.denoising_use_gpu = True
-    s.cycles.max_bounces = 5
+    s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling = MUESTRAS, False, False      # quitar el ruido borraría el detalle del suelo
+    s.cycles.max_bounces = 3
     s.render.use_persistent_data = True
     p = bpy.context.preferences.addons["cycles"].preferences
     for tipo in ("OPTIX", "CUDA"):
@@ -222,9 +216,7 @@ def escena():
     s.render.film_transparent = True
     s.render.image_settings.file_format = "PNG"
     s.render.image_settings.color_mode = "RGBA"
-    s.view_settings.view_transform = "AgX"
-    s.view_settings.look = "AgX - Medium High Contrast"
-    s.view_settings.exposure = 0.45
+    s.view_settings.view_transform = "Standard"         # los colores del suelo salen iguales a los de su imagen
     camara = bpy.data.objects.new("Cámara", bpy.data.cameras.new("Cámara"))
     s.collection.objects.link(camara)
     s.camera = camara
@@ -248,13 +240,9 @@ def suavizar(t):
 
 def toma(camara, t):
     """Coloca la cámara en el momento t (0 a 1) y devuelve el tamaño de la imagen."""
-    if TOMA == "giro":
-        camara.data.lens = 85
-        mirar(camara, orbita((0.2, 0, -0.2), 41, 52, -30 + 60 * t), (0.2, 0, -0.2))
-        return LADO, LADO
     if TOMA == "cierre":
         camara.data.lens = 60
-        mirar(camara, orbita((0.2, 0.2, 0), 33, 24, -64), (0.2, 0.2, 0))
+        mirar(camara, orbita((0.2, 0.2, 0), 33, 27, -64), (0.2, 0.2, 0))
         return LADO, round(LADO * 0.5)
     # Vuelo: de la vista del país al valle del Magdalena, a la altura de El Espinal. Se acerca a ritmo constante, no a saltos.
     # `vuelo-alto` es el mismo recorrido para el teléfono, con la pantalla de pie.
@@ -272,7 +260,7 @@ def toma(camara, t):
 
 def exageracion(t):
     """De lejos la altura va exagerada para que se lea; de cerca parecería un campo de agujas."""
-    return 1 - 0.72 * suavizar(t) if TOMA.startswith("vuelo") else 0.6 if TOMA == "cierre" else 1
+    return 0.44 if TOMA == "cierre" else 0.8 - 0.42 * suavizar(t)
 
 
 def main():
@@ -280,12 +268,13 @@ def main():
     s, camara = escena()
     camaras, registro = [], SALIDA / "camaras.json"
     # Un cuadro ya dibujado se conserva solo si el relieve, el tamaño y la cámara son los mismos.
-    huella = [hashlib.md5((AQUI / "maqueta.npz").read_bytes()).hexdigest(), LADO, MUESTRAS]
+    huella = [*(hashlib.md5(r.read_bytes()).hexdigest() for r in (MALLAS, VALLE, MAPA / "pais.webp")), LADO, MUESTRAS]
     antes = json.loads(registro.read_text()) if registro.exists() else {}
     previas = antes["m"] if antes.get("huella") == huella else []
     for i in range(CUADROS):
         t = i / (CUADROS - 1) if CUADROS > 1 else 0.35
         ancho, alto = toma(camara, t)
+        bpy.data.materials["Suelo"].node_tree.nodes["Cerca"].outputs[0].default_value = 0 if TOMA == "cierre" else suavizar(min(1, max(0, (t - 0.3) / 0.3)))
         for pieza in s.objects:
             if pieza.is_shadow_catcher:
                 pieza.location.z = (FONDO - 0.02) * exageracion(t)

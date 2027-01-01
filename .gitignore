@@ -225,4 +225,7 @@ powerbi/**/.pbi/
 
 # Rediseño: notas de trabajo y la maqueta armada, que se rehace con arte/relieve/preparar.py
 .taste-skill/
-arte/relieve/maqueta.npz
+arte/relieve/maqueta/
+
+# Lo escribe `next dev` cada vez que arranca
+web/AGENTS.md
