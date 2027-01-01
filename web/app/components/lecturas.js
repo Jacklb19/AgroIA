@@ -87,14 +87,18 @@ const aDosAnios = (metricas) => grupo("Todas, a dos años", metricas?.a_dos_anio
 export const comparacion = (metricas) =>
   [aUnAnio(metricas), grupo("Solo las cifras que cambiaron", metricas?.actualizadas), aDosAnios(metricas)].filter(Boolean);
 
-/* Lo medido con la misma anticipación que el año que se muestra. El de 2027 va a dos años de la última cifra oficial y se juzga con las
-   pruebas a dos años, donde el modelo falla más. Si va a uno, o la versión no guardó esas pruebas, con las de un año. `conCambio` son los
-   aciertos del rango cuando la cifra cambió: repetirla es fácil de acertar. */
-export function medidaDe({ metricas, anio_oficial: oficial, anio_proximo: anio } = {}) {
-  const aDos = anio - oficial > 1 ? aDosAnios(metricas) : null;
-  if (!aDos) return { anios: 1, anio, todas: aUnAnio(metricas), modelo: metricas?.modelo, cobertura: metricas?.cobertura_rango_90, conCambio: metricas?.actualizadas?.cobertura_rango_90 };
+/* La última cosecha que conoció el modelo. No siempre es la última oficial: la EVA puede cargarse antes de volver a entrenar. */
+export const entrenadoHasta = (modelo) => modelo?.metricas?.anios_datos?.[1] ?? modelo?.anio_oficial;
+
+/* Lo medido con la misma anticipación que el año que se muestra. El de 2027 se hizo con cosechas hasta 2025 y se juzga con las pruebas a dos
+   años, donde el modelo falla más. Si va a uno, o la versión no guardó esas pruebas, con las de un año. `conCambio` son los aciertos del
+   rango cuando la cifra cambió: repetirla es fácil de acertar. */
+export function medidaDe(pronostico) {
+  const { metricas, anio_proximo: anio } = pronostico ?? {}, hasta = entrenadoHasta(pronostico);
+  const aDos = anio - hasta > 1 ? aDosAnios(metricas) : null;
+  if (!aDos) return { anios: 1, anio, hasta, todas: aUnAnio(metricas), modelo: metricas?.modelo, cobertura: metricas?.cobertura_rango_90, conCambio: metricas?.actualizadas?.cobertura_rango_90 };
   const { modelo, cobertura_rango_90: cobertura } = metricas.a_dos_anios;
-  return { anios: 2, anio, todas: aDos, modelo, cobertura, conCambio: coberturaPorAnio(metricas)?.filas.findLast((f) => f.horizonte === 2)?.cobertura_actualizadas };
+  return { anios: 2, anio, hasta, todas: aDos, modelo, cobertura, conCambio: coberturaPorAnio(metricas)?.filas.findLast((f) => f.horizonte === 2)?.cobertura_actualizadas };
 }
 
 /* Los dos errores del modelo y de repetir la última cifra, sobre todas las cifras de prueba; vacío si la versión no los midió. */
@@ -117,11 +121,11 @@ export function balance({ filas: [alpa, repetir] }) {
 /* Cuánto confiar en un pronóstico, para Inicio: `medida` es la del año que se muestra. A un año, el error y los aciertos del rango son de
    los mismos casos, aquellos en que la cifra cambió. Vacío si la versión no guardó las métricas. */
 export function confianza(metricas, medida) {
-  const { anios, anio, todas, conCambio } = medida, error = metricas?.actualizadas?.modelo?.error_relativo_mediano;
+  const { anios, anio, hasta, todas, conCambio } = medida, error = metricas?.actualizadas?.modelo?.error_relativo_mediano;
   const general = todas && balance(todas);
   return [
     anios > 1
-      ? `El pronóstico de ${anio} va a dos años de la última cifra oficial: lo que sigue se midió con esa misma anticipación.`
+      ? `El pronóstico de ${anio} se hizo con cosechas hasta ${hasta}: lo que sigue se midió con esos mismos dos años de anticipación.`
       : error != null && `Cuando la cifra cambió de un año a otro, el pronóstico se desvió menos del ${numero(error * 100)}\u00a0% en la mitad de los casos de prueba`
         + `${conCambio != null ? ` y el rango contuvo el valor real en el ${numero(conCambio * 100)}\u00a0%` : ""}.`,
     general && `Contando todas las cifras, ${general[0].toLowerCase()}${general.slice(1)}`,

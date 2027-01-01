@@ -1673,7 +1673,7 @@ test("la precisión es la del año que se muestra y, si el modelo no gana, la p�
     ["/datos", "[role=tabpanel]:not([hidden])", 2026, [UNO, /El 56\s% de los rendimientos/, /96,8 %/, /solo con los años anteriores/], [/dos años/]],
     ["/datos", "[role=tabpanel]:not([hidden])", 2027, [DOS, /94,3 %/, /lo que se sabía dos años antes[\s\S]*El de 2027 va con esa misma anticipación/], [/96,8/, /0,76/]],
     ["/", ".confianza", 2026, [UNO, /92,7/, /se desvió menos del 11,1\s%/], [/dos años/, /88,6/]],
-    ["/", ".confianza", 2027, [DOS, /88,6/, /El pronóstico de 2027 va a dos años de la última cifra oficial/, /A un año fue el 92,7\s%/], [/0,76/, /11,1/]],
+    ["/", ".confianza", 2027, [DOS, /88,6/, /El pronóstico de 2027 se hizo con cosechas hasta 2025/, /A un año fue el 92,7\s%/], [/0,76/, /11,1/]],
   ]) {
     const p = await abrir("datos", ruta, { respuestas: activo(proximo) });
     await p.evaluar((z) => document.querySelector(z).scrollIntoView({ behavior: "instant" }), zona);
@@ -1687,8 +1687,9 @@ test("la precisión es la del año que se muestra y, si el modelo no gana, la p�
 
   /* El error de cada cultivo solo se midió a un año: el pronóstico que va a dos lo dice. */
   const { respuesta } = JSON.parse(readFileSync(path.join(RAIZ_WEB, "../docs/alpa/ejemplos/prediccion-disponible.json"), "utf8"));
-  for (const [anio, aDos] of [[2026, false], [2027, true]]) {
-    const p = await abrir("datos", "/prediccion", { respuestas: { ...activo(2027), "/api/prediccion": { ...respuesta, anio } } });
+  for (const [anio, aDos, anio_oficial] of [[2026, false, 2025], [2027, true, 2025], [2027, true, 2026]]) {
+    const modelo = { ...activo(2027)["/api/modelo"], anio_oficial };      // la EVA de 2026 puede cargarse antes de volver a entrenar
+    const p = await abrir("datos", "/prediccion", { respuestas: { "/api/modelo": modelo, "/api/prediccion": { ...respuesta, anio } } });
     await pulsar(p, "form button[type=submit]");
     const leido = await texto(p, ".metrics-3");
     assert.match(leido, /Error típico en \S+ a un año, cuando la cifra cambió/);

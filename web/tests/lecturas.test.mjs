@@ -144,10 +144,14 @@ test("un pronóstico se juzga con lo que se midió a su misma distancia", () => 
   const { a_dos_anios, ...soloUno } = metricas;
   assert.deepEqual(de(2027, soloUno), de(2026), "si la versión no lo midió, queda lo de un año");
   assert.deepEqual(de(2027, { ...metricas, cobertura_por_anio: undefined }), [2, 1.3, 0.94, undefined, 1.2], "ni se inventan los aciertos que faltan");
-  assert.equal(medidaDe().anios, 1);
+  assert.deepEqual([undefined, null, {}].map((m) => medidaDe(m).anios), [1, 1, 1]);
+
+  /* La EVA de 2026 puede cargarse antes de volver a entrenar: el pronóstico de 2027 sigue hecho con cosechas hasta 2025. */
+  const sinReentrenar = (hasta) => medidaDe({ metricas: { ...metricas, anios_datos: [2019, hasta] }, anio_oficial: 2026, anio_proximo: 2027 });
+  assert.deepEqual([2025, 2026].map((hasta) => [sinReentrenar(hasta).anios, sinReentrenar(hasta).cobertura]), [[2, 0.94], [1, 0.97]]);
 
   const [aviso, general] = confianza(metricas, medidaDe({ metricas, anio_oficial: 2025, anio_proximo: 2027 }));
-  assert.match(aviso, /^El pronóstico de 2027 va a dos años de la última cifra oficial/);
+  assert.match(aviso, /^El pronóstico de 2027 se hizo con cosechas hasta 2025: .* dos años de anticipación\.$/);
   assert.match(general, /1,3 frente a 1,2|1,30 frente a 1,20/);
 });
 

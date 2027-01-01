@@ -24,7 +24,7 @@ Principios que no se negocian:
 ## 2. Qué se ha hecho
 
 - **Datos**: EVA 2019-2025, clima mensual 2007-2026 (CHIRPS y NASA POWER ajustados con el IDEAM), El Niño, precios mensuales y diarios, abastecimiento, insumos en pesos y en índice, aptitud del suelo y censo. `validate.auditar_nulos` no encuentra huecos inesperados.
-- **Modelo de rendimiento**: 32.538 pronósticos de 2026 y 2027 con tres escenarios. Cada año se juzga con lo medido a su misma distancia del último dato oficial: a uno o a dos años (`medidaDe` en `web/app/components/lecturas.js`). Cifras y límites en `docs/modelo_pronostico.md`.
+- **Modelo de rendimiento**: 32.538 pronósticos de 2026 y 2027 con tres escenarios. Cada año se juzga con lo medido a su misma distancia de la última cosecha con que se entrenó: a uno o a dos años (`medidaDe` en `web/app/components/lecturas.js`). Cifras y límites en `docs/modelo_pronostico.md`.
 - **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio. El rango contiene el precio 8 de cada 10 veces.
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.

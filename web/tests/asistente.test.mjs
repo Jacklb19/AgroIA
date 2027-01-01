@@ -185,7 +185,7 @@ test("fase_enso y resumen_general salen de la base", async () => {
   assert.equal(resumen.municipios, 5);
   assert.equal(resumen.anios_produccion_real, "2019-2025");
   assert.equal(resumen.precision_modelo.mae, 0.5);
-  assert.deepEqual([resumen.ultimo_anio_oficial, resumen.precision_a_dos_anios], [2025, null], "lo que la versión no midió no se inventa");
+  assert.deepEqual([resumen.entrenado_con_cosechas_hasta, resumen.precision_a_dos_anios], [2025, null], "lo que la versión no midió no se inventa");
   assert.match(resumen.nota, /a dos años se juzgan con precision_a_dos_anios/);
 });
 

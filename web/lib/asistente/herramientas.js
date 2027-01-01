@@ -276,14 +276,14 @@ export const HERRAMIENTAS = [
       const [r] = await consultar(`
         SELECT p.*, f.periodo AS anios_produccion_real, v.metricas_json->'modelo' AS precision_modelo,
                v.metricas_json->'referencias' AS precision_de_metodos_simples, v.metricas_json->'validacion' AS validacion,
-               v.metricas_json->'a_dos_anios' AS precision_a_dos_anios, ${ANIO_OFICIAL} AS ultimo_anio_oficial
+               v.metricas_json->'a_dos_anios' AS precision_a_dos_anios, v.metricas_json->'anios_datos'->1 AS entrenado_con_cosechas_hasta
         FROM (SELECT COUNT(DISTINCT id_municipio)::int AS municipios, COUNT(DISTINCT id_cultivo)::int AS cultivos,
                      COUNT(DISTINCT (id_municipio, id_cultivo))::int AS combinaciones, ARRAY_AGG(DISTINCT anio) AS anios_pronosticados
               FROM pred_pronostico p WHERE ${DE_LA_VERSION}) p
         CROSS JOIN (SELECT MIN(t.anio) || '-' || MAX(t.anio) AS periodo
                     FROM fact_produccion_agricola f JOIN dim_tiempo t USING (id_tiempo)) f
         LEFT JOIN model_version v ON v.id_version = ${VERSION_ACTIVA}`);
-      return { ...r, nota: "precision_modelo y precision_de_metodos_simples son de pronósticos a un año de la última cifra oficial; los que van a dos años se juzgan con precision_a_dos_anios. Para medir la precisión, el modelo se entrenó solo con los años anteriores al que pronostica. No es una prueba completamente ciega: los resultados del último año de prueba estaban a la vista mientras se comparaban diseños. mae es el error medio en t/ha." };
+      return { ...r, nota: "precision_modelo y precision_de_metodos_simples son de pronósticos a un año de la última cosecha con que se entrenó el modelo (entrenado_con_cosechas_hasta); los que van a dos años se juzgan con precision_a_dos_anios. Para medir la precisión, el modelo se entrenó solo con los años anteriores al que pronostica. No es una prueba completamente ciega: los resultados del último año de prueba estaban a la vista mientras se comparaban diseños. mae es el error medio en t/ha." };
     },
   },
   {

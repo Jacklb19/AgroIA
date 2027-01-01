@@ -2,7 +2,7 @@
 import LluviaEnso from "./charts/LluviaEnso";
 import { CITA, DOCS_URL, FOTOS, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
 import { Icon } from "./icons";
-import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
+import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, entrenadoHasta, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
 import Indice from "./Indice";
 import { Estado, Cabeza, SectionHead } from "./ui";
@@ -65,10 +65,10 @@ function PorAnio({ cobertura: { filas, texto } }) {
 
 function Precision({ consulta }) {
   if (!consulta.datos) return <Estado consulta={consulta} cargando="Cargando métricas del modelo…" fallo="Las métricas no están disponibles." />;
-  const { metricas, version, anios: pronosticados, anio_oficial: oficial } = consulta.datos;
+  const { metricas, version, anios: pronosticados } = consulta.datos, hasta = entrenadoHasta(consulta.datos);
   const m = metricas?.modelo;
   if (!m) return <p className="panel-empty">Todavía no hay un modelo entrenado con métricas en la base de datos.</p>;
-  const siguiente = pronosticados.find((a) => a.anio > oficial)?.anio, lejano = pronosticados.find((a) => a.anio === oficial + 2)?.anio;
+  const siguiente = pronosticados.find((a) => a.anio > hasta)?.anio, lejano = pronosticados.find((a) => a.anio === hasta + 2)?.anio;
   const { modelo: dos, cobertura_rango_90: coberturaDos } = metricas.a_dos_anios ?? {};
   const grupos = comparacion(metricas);
   const anios = aniosDePrueba(metricas);

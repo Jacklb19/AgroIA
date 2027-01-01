@@ -8,7 +8,7 @@ import TourOverlay from "./TourOverlay";
 import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { NO_USADA, cifraDescartada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
+import { NO_USADA, cifraDescartada, entrenadoHasta, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
 import Selector from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
@@ -45,7 +45,7 @@ function ResultPanel({ r, modelo }) {
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
   const cambio = referencia > 0 ? (r.yhat / referencia - 1) * 100 : null;
   /* El error de cada cultivo se midió a un año. Un pronóstico que va a dos lo dice. */
-  const { metricas, anio_oficial: oficial } = modelo ?? {}, aDos = r.anio - oficial > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
+  const { metricas } = modelo ?? {}, aDos = r.anio - entrenadoHasta(modelo) > 1 && metricas?.a_dos_anios?.modelo?.mae > metricas?.modelo?.mae;
   const descartada = cifraDescartada(r.ultimo_real, anioReferencia);
   const serie = [
     ...r.historia.map(({ anio, real, backtest }) =>
