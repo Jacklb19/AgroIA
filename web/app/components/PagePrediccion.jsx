@@ -262,7 +262,7 @@ function Comparativo({ r, hasta }) {
 /* Ocupa lo mismo antes de llegar y si no llega: la consulta no cambia de alto mientras se lee. */
 function ClimaActual({ id, municipio }) {
   const { datos, error } = useConsulta(id && `/api/clima/actual?id=${id}`);
-  const a = datos?.actual, Cielo = a && !a.es_de_dia ? Icon.moon : Icon.sun;
+  const a = datos?.actual, Cielo = !a ? Icon.thermo : a.es_de_dia ? Icon.sun : Icon.moon;
   return (
     <div className="weather-now">
       <Cielo size={20} />
