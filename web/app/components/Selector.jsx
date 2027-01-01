@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Select } from "@base-ui/react/select";
 import { AnimatePresence, motion } from "motion/react";
@@ -20,6 +20,13 @@ function ladoPara(boton, opciones, buscador) {
   return abajo >= hace || abajo >= arriba ? "bottom" : "top";
 }
 
+/* Al escribir, la lista vuelve a empezar: lo que mejor responde, que es lo que se elige con Enter, queda a la vista. */
+function useDesdeArriba(texto) {
+  const lista = useRef(null);
+  useLayoutEffect(() => { lista.current?.scrollTo(0, 0); }, [texto]);
+  return lista;
+}
+
 /* La lista de un filtro. Un valor que no está entre las opciones se ve como «todos». */
 export const Filtro = (props) => <div className="field"><Selector {...props} /></div>;
 
@@ -27,7 +34,7 @@ export const Filtro = (props) => <div className="field"><Selector {...props} /><
    escrito también vale. `onTexto(valor, elegida)` dice si se eligió de la lista y `fotoDe` da la foto de cada opción. */
 export function Sugerencias({ id, etiqueta, ejemplo, opciones, texto, onTexto, fotoDe }) {
   const [resaltada, setResaltada] = useState();
-  const grupo = useId(), quedan = buscarEn(opciones, texto), unaIgual = quedan.length === 1 && quedan[0] === texto;
+  const grupo = useId(), cuadro = useDesdeArriba(texto), quedan = buscarEn(opciones, texto), unaIgual = quedan.length === 1 && quedan[0] === texto;
   return (
     <Autocomplete.Root items={opciones} filteredItems={unaIgual ? [] : quedan} value={texto} onValueChange={(v, { reason }) => onTexto(v, reason === "item-press")} onItemHighlighted={setResaltada}>
       <div className="field">
@@ -37,7 +44,7 @@ export function Sugerencias({ id, etiqueta, ejemplo, opciones, texto, onTexto, f
       <Autocomplete.Portal>
         <Autocomplete.Positioner className="selector-lugar" sideOffset={8} collisionPadding={LIBRE}>
           <Autocomplete.Popup className="selector-lista sugerencias">
-            <Autocomplete.List className="selector-opciones">
+            <Autocomplete.List ref={cuadro} className="selector-opciones">
               {(nombre, i) => (
                 <Autocomplete.Item key={nombre} value={nombre} className="selector-opcion" style={{ "--turno": Math.min(i, 9) }}>
                   {resaltada === nombre && <motion.span layoutId={grupo} className="selector-resalte" transition={RESORTE} />}
@@ -63,7 +70,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   const [lado, setLado] = useState("bottom");
   const [propio, setPropio] = useState("");
   const { texto, onTexto, pista = "Escribe para buscar", vacio = "No hay ninguna con ese nombre." } = consulta ?? { texto: propio, onTexto: setPropio };
-  const grupo = useId(), boton = useRef(null), ultima = useRef(null);
+  const grupo = useId(), boton = useRef(null), ultima = useRef(null), cuadro = useDesdeArriba(texto);
   const alMontar = useCallback((nodo) => { if (nodo) setMontada(true); }, []);
 
   const lista = [...(todos ? [["", todos]] : []), ...opciones].map(([v, nombre, mas]) => ({ value: String(v), label: String(nombre), ...mas }));
@@ -111,7 +118,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                   </div>
                 )}
                 {buscador && <Select.Empty className="selector-vacio">{vacio}</Select.Empty>}
-                <Select.List className="selector-opciones">
+                <Select.List ref={cuadro} className="selector-opciones">
                   {grupos.map(([nombre, suyas]) => (nombre
                     ? <Select.Group key={nombre}><Select.GroupLabel className="selector-grupo">{nombre}</Select.GroupLabel>{suyas.map(pintar)}</Select.Group>
                     : suyas.map(pintar)))}

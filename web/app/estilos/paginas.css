@@ -5,7 +5,7 @@
 .prior-filtros .field { min-width: 0; }
 .prior-filtros .field-hint { grid-column: 1 / -1; margin: 0; }
 .filtros-resto { display: contents; }
-.filtrar { display: none; }
+.filtrar, .filtros-puestos, .filtros-ver { display: none; }
 @media (min-width: 1101px) { .prior-resumen:has(> .body-text) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-6); } }
 .prior-balance { max-width: 72ch; margin-bottom: var(--espacio-2); font-size: var(--letra-entrada); line-height: var(--renglon-corto); }
 .prior-balance + .body-text { color: var(--tinta-suave); }
@@ -143,9 +143,11 @@
 
 /* ── Precios e insumos ── */
 .precios-filtros { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
-/* Los productos en una fila de fotos. Una queda cortada en el borde, para que se note que la fila sigue. */
+/* Los productos en una fila de fotos. La del borde se desvanece, para que se note que la fila sigue. */
 .en-fotos { position: relative; margin: calc(-1 * var(--espacio-2)) 0 var(--espacio-4); }
-.en-fotos-fila { position: relative; display: flex; align-items: start; gap: var(--espacio-1); min-height: 124px; padding: var(--espacio-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.en-fotos-fila { position: relative; display: flex; align-items: start; gap: var(--espacio-1); min-height: 124px; padding: var(--espacio-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 var(--antes, 0px) calc(100% - var(--despues, 0px)), transparent); }
+.en-fotos[data-antes] { --antes: var(--espacio-7); }
+.en-fotos[data-despues] { --despues: var(--espacio-7); }
 .en-fotos-fila button { flex: 0 0 max(92px, 100% / 11.5); display: grid; align-content: start; justify-items: center; gap: var(--espacio-1); padding: var(--espacio-2) var(--espacio-1); border: none; border-radius: var(--redondeo-2); background: none; color: var(--tinta); font: inherit; font-size: var(--letra-nota); line-height: var(--renglon-corto); text-wrap: balance; cursor: pointer; transition: background var(--tiempo-1); }
 .en-fotos-fila button:hover { background: var(--tema-claro, var(--rocio)); }
 .en-fotos-fila button[aria-pressed=true] { background: var(--tema-hondo, var(--campo)); color: var(--claro); }
@@ -414,6 +416,16 @@
   .en-fotos { margin-block: calc(-1 * var(--espacio-3)) var(--espacio-3); }
   .en-fotos-fila { min-height: 108px; }
 }
+@media (min-width: 901px) and (max-height: 740px) {
+  .cabeza { margin-bottom: var(--espacio-4); padding-block: calc(var(--barra) + var(--espacio-1)) var(--espacio-4); }
+  /* Cada nombre va al lado de su foto, y no debajo: así se alcanzan a ver los primeros precios. */
+  .en-fotos-fila { min-height: 64px; }
+  .en-fotos-fila button { flex-basis: 158px; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: var(--espacio-2); padding: var(--espacio-1) var(--espacio-2); text-align: left; }
+  .en-fotos > button { top: var(--espacio-3); }
+  .prior-filtros { margin-bottom: var(--espacio-4); padding-block: var(--espacio-3); }
+  .en-fotos { margin-block: 0 var(--espacio-2); }
+  .precios-resumen { margin-bottom: var(--espacio-3); }
+}
 @media (max-width: 1100px) {
   .piezas, .razones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .explore-grid, .limits-grid { grid-template-columns: minmax(0, 1fr); }
@@ -432,13 +444,21 @@
   .chat-sidebar-card:first-child { display: none; }
 }
 @media (max-width: 640px) {
-  .prior-filtros { grid-template-columns: minmax(0, 1fr); padding: var(--espacio-4); }
-  /* Los filtros se recogen detrás de un botón; si es lo único que queda, va sin la tarjeta. */
+  .cabeza, .prior-filtros { margin-bottom: var(--espacio-5); }
+  .prior-filtros { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--espacio-3) var(--espacio-2); padding: var(--espacio-4); }
+  /* Los filtros se recogen detrás de un botón, al lado de lo que se busca; si es lo único que queda, va sin la tarjeta. */
   .filtrar { display: inline-flex; }
+  .filtrar:first-child, .filtros-puestos, .filtros-resto { grid-column: 1 / -1; }
+  .field ~ .filtrar { min-height: var(--control); padding-inline: var(--espacio-4); }
+  .field ~ .filtrar .filtrar-signo { display: none; }
+  .field ~ .filtrar[aria-expanded=true] { background: var(--tema-hondo, var(--campo)); color: var(--claro); }
+  .filtros-puestos { display: block; color: var(--tinta-suave); font-size: var(--letra-dato); }
+  .filtrar[aria-expanded=true] ~ .filtros-puestos { display: none; }
+  .filtros-ver { display: inline-flex; margin-top: var(--espacio-1); }
   .filtrar-signo { margin-left: auto; transition: rotate var(--tiempo-2) var(--curva); }
   .filtrar[aria-expanded=true] .filtrar-signo { rotate: 180deg; }
-  .filtrar[aria-expanded=false] + .filtros-resto { display: none; }
-  .filtrar[aria-expanded=true] + .filtros-resto { display: grid; gap: var(--espacio-4); animation: entra var(--tiempo-2) var(--curva) both; }
+  .filtrar[aria-expanded=false] ~ .filtros-resto { display: none; }
+  .filtrar[aria-expanded=true] ~ .filtros-resto { display: grid; gap: var(--espacio-4); animation: entra var(--tiempo-2) var(--curva) both; }
   .prior-filtros:has(> .filtrar:first-child[aria-expanded=false]) { padding: 0; background: none; box-shadow: none; }
   .filtrar:first-child[aria-expanded=false] { background: var(--tarjeta); box-shadow: var(--sombra-1); }
   .prior-fila { grid-template-columns: minmax(0, 1fr); padding: var(--espacio-4); }
@@ -461,7 +481,16 @@
   .precio-cambios > div { padding: var(--espacio-3) var(--espacio-2); }
   .precio-cambios dd { font-size: var(--letra-texto); }
   .informe-head .field { width: 100%; }
-  :is(.precio-pie, .precios-resumen) .descarga { width: 100%; }
+  .precio-pie .descarga { width: 100%; }
+  .secciones-y-vistas { margin-bottom: var(--espacio-4); }
+  .en-fotos { margin-block: calc(-1 * var(--espacio-3)) var(--espacio-3); }
+  .en-fotos-fila { min-height: 108px; }
+  /* Cuántos hay y, al lado, la descarga con solo su ícono: los primeros precios alcanzan a salir en la pantalla. */
+  .precios-resumen { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 var(--espacio-3); }
+  .precios-resumen > .prior-balance { font-size: var(--letra-texto); }
+  .precios-resumen > .descarga { grid-area: 1 / 2; width: var(--toque); padding: 0; background: var(--tarjeta); box-shadow: var(--sombra-1); }
+  .precios-resumen > .descarga span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .precios-resumen > .quitar-filtros { justify-self: start; }
   .tablero-marco.vertical { height: min(82vh, 760px); height: min(82svh, 760px); margin-inline: -6px; aspect-ratio: auto; }     /* deja un borde por donde seguir bajando */
   .tablero-head .btn-outline { background: var(--campo); color: var(--claro); }
   .creditos { columns: 1; }

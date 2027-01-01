@@ -121,6 +121,9 @@ function Fila({ f }) {
   );
 }
 
+/* Los que cuenta el texto que va sobre cada lista. */
+const cuantosHay = ({ revisar, monitorear, total }, lista) => (lista === "sequia" ? revisar + monitorear : total);
+
 const RECORDAR = { recordar: true };
 const SIEMPRE = { datos: true };     // opciones que no dependen de la API
 
@@ -154,7 +157,7 @@ export default function PagePrioridades() {
 
   const resultados = (
     <>
-      <div role="status" className="prior-resumen">
+      <div id="resultados" tabIndex={-1} role="status" className="prior-resumen">
         {conteo && (deSequia
           ? <BalanceSequia conteo={conteo} filas={filas} lluvia={lluvia} departamento={visto.departamento} />
           : <Balance conteo={conteo} filas={filas} />)}
@@ -192,7 +195,7 @@ export default function PagePrioridades() {
         <Pestanas activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })}>
           <Tabs etiqueta="Cómo ordenar" opciones={LISTAS} />
 
-          <Filtros puestos={[filtros.departamento, filtros.cultivo, filtros.anio, filtros.area_min].filter(Boolean).length}>
+          <Filtros puestos={["departamento", "cultivo", "anio", "area_min"].map((k) => [filtros[k], listas[k].opciones])} hallados={consulta.datos && plural(cuantosHay(consulta.datos.conteo, lista), "pronóstico", "pronósticos")}>
             <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
               nota={sinPronostico(cobertura.datos)} onCambio={(departamento) => filtrar({ departamento })} />
             <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}

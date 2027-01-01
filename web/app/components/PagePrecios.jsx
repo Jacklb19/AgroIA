@@ -42,11 +42,14 @@ function Buscador() {
   const listas = useConsulta("/api/precios/filtros", undefined, RECORDAR);
   const { productos = [], grupos = [], departamentos = [], mercados = [] } = listas.datos ?? {};
   const pedido = useSearchParams().get("departamento"), enlistado = departamentos.some((d) => d.id === pedido);
-  const elegibles = mercados.filter((m) => !enlistado || m.departamento === pedido).map((m) => [m.id, m.nombre]);
+  const opciones = {
+    grupo: grupos.map((g) => [g, g]), departamento: departamentos.map((d) => [d.id, d.nombre]),
+    mercado: mercados.filter((m) => !enlistado || m.departamento === pedido).map((m) => [m.id, m.nombre]), orden: ORDENES,
+  };
   const { direccion, filtros, aviso, listo, filtrar } = useFiltros({
-    grupo: { consulta: listas, cosa: "un grupo", opciones: grupos.map((g) => [g, g]) },
-    departamento: { consulta: listas, cosa: "un departamento", opciones: departamentos.map((d) => [d.id, d.nombre]) },
-    mercado: { consulta: listas, cosa: enlistado ? "un mercado de ese departamento" : "un mercado", opciones: elegibles },
+    grupo: { consulta: listas, cosa: "un grupo", opciones: opciones.grupo },
+    departamento: { consulta: listas, cosa: "un departamento", opciones: opciones.departamento },
+    mercado: { consulta: listas, cosa: enlistado ? "un mercado de ese departamento" : "un mercado", opciones: opciones.mercado },
   }, "precios recientes", ["buscar", "orden"]);
   if (!ORDENES.some(([v]) => v === filtros.orden)) delete filtros.orden;
   const [texto, escribir] = useBusqueda(filtros.buscar, filtrar);
@@ -60,13 +63,14 @@ function Buscador() {
 
   return (
     <>
-      <Filtros className="precios-filtros" role="search" aria-label="Buscar precios" puestos={[filtros.grupo, filtros.departamento, filtros.mercado, filtros.orden].filter(Boolean).length}
+      <Filtros className="precios-filtros" role="search" aria-label="Buscar precios" puestos={Object.entries(opciones).map(([k, suyas]) => [filtros[k], suyas])}
+        hallados={consulta.datos && plural(consulta.datos.conteo.precios, "precio", "precios")}
         primero={<Sugerencias id="pr-buscar" etiqueta="Producto" ejemplo="Por ejemplo, papa" opciones={productos} texto={texto} onTexto={escribir} fotoDe={miniDeProducto} />}>
-        <Filtro id="pr-grupo" etiqueta="Grupo" todos="Todos los grupos" valor={filtros.grupo} opciones={grupos.map((g) => [g, g])}
+        <Filtro id="pr-grupo" etiqueta="Grupo" todos="Todos los grupos" valor={filtros.grupo} opciones={opciones.grupo}
           onCambio={(grupo) => filtrar({ grupo })} />
-        <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
+        <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={opciones.departamento}
           onCambio={(departamento) => filtrar({ departamento, mercado: "" })} />
-        <Filtro id="pr-mercado" etiqueta="Mercado" todos="Todos los mercados" valor={filtros.mercado} opciones={elegibles}
+        <Filtro id="pr-mercado" etiqueta="Mercado" todos="Todos los mercados" valor={filtros.mercado} opciones={opciones.mercado}
           onCambio={(mercado) => filtrar({ mercado })} />
         <Filtro id="pr-orden" etiqueta="Orden" todos="Por producto (A–Z)" valor={filtros.orden} opciones={ORDENES}
           onCambio={(orden) => filtrar({ orden })} />
@@ -77,8 +81,8 @@ function Buscador() {
       {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
       <Boletin actualizacion={actualizacion} />
       {!datos && <Estado consulta={consulta} cargando="Buscando precios…" fallo="No pudimos cargar los precios." />}
-      <div className="precios-resumen">
-        <p className="prior-balance" role="status">
+      <div id="resultados" tabIndex={-1} className="precios-resumen">
+        <p className="prior-balance" role="status" aria-live="polite">
           {conteo && (conteo.precios > 0
             ? <><strong>{plural(conteo.precios, "precio", "precios")}</strong> de {plural(conteo.productos, "producto", "productos")} en {plural(conteo.mercados, "mercado", "mercados")}. Último boletín: {fechaDe(actualizacion.fecha)}.</>
             : filtrado ? "Ningún precio reciente cumple esos filtros. Prueba con otro nombre o quita alguno."
@@ -90,7 +94,7 @@ function Buscador() {
       {filas?.length > 0 && (
         <>
           <div className="card table-scroll" aria-busy={!consulta.datos}>
-            <table role="table" className="data-table compact fichas">
+            <table role="table" className="data-table compact fichas con-precio">
               <caption className="solo-lector">Último precio mayorista de cada producto en cada mercado</caption>
               <thead role="rowgroup">
                 <tr role="row">
@@ -130,8 +134,8 @@ export default function PagePrecios() {
     <section className="section page-top maiz">
       <div className="container">
         <Cabeza foto="mazorcas" title="Precios en las centrales mayoristas">
-          Precio por kilo al que se vende cada producto en las centrales de abastos del país. <strong>No es el que recibe quien
-          produce</strong>: falta descontar el transporte, las pérdidas y los intermediarios.
+          Precio por kilo en las centrales de abastos. <strong>No es el que recibe quien produce</strong>: falta descontar transporte,
+          pérdidas e intermediarios.
         </Cabeza>
         <Pestanas activa={vista} onCambio={cambiar}>
           <div className="secciones-y-vistas"><SeccionesPrecios /><Tabs etiqueta="Vistas de precios" opciones={VISTAS} /></div>

@@ -32,7 +32,7 @@ export default function EnFotos({ productos, elegido, onElegir }) {
   }, [productos.length]);
 
   return (
-    <div className="en-fotos" onPointerEnter={() => setTodas(true)}>
+    <div className="en-fotos" data-antes={hay.antes || undefined} data-despues={hay.despues || undefined} onPointerEnter={() => setTodas(true)}>
       <ToggleGroup ref={fila} className="en-fotos-fila" aria-label="Elegir un producto" onScroll={mirar}
         value={productos.filter((nombre) => iguales(nombre, elegido))} onValueChange={([nombre = ""]) => onElegir(nombre)}>
         {productos.map((nombre) => <Toggle key={nombre} value={nombre}><FotoProducto producto={{ nombre }} lado={48} pronta={todas} />{nombre}</Toggle>)}

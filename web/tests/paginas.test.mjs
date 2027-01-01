@@ -572,6 +572,46 @@ test("al escribir un producto se ofrecen los que hay, con su foto, y se eligen c
   await p.cerrar();
 });
 
+test("Precios muestra un precio en la primera pantalla de un teléfono y de un portátil pequeño", { skip: omitir }, async () => {
+  /* Con los nombres más largos de las fuentes; los de la base de prueba lo son más, para buscar desbordes. */
+  const [precios, filtros] = await Promise.all(["/api/precios", "/api/precios/filtros"].map((ruta) => fetch(web.datos.url + ruta).then((r) => r.json())));
+  for (const f of precios.filas) { f.producto.nombre = "Cebolla cabezona blanca"; f.mercado.nombre = "Bogotá, D.C., Corabastos"; }
+  filtros.productos = ["Arveja verde en vaina", "Cebolla cabezona blanca", "Chócolo mazorca"];
+  for (const [ancho, alto] of [[390, 844], [1366, 641]]) {
+    const p = await abrir("datos", "/precios", { ancho, alto, respuestas: { "/api/precios?*": precios, "/api/precios/filtros": filtros } });
+    const [primero, fotos] = await p.evaluar(() => [document.querySelector(".fichas .precio").getBoundingClientRect().bottom, document.querySelectorAll(".en-fotos-fila button").length]);
+    assert.ok(primero <= alto && fotos > 0, `a ${ancho} × ${alto} el primer precio termina en ${primero}`);
+    await p.cerrar();
+  }
+});
+
+test("en ningún ancho se corta una tabla, ni con los nombres más largos", { skip: omitir }, async () => {
+  const cambio = { pct: -18.5, fecha: "2026-11-27" }, pedir = (ruta) => fetch(web.datos.url + ruta).then((r) => r.json());
+  const precios = await pedir("/api/precios"), insumos = await pedir("/api/insumos");
+  for (const f of precios.filas) {
+    Object.assign(f, { precio: 10667, minimo: 10350, maximo: 12800, cambio_dia: cambio, cambio_semana: cambio, cambio_mes: cambio });
+    Object.assign(f.producto, { nombre: "Cebolla cabezona blanca", grupo: "Tubérculos, raíces y plátanos" });
+    Object.assign(f.mercado, { nombre: "Popayán, Plaza de mercado del barrio Bolívar", departamento: "Norte de Santander" });
+  }
+  for (const f of insumos.filas) {
+    Object.assign(f, { mes: "2026-09", minimo: 1040000, maximo: 1383033 });
+    Object.assign(f.insumo, { nombre: "Cabeza de ganado mensual para pastoreo, terreno inclinado/ondulado con agua", presentacion: "paquete por 1000 unidades", tipo: "Material de propagación" });
+  }
+  for (const [ruta, respuestas] of [["/precios", { "/api/precios?*": precios }], ["/precios/insumos", { "/api/insumos?*": insumos }]]) {
+    const p = await abrir("datos", ruta, { respuestas });
+    await p.evaluar(mirarTablas);
+    for (const ancho of [641, 768, 900, 901, 911, 960, 1024, 1040, 1100, 1101, 1180, 1280]) {
+      await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 800, deviceScaleFactor: 1, mobile: false });
+      await p.reposo();
+      assert.deepEqual(await p.evaluar(() => {
+        const t = document.querySelector("main table.fichas");
+        return [window.cortada(t), document.documentElement.scrollWidth > innerWidth, t.innerText.includes(location.pathname === "/precios" ? "Popayán" : "paquete por 1000")];
+      }), [false, false, true], `${ruta} a ${ancho} px`);
+    }
+    await p.cerrar();
+  }
+});
+
 test("al bajar por una lista larga, los títulos de las columnas siguen a la vista", { skip: omitir }, async () => {
   for (const ruta of ["/precios", "/precios/insumos"]) {
     const p = await abrir("datos", ruta, { ancho: 1280, alto: 480 });
@@ -715,7 +755,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
 test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
   const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
-    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos", "1"],
+    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos ese mes", "1"],
   ]);
   await p.cerrar();
 });
@@ -1180,6 +1220,23 @@ test("las listas desplegables se usan con el teclado, buscan sin tildes y se cie
   await p.cerrar();
 });
 
+test("al escribir, la lista vuelve a empezar: lo que se elige con Enter está a la vista", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/", { respuestas: INICIO });
+  await tocar(p, "#elegir-departamento");
+  const lugar = () => p.evaluar(() => {
+    const lista = document.querySelector(".selector-opciones"), caja = lista.getBoundingClientRect(), primera = lista.querySelector("[role=option]").getBoundingClientRect();
+    return { bajada: Math.round(lista.scrollTop), sobran: lista.scrollHeight - lista.clientHeight, seVe: primera.top >= caja.top && primera.bottom <= caja.bottom };
+  });
+  await p.evaluar(() => { const lista = document.querySelector(".selector-opciones"); lista.scrollTop = lista.scrollHeight; });
+  assert.ok((await lugar()).bajada > 100);
+  await p.cdp("Input.insertText", { text: "a" });
+  await p.reposo();
+  const { bajada, sobran, seVe } = await lugar();
+  assert.ok(sobran > 100, "quedan más opciones de las que caben");
+  assert.deepEqual([bajada, seVe], [0, true]);
+  await p.cerrar();
+});
+
 test("el buscador de Inicio dice cómo está cada municipio, queda en la dirección y nunca deja a la vista otro", { skip: omitir }, async () => {
   const p = await abrir("datos", "/", { respuestas: INICIO });
   const buscar = async (nombre) => { await tocar(p, "#elegir-departamento"); await p.cdp("Input.insertText", { text: nombre }); await p.reposo(); };
@@ -1421,7 +1478,7 @@ test("la ficha del asistente dice «pronto» mientras no pueda responder", { ski
   }
 });
 
-test("en el teléfono los filtros se guardan en un botón que dice cuántos hay puestos", { skip: omitir }, async () => {
+test("en el teléfono los filtros se guardan en un botón, que dice cuántos y cuáles hay, y otro lleva a lo que queda", { skip: omitir }, async () => {
   const campos = (p) => p.evaluar(() => [...document.querySelectorAll(".prior-filtros :is(input, .selector-boton)")].filter((e) => e.checkVisibility()).map((e) => e.id));
   const boton = (p) => p.evaluar(() => { const b = document.querySelector(".filtrar"); return b.checkVisibility() ? [b.innerText.trim(), b.ariaExpanded] : null; });
   for (const [ruta, lista, opcion, siempre] of [["/prioridades", "#p-depto", "Tolima", []], ["/precios", "#pr-depto", "Tolima", ["pr-buscar"]]]) {
@@ -1430,7 +1487,7 @@ test("en el teléfono los filtros se guardan en un botón que dice cuántos hay 
     const todos = await campos(ancho);
     assert.ok(todos.length >= 4, todos.join());
     await ancho.cerrar();
-    const p = await abrir("datos", ruta, { ancho: 390, alto: 844 });
+    const p = await abrir("datos", ruta, { ancho: 390, alto: 844, movimientoReducido: true });
     assert.deepEqual([await boton(p), await campos(p)], [["Filtrar", "false"], siempre], ruta);
     await tocar(p, ".filtrar");
     assert.deepEqual([await boton(p), await campos(p)], [["Filtrar", "true"], todos], ruta);
@@ -1438,8 +1495,11 @@ test("en el teléfono los filtros se guardan en un botón que dice cuántos hay 
     await conDireccion(p, `${ruta}?departamento=73`);
     assert.deepEqual(await boton(p), ["Filtrar (1)", "true"], ruta);
     await revisar(p, `${ruta} con los filtros abiertos`);
-    await tocar(p, ".filtrar");
-    assert.deepEqual([await boton(p), await campos(p)], [["Filtrar (1)", "false"], siempre], `${ruta}: cerrado también dice cuántos hay`);
+    assert.match(await texto(p, ".filtros-ver"), /^Ver \d+ (pronósticos?|precios?)$/);
+    await tocar(p, ".filtros-ver");
+    assert.deepEqual([await boton(p), await texto(p, ".filtros-puestos"), await campos(p)], [["Filtrar (1)", "false"], "Tolima", siempre], `${ruta}: cerrado dice cuántos y cuáles hay`);
+    const [foco, arriba, menu] = await p.evaluar(() => [document.activeElement.id, document.querySelector("#resultados").getBoundingClientRect().top, document.querySelector(".nav").getBoundingClientRect().bottom]);
+    assert.ok(foco === "resultados" && arriba >= menu && arriba < 300, `${ruta}: lo que queda empieza en ${arriba} y el foco está en «${foco}»`);
     await p.cerrar();
   }
 });

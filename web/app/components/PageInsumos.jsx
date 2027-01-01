@@ -28,7 +28,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
       <td role="cell" className="mes" data-th="Mes">{mesDeIso(mes)}</td>
       {departamento
         ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
-        : <td role="cell" className="doble" data-th="Departamentos">{departamentos}</td>}
+        : <td role="cell" className="doble" data-th="Departamentos ese mes">{departamentos}</td>}
     </tr>
   );
 }
@@ -37,9 +37,10 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
 export default function PageInsumos() {
   const listas = useConsulta("/api/insumos/filtros", undefined, RECORDAR);
   const { tipos = [], departamentos = [] } = listas.datos ?? {};
+  const opciones = { tipo: tipos.map((t) => [t, t]), departamento: departamentos.map((d) => [d.id, d.nombre]) };
   const { direccion, filtros, aviso, listo, filtrar } = useFiltros({
-    tipo: { consulta: listas, cosa: "un tipo de insumo", opciones: tipos.map((t) => [t, t]) },
-    departamento: { consulta: listas, cosa: "un departamento", opciones: departamentos.map((d) => [d.id, d.nombre]) },
+    tipo: { consulta: listas, cosa: "un tipo de insumo", opciones: opciones.tipo },
+    departamento: { consulta: listas, cosa: "un departamento", opciones: opciones.departamento },
   }, "precios recientes", ["buscar"]);
   const [texto, escribir] = useBusqueda(filtros.buscar, filtrar);
 
@@ -60,7 +61,8 @@ export default function PageInsumos() {
         </Cabeza>
         <SeccionesPrecios />
 
-        <Filtros className="precios-filtros" role="search" aria-label="Buscar insumos" puestos={[filtros.tipo, filtros.departamento].filter(Boolean).length}
+        <Filtros className="precios-filtros" role="search" aria-label="Buscar insumos" puestos={Object.entries(opciones).map(([k, suyas]) => [filtros[k], suyas])}
+          hallados={consulta.datos && plural(consulta.datos.conteo, "insumo", "insumos")}
           primero={(
             <div className="field">
               <label htmlFor="in-buscar">Insumo</label>
@@ -68,15 +70,15 @@ export default function PageInsumos() {
                 value={texto} onChange={(e) => escribir(e.target.value)} />
             </div>
           )}>
-          <Filtro id="in-tipo" etiqueta="Tipo" todos="Todos los tipos" valor={filtros.tipo} opciones={tipos.map((t) => [t, t])}
+          <Filtro id="in-tipo" etiqueta="Tipo" todos="Todos los tipos" valor={filtros.tipo} opciones={opciones.tipo}
             onCambio={(tipo) => filtrar({ tipo })} />
-          <Filtro id="in-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
+          <Filtro id="in-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={opciones.departamento}
             onCambio={(id) => filtrar({ departamento: id })} />
         </Filtros>
 
         {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
         {!visto && <Estado consulta={consulta} cargando="Buscando insumos…" fallo="No pudimos cargar los insumos." />}
-        <div className="precios-resumen">
+        <div id="resultados" tabIndex={-1} className="precios-resumen">
           <p className="prior-balance" role="status">
             {visto && (conteo > 0
               ? <><strong>{plural(conteo, "insumo", "insumos")}</strong> con precio en el último año. El dato más reciente es de {mesDeIso(ultimoMes)}.</>
@@ -89,11 +91,11 @@ export default function PageInsumos() {
         {filas?.length > 0 && (
           <>
             <div className="card table-scroll" aria-busy={!consulta.datos}>
-              <table role="table" className="data-table compact fichas">
+              <table role="table" className="data-table compact fichas con-precio">
                 <caption className="solo-lector">Último precio en pesos de cada insumo</caption>
                 <thead role="rowgroup">
                   <tr role="row">
-                    {["Insumo", "Presentación", "Precio", "Mes del precio", departamento ? "En un año" : "Departamentos"]
+                    {["Insumo", "Presentación", "Precio", "Mes del precio", departamento ? "En un año" : "Departamentos ese mes"]
                       .map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}
                   </tr>
                 </thead>
