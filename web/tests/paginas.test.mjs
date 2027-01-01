@@ -2,11 +2,12 @@
    vacía y con la base caída. Sin Chrome ni Edge se omite, salvo en CI. */
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { promisify } from "node:util";
 import axe from "axe-core";
+import { fechaDe } from "../app/components/lecturas.js";
 import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
 import { RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
@@ -448,6 +449,19 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
 /* En cuántos pedazos quedó dibujada la línea de lo reportado. */
 const trazos = (p) => p.evaluar(() => document.querySelector(".precio-chart path:not([stroke-dasharray])").getAttribute("d").match(/M/g).length);
 
+test("una gráfica que se esconde por un momento conserva su ancho", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios/serie?producto=1&mercado=1");
+  const [antes, despues] = await p.evaluar(async () => {
+    const ancho = () => Number(document.querySelector(".serie-chart svg").getAttribute("width")), caja = document.querySelector(".serie-chart").parentElement, antes = ancho();
+    caja.style.display = "none";
+    await new Promise((listo) => setTimeout(listo, 200));
+    return [antes, ancho()];
+  });
+  assert.ok(antes > 500);
+  assert.equal(despues, antes);
+  await p.cerrar();
+});
+
 test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
   const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
   const ruta = (nombre) => { const f = filas.find((x) => x.producto.nombre === nombre); return `/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}`; };
@@ -516,7 +530,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await p.tecla("Home");
   assert.equal(await p.evaluar(() => document.querySelector("[role=slider]").getAttribute("aria-valuetext")), "enero de 2024: $100.000");
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".movimientos li")].map((l) => l.innerText.replace(/\s+/g, " "))),
-    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000 $6.000 más que aquí"]);
+    ["Quindío noviembre de 2026 $128.000 $6.000 menos que aquí", "Valle del Cauca septiembre de 2026 $140.000"], "dos meses distintos no se comparan");
   await pulsar(p, ".movimientos a", "Quindío");
   assert.match(await texto(p, "main"), /Solo hay un precio: no alcanza para dibujar la gráfica/);
   await revisar(p, "un insumo con un solo precio");
@@ -537,7 +551,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
 test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
   const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
-    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos", "1"],
+    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos ese mes", "1"],
   ]);
   await p.cerrar();
 });
@@ -576,6 +590,24 @@ test("si el boletín de precios está atrasado, la página lo avisa", { skip: om
   const p = await abrir("datos", "/precios", { respuestas: { [ruta]: atrasada } });
   assert.match(await texto(p, "main .notice-bar"), /^El último boletín cargado es del 1 de diciembre de 2026 y ya pasaron 21 días hábiles\. Confirma el precio antes de decidir\.$/);
   await p.cerrar();
+});
+
+test("de un día sin informe se dice esa fecha, también mientras llega el que se acaba de elegir", { skip: omitir }, async () => {
+  const { fechas } = await fetch(`${web.datos.url}/api/precios/informe`).then((r) => r.json());
+  for (const fecha of fechas.slice(0, 2)) {
+    const p = await abrir("datos", "/precios?vista=informe&fecha=2020-01-01");
+    await p.evaluar(() => {
+      const original = window.fetch;
+      window.fetch = async (...pedido) => { await new Promise((r) => setTimeout(r, 600)); return original(...pedido); };
+      window.titulos = new Set();
+      const mirar = () => { window.titulos.add(document.querySelector(".informe-head h2")?.innerText); requestAnimationFrame(mirar); };
+      mirar();
+    });
+    await escribir(p, "#inf-fecha", fecha);
+    await p.evaluar(async () => { for (let i = 0; i < 100 && window.titulos.size < 2; i++) await new Promise((r) => setTimeout(r, 50)); });
+    assert.deepEqual(await p.evaluar(() => [...window.titulos]), ["No hay un informe del 1 de enero de 2020", `Informe del ${fechaDe(fecha)}`]);
+    await p.cerrar();
+  }
 });
 
 test("el informe del día enlaza cada precio y se puede pedir el de otra fecha", { skip: omitir }, async () => {
@@ -828,6 +860,20 @@ test("si el modelo no gana en error medio, la página lo dice", { skip: omitir }
       assert.match(leido, /En 2024 el rango acertó menos: contuvo el 83\s% de las cifras que cambiaron/);
     }
     await revisar(p, ruta);
+    await p.cerrar();
+  }
+});
+
+test("el error de cada cultivo dice que se midió a un año, y el pronóstico que va a dos lo advierte", { skip: omitir }, async () => {
+  const { respuesta } = JSON.parse(readFileSync(path.join(RAIZ_WEB, "../docs/alpa/ejemplos/prediccion-disponible.json"), "utf8"));
+  const modelo = await fetch(`${web.datos.url}/api/modelo`).then((r) => r.json()), error = (mae) => ({ n: 200, mae, rmse: 3 * mae, r2: 0.9 });
+  modelo.metricas.a_dos_anios = { modelo: error(1.332), anio_anterior: error(1.242), cobertura_rango_90: 0.94 };
+  for (const [anio, aDos] of [[2026, false], [2027, true]]) {
+    const p = await abrir("datos", "/prediccion", { respuestas: { "/api/modelo": modelo, "/api/prediccion": { ...respuesta, anio } } });
+    await pulsar(p, "form button[type=submit]");
+    const leido = await texto(p, ".metrics-3");
+    assert.match(leido, /Error típico en \S+ a un año, cuando la cifra cambió/);
+    assert.equal(/El pronóstico de 2027 va a dos años, y ahí el modelo falló más\./.test(leido), aDos, String(anio));
     await p.cerrar();
   }
 });

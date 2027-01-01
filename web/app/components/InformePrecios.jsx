@@ -96,7 +96,8 @@ export default function InformePrecios({ filtros }) {
   const pedida = fechaDe(direccion.get("fecha") ?? "") ? direccion.get("fecha") : "";
   const periodo = direccion.get("periodo") === "semana" ? "semana" : "dia";
   const consulta = useConsulta(`/api/precios/informe${pedida && `?fecha=${pedida}`}`, undefined, { recordar: true });
-  const datos = useAnterior(consulta);     // al cambiar de fecha, el informe anterior se queda hasta que llega el nuevo
+  /* Al cambiar de fecha, el informe anterior se queda hasta que llega el nuevo, con la fecha con que se pidió. */
+  const datos = useAnterior({ datos: consulta.datos && { ...consulta.datos, suya: pedida }, error: consulta.error });
   if (!datos) return <Estado consulta={consulta} cargando="Cargando el informe…" fallo="El informe no está disponible." />;
 
   const { informe, fechas, actualizacion } = datos;
@@ -108,7 +109,7 @@ export default function InformePrecios({ filtros }) {
       <Boletin actualizacion={actualizacion} />
       <div className="informe-head">
         <div>
-          <h2>{informe ? `Informe del ${fechaDe(informe.fecha)}` : `No hay un informe del ${fechaDe(pedida)}`}</h2>
+          <h2>{informe ? `Informe del ${fechaDe(informe.fecha)}` : `No hay un informe del ${fechaDe(datos.suya)}`}</h2>
           {informe?.cobertura.precios != null && (
             <p className="body-text">
               {plural(informe.cobertura.precios, "precio reportado", "precios reportados")} ese día

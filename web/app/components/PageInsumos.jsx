@@ -27,7 +27,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
       <td role="cell" data-th="Mes">{mesDeIso(mes)}</td>
       {departamento
         ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
-        : <td role="cell" data-th="Departamentos">{departamentos}</td>}
+        : <td role="cell" data-th="Departamentos ese mes">{departamentos}</td>}
     </tr>
   );
 }
@@ -90,7 +90,7 @@ export default function PageInsumos() {
                 <caption className="solo-lector">Último precio en pesos de cada insumo</caption>
                 <thead role="rowgroup">
                   <tr role="row">
-                    {["Insumo", "Presentación", "Precio", "Mes del precio", departamento ? "En un año" : "Departamentos"]
+                    {["Insumo", "Presentación", "Precio", "Mes del precio", departamento ? "En un año" : "Departamentos ese mes"]
                       .map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}
                   </tr>
                 </thead>

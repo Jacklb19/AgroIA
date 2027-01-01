@@ -488,7 +488,7 @@ const SPEC = {
       },
       precision_cultivo: {
         ...oNulo(objeto({ error_relativo: nulo(numero), cobertura: nulo(numero), n: entero })),
-        description: "Error mediano y cobertura del rango, en %, solo en los casos de prueba del cultivo en que la cifra cambió frente al año anterior; null con menos de veinte",
+        description: "Error mediano y cobertura del rango, en %, en pruebas a un año, solo en los casos del cultivo en que la cifra cambió frente al año anterior; null con menos de veinte. A dos años el modelo se equivoca más: ver a_dos_anios en las métricas de /api/modelo",
       },
       evidencia: ref("Evidencia"),
       prioridad_revision: ref("PrioridadRevision"),
