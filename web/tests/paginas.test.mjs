@@ -1220,6 +1220,17 @@ test("un enlace de Inicio a un lugar que no existe lo dice y deja elegir", { ski
   }
 });
 
+test("Bogotá se nombra una sola vez, en la pestaña y para quien oye la página", { skip: omitir }, async () => {
+  const bogota = { id: "11001", municipio: "Bogotá, D.C.", departamento: DEPARTAMENTOS["11"], lon: -74.1, lat: 4.6, spi_3: 0.1, nivel: "normal" };
+  const respuestas = { ...INICIO, "/api/mapa": { ...MAPA, sequia: { ...MAPA.sequia, puntos: [...MAPA.sequia.puntos, bogota] } } };
+  for (const ruta of ["/?municipio=11001", "/?departamento=11"]) {
+    const p = await abrir("datos", ruta, { respuestas });
+    assert.equal(await p.evaluar(() => document.title), "Bogotá, D.C. · Alpa", ruta);
+    assert.match(await p.evaluar(() => document.querySelector(".portada .solo-lector[role=status]").textContent), /^Bogotá, D\.C\. ?(?!.*(D\.C\.\.|Bogotá))/, ruta);
+    await p.cerrar();
+  }
+});
+
 test("si no llega la imagen del mapa, no queda el signo de imagen rota", { skip: omitir }, async () => {
   const p = await navegador.abrirPagina({ ancho: 1280, alto: 800 });
   await p.cdp("Network.setBlockedURLs", { urls: ["*/mapa3d/portadas/*"] });
@@ -1726,6 +1737,17 @@ test("el índice de «Cómo funciona» lleva a cada parte y abre el glosario", {
       return [...mal];
     });
     assert.deepEqual(tapado, [], `nada tapa el índice al bajar, a ${ancho} px`);
+    await q.cerrar();
+  }
+  for (const movimientoReducido of [false, true]) {
+    const q = await abrir("datos", "/metodologia", { ancho: 390, alto: 800, movimientoReducido });
+    assert.deepEqual(await q.evaluar(async () => {
+      const original = Element.prototype.scrollTo, modos = new Set();
+      Element.prototype.scrollTo = function (donde) { if (this.closest(".indice")) modos.add(donde.behavior); return original.call(this, donde); };
+      document.querySelector("#fuentes").scrollIntoView({ behavior: "instant" });
+      for (let i = 0; i < 40 && !modos.size; i++) await new Promise((listo) => setTimeout(listo, 50));
+      return [...modos];
+    }), [movimientoReducido ? "instant" : "smooth"], "la fila del índice se corre de golpe si se pide menos movimiento");
     await q.cerrar();
   }
   await p.cerrar();
