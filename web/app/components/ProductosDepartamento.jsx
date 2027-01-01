@@ -35,7 +35,7 @@ export default function ProductosDepartamento({ departamento, medida, productos,
                   <strong>{c.nombre}</strong>
                   <span className="producto-cifra"><Cifra valor={c[campo]} formato={entera} /> {unidad}</span>
                   <Barra parte={c[campo] / mayor} color={color ?? undefined} turno={i} />
-                  <small>{plural(c.municipios, "municipio", "municipios")}</small>
+                  <small>{plural(c.municipios, "municipio", "municipios")} {c.con_pronostico > 0 && <Icon.arrow className="arrow" size={14} />}</small>
                   {c.con_pronostico > 0 && <span className="solo-lector">Ver sus pronósticos en {departamento.nombre}</span>}
                 </span>
               </Caja>

@@ -14,7 +14,7 @@ import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
-import { alturaEn, camino, corteDe, encuadrar, leerPieza, proyector } from "../lib/mapa3d.js";
+import { alturaEn, camino, corteDe, encuadrar, leerPieza, lugarDelRotulo, proyector, salientes } from "../lib/mapa3d.js";
 import { TIPOS, ajusteEntre, avanceDe, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
@@ -283,6 +283,35 @@ test("la cámara encuadra el país y cada departamento dentro de su hueco, en cu
       assert.ok(izq > hueco.x - 2 && der < hueco.x + hueco.ancho + 2 && arr > hueco.y - 2 && aba < hueco.y + hueco.alto + 2, `${id} se sale: ${lados}`);
       assert.ok(der - izq > hueco.ancho * 0.97 || aba - arr > hueco.alto * 0.97, `${id} queda pequeño`);
     }
+  }
+});
+
+test("por más que se gire el mapa, el departamento sigue dentro de su hueco y lo llena", () => {
+  const lienzo = { ancho: 1440, alto: 900 }, hueco = { x: 420, y: 90, ancho: 600, alto: 640 };
+  for (const id of ["27", "73", "88", "91"]) {
+    const { puntos } = CERCA[id], metro = DEPTOS.find(([d]) => d === id)[1].exageracion / MAPA.grado, todos = [];
+    for (let i = 0; i < puntos.length; i += 9) todos.push([puntos[i], puntos[i + 1], puntos[i + 2] * metro]);
+    const borde = salientes(todos);
+    assert.ok(borde.length < 340 && borde.length < todos.length, `${id}: quedan ${borde.length} de ${todos.length}`);
+    for (const giro of [-170, -95, -9, 40, 130, 400]) for (const altura of [25, 47, 79]) {
+      const vistos = todos.map(proyector(encuadrar(borde, hueco, lienzo, { giro, altura }), lienzo));
+      const [[izq, der], [arr, aba]] = [0, 1].map((e) => { const v = vistos.map((q) => q[e]); return [Math.min(...v), Math.max(...v)]; }), donde = `${id} a ${giro} y ${altura} grados`;
+      assert.ok(izq > hueco.x - 12 && der < hueco.x + hueco.ancho + 12 && arr > hueco.y - 12 && aba < hueco.y + hueco.alto + 12, `${donde} se sale: ${[izq, der, arr, aba].map(Math.round)}`);
+      assert.ok(der - izq > hueco.ancho * 0.94 || aba - arr > hueco.alto * 0.94, `${donde} queda pequeño`);
+    }
+  }
+});
+
+test("el rótulo de un municipio queda junto a su punto y nunca fuera del hueco", () => {
+  const hueco = { x: 400, y: 100, ancho: 500, alto: 600 }, talla = { ancho: 200, alto: 60 };
+  assert.deepEqual(lugarDelRotulo([500, 300], talla, hueco), [518, 270], "a la derecha");
+  assert.deepEqual(lugarDelRotulo([800, 300], talla, hueco), [582, 270], "no cabe: a la izquierda");
+  assert.deepEqual(lugarDelRotulo([650, 300], { ancho: 340, alto: 60 }, hueco), [480, 318], "ni a un lado ni al otro: debajo");
+  assert.deepEqual(lugarDelRotulo([650, 690], { ancho: 340, alto: 60 }, hueco), [480, 612], "ni debajo: encima");
+  for (let x = 400; x <= 900; x += 20) for (let y = 100; y <= 700; y += 20) for (const ancho of [90, 260, 420]) {
+    const [izquierda, arriba] = lugarDelRotulo([x, y], { ancho, alto: 70 }, hueco);
+    assert.ok(izquierda >= 400 && izquierda + ancho <= 900 && arriba >= 100 && arriba + 70 <= 700, `${x}, ${y}, ${ancho}: ${izquierda}, ${arriba}`);
+    assert.ok(x <= izquierda || x >= izquierda + ancho || y <= arriba || y >= arriba + 70, `tapa el punto ${x}, ${y} con ${ancho} de ancho`);
   }
 });
 

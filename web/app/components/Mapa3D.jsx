@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuieto } from "./secuencia";
 import { nombreDe } from "@/lib/buscar";
+import { lugarDelRotulo } from "@/lib/mapa3d";
 
 /* Por qué no se ve en 3D. */
 const SIN_MAPA = {
@@ -16,34 +17,38 @@ function puedeDibujar() {
   return Boolean(prueba);
 }
 
+/* Si la imagen falló antes de que arrancara el código, `onError` ya no avisa: se mira al montarla. */
+const sinSigno = (img) => { if (img?.complete && !img.naturalWidth) img.hidden = true; };
+
 /* El mapa 3D de Colombia con un punto por municipio. Se gira arrastrando; al tocar un departamento, `onDepartamento(codigo)`; con uno
    elegido, tocar un punto suyo llama a `onMunicipio(punto)`. `rotuloDe(codigo)` da el nombre y una línea para cuando el cursor pasa.
-   Mientras carga, o si no se puede ver en 3D, queda una imagen del mismo mapa. `mapa` es mapa.json y `mando` recibe girar(grados) y
-   adelantar(codigo), que va pidiendo el detalle de un departamento; `onAsomar(codigo)` avisa que el cursor está sobre uno. */
-export default function Mapa3D({ mapa, puntos, departamento, municipio, etiqueta, pausa, rotuloDe, onDepartamento, onMunicipio, onAsomar, mando }) {
+   Mientras carga, o si no se puede ver en 3D, queda una imagen del mismo mapa. `mapa` es mapa.json y `mando` recibe girar(grados),
+   alFrente(), que lo deja como al comienzo, y adelantar(codigo), que va pidiendo el detalle de un departamento. `onAsomar(codigo)` avisa
+   que el cursor está sobre uno y `alGirar(grados)`, hacia dónde queda el norte. */
+export default function Mapa3D({ mapa, puntos, departamento, municipio, etiqueta, pausa, rotuloDe, onDepartamento, onMunicipio, onAsomar, alGirar, mando }) {
   const escena = useRef(null), lienzo = useRef(null), rotulo = useRef(null), motor = useRef(null);
   const quieto = useQuieto();
   const [estado, setEstado] = useState("cargando");        // cargando, listo o por qué no hay mapa
   const [bajo, setBajo] = useState(null);                  // departamento o municipio bajo el cursor
   const vivo = useRef({});
-  vivo.current = { ...vivo.current, puntos, departamento, municipio, bajo };
+  vivo.current = { ...vivo.current, puntos, departamento, municipio, bajo, alGirar };
   const sobre = vivo.current.sobre ??= { desde: null, raton: null, mirando: 0 };
   /* La imagen de lo que se pide ver. Con el 3D listo ya no cambia: se desvanece. */
   const cartel = useRef(null);
   if (estado !== "listo") cartel.current = departamento ?? "pais";
 
   /* El rótulo sigue al municipio señalado o, sobre un departamento, al cursor. */
-  const seguir = (lugarDe) => {
-    const { bajo: b, municipio: m } = vivo.current, lugar = b?.codigo ? sobre.raton : lugarDe(b?.id ?? m);
-    if (lugar) ponerRotulo(lugar[0], lugar[1]);
-  };
-  /* A la derecha del punto o del cursor; si no cabe, a la izquierda. */
-  const ponerRotulo = (x, y) => {
-    const r = rotulo.current;
-    if (!r) return;
-    const cabe = x + 18 + r.offsetWidth < lienzo.current.clientWidth - 8;
+  const seguir = (lugarDe, rumbo) => {
+    const { bajo: b, municipio: m, departamento: d, huecos } = vivo.current, lugar = b?.codigo ? sobre.raton : lugarDe(b?.id ?? m), r = rotulo.current;
+    vivo.current.alGirar(rumbo);
+    if (!lugar || !r) return;
+    /* Con un departamento elegido, a los lados están sus productos: el rótulo no sale del hueco que dejan. En pleno vuelo el punto puede
+       venir de afuera. */
+    const suyo = huecos.departamento, todo = { x: 8, y: 8, ancho: lienzo.current.clientWidth - 16, alto: lienzo.current.clientHeight - 16 };
+    const dentro = d && lugar[0] >= suyo.x && lugar[0] <= suyo.x + suyo.ancho;
+    const [izquierda, arriba] = lugarDelRotulo(lugar, { ancho: r.offsetWidth, alto: r.offsetHeight }, dentro ? suyo : todo);
     r.style.visibility = "visible";
-    r.style.transform = `translate(${Math.round(cabe ? x + 18 : Math.max(8, x - 18 - r.offsetWidth))}px, ${Math.round(Math.max(8, y - r.offsetHeight / 2))}px)`;
+    r.style.transform = `translate(${izquierda}px, ${arriba}px)`;
   };
 
   useEffect(() => {
@@ -60,7 +65,8 @@ export default function Mapa3D({ mapa, puntos, departamento, municipio, etiqueta
       const acomodar = () => {
         const caja = escena.current.getBoundingClientRect();
         const hueco = (cual) => { const r = escena.current.querySelector(`[data-hueco=${cual}]`).getBoundingClientRect(); return { x: r.left - caja.left, y: r.top - caja.top, ancho: r.width, alto: r.height }; };
-        m.acomodar({ pais: hueco("pais"), departamento: hueco("departamento") });
+        vivo.current.huecos = { pais: hueco("pais"), departamento: hueco("departamento") };
+        m.acomodar(vivo.current.huecos);
       };
       acomodar();
       if (vivo.current.departamento) await m.elegir(vivo.current.departamento, true);
@@ -78,7 +84,7 @@ export default function Mapa3D({ mapa, puntos, departamento, municipio, etiqueta
   useEffect(() => { if (estado === "listo") { setBajo(null); motor.current?.elegir(departamento); } }, [departamento, estado]);
   useEffect(() => { motor.current?.mecer(!pausa); }, [pausa, estado]);
   useEffect(() => { motor.current?.marcar(bajo?.id ?? municipio); }, [municipio, bajo, puntos, estado]);
-  useEffect(() => { mando.current = { girar: (grados) => motor.current?.girar(grados, 0), adelantar: (codigo) => motor.current?.adelantar(codigo) }; }, []);
+  useEffect(() => { mando.current = { girar: (grados) => motor.current?.girar(grados, 0), alFrente: () => motor.current?.alFrente(), adelantar: (codigo) => motor.current?.adelantar(codigo) }; }, []);
   useEffect(() => { if (bajo?.codigo) onAsomar(bajo.codigo); }, [bajo]);
 
   const lugar = (e) => { const { left, top } = lienzo.current.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
@@ -122,7 +128,7 @@ export default function Mapa3D({ mapa, puntos, departamento, municipio, etiqueta
   return (
     <div ref={escena} className="mapa3d" data-estado={estado}>
       {["pais", "departamento"].map((cual) => (
-        <div key={cual} data-hueco={cual}>{(cartel.current === "pais") === (cual === "pais") && <img key={cartel.current} src={`/mapa3d/portadas/${cartel.current}.webp`} alt="" fetchPriority="high" />}</div>
+        <div key={cual} data-hueco={cual}>{(cartel.current === "pais") === (cual === "pais") && <img key={cartel.current} src={`/mapa3d/portadas/${cartel.current}.webp`} alt="" fetchPriority="high" ref={sinSigno} onError={(e) => { e.currentTarget.hidden = true; }} />}</div>
       ))}
       <canvas ref={lienzo} id="mapa" role="img" aria-label={etiqueta} data-bajo={bajo ? "si" : undefined}
         onPointerDown={(e) => { if (e.button) return; sobre.desde = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId); setBajo(null); }}

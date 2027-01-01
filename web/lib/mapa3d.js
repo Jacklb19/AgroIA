@@ -103,6 +103,20 @@ export function proyector({ x, y, z, ancho, giro, altura, corrido = [0, 0] }, li
   };
 }
 
+/* De muchos puntos, los que pueden quedar en un borde de la pantalla al mirarlos desde cualquier lado: con ellos basta para encuadrar. */
+export function salientes(puntos) {
+  const quedan = new Set();
+  for (let g = 0; g < 360; g += 7.5) {
+    for (const alto of [-2, -1, -0.4, 0, 0.4, 1, 2]) {
+      const a = Math.cos(g * DE_GRADOS), b = Math.sin(g * DE_GRADOS);
+      let cual, lejos = -Infinity;
+      for (const p of puntos) { const d = p[0] * a + p[1] * b + p[2] * alto; if (d > lejos) { lejos = d; cual = p; } }
+      quedan.add(cual);
+    }
+  }
+  return [...quedan];
+}
+
 /* Coloca la cámara para que unos puntos llenen un hueco de la pantalla { x, y, ancho, alto }, sin salirse. */
 export function encuadrar(puntos, hueco, lienzo, { giro, altura }) {
   const medio = [0, 1, 2].map((e) => { const v = puntos.map((p) => p[e]); return (Math.min(...v) + Math.max(...v)) / 2; });
@@ -119,6 +133,16 @@ export function encuadrar(puntos, hueco, lienzo, { giro, altura }) {
   const [a, b, c, d] = limites();
   camara.corrido = [hueco.x + hueco.ancho / 2 - (a + b) / 2, hueco.y + hueco.alto / 2 - (c + d) / 2];
   return camara;
+}
+
+/* Dónde va el rótulo de un punto para que no se salga de un hueco { x, y, ancho, alto }: a su derecha; si no cabe, a su izquierda; y si
+   tampoco, debajo o encima. Devuelve [izquierda, arriba]. */
+export function lugarDelRotulo([x, y], { ancho, alto }, hueco, aire = 18) {
+  const derecha = hueco.x + hueco.ancho, abajo = hueco.y + hueco.alto;
+  const lado = x + aire + ancho <= derecha ? x + aire : x - aire - ancho, cabe = lado >= hueco.x;
+  const arriba = cabe ? y - alto / 2 : y + aire + alto <= abajo ? y + aire : y - aire - alto;
+  const entre = (v, desde, hasta) => Math.round(Math.max(desde, Math.min(v, hasta)));
+  return [entre(cabe ? lado : x - ancho / 2, hueco.x, derecha - ancho), entre(arriba, hueco.y, abajo - alto)];
 }
 
 /* El camino suave entre dos vistas [x, y, ancho]: se aleja lo justo, cruza y se acerca, sin que nada pase demasiado rápido

@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
+import { enlaceSinDatos } from "./direccion";
 import { Icon } from "./icons";
 import { enLista, mesDe, plural } from "./lecturas";
 import Mapa3D from "./Mapa3D";
@@ -11,7 +12,7 @@ import Selector from "./Selector";
 import { useQuieto } from "./secuencia";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { Estado } from "./ui";
+import { AvisoEnlace, Estado } from "./ui";
 import useConsulta from "./useConsulta";
 import useDireccion, { AlNavegar } from "./useDireccion";
 import { buscarEn, buscarMunicipio, nombreDe } from "@/lib/buscar";
@@ -30,7 +31,7 @@ const CAMBIO = { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, 
 /* Al cambiar de departamento, lo escrito sale enseguida y lo nuevo llega cuando la cámara ya pasó: así no queda sobre el terreno. */
 const LLEGA = { ...CAMBIO, animate: { opacity: 1, y: 0, transition: { delay: 0.45, duration: 0.6 } } };
 const SE_FUNDE = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { delay: 0.7, duration: 0.5 } }, exit: { opacity: 0, transition: { duration: 0.12 } } };
-const DIRECCION = { departamento: /^\d{2}$/, municipio: /^\d{5}$/ };
+const DIRECCION = ["departamento", "municipio"];
 const ESPERA_MS = 110;       // lo que se detiene el cursor, o la flecha, en un departamento antes de pedir su detalle
 const POR_NOMBRE = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));
 const NINGUNO = [];
@@ -151,6 +152,9 @@ function Pronostico({ consulta, puntos, nota, codigo }) {
   );
 }
 
+/* La aguja de la brújula: la punta naranja mira al norte. */
+const Aguja = () => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 1.5 16.2 12H7.8z" fill="var(--naranja)" /><path d="M12 22.5 7.8 12h8.4z" fill="currentColor" /></svg>;
+
 /* Un texto que cambia con el departamento: se va, y vuelve cuando la cámara ya llegó. */
 const Fundido = ({ clave, children }) => <AnimatePresence mode="popLayout" initial={false}><motion.div key={clave} {...SE_FUNDE}>{children}</motion.div></AnimatePresence>;
 
@@ -171,7 +175,8 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
   const [vista, setVista] = useState("sequia");
   const [medida, setMedida] = useState("area");
   const [pausa, setPausa] = useState(false);
-  const mando = useRef({}), portada = useRef(null), espera = useRef(0), quieto = useQuieto();
+  const [aviso, setAviso] = useState("");
+  const mando = useRef({}), portada = useRef(null), aguja = useRef(null), espera = useRef(0), quieto = useQuieto();
   const consultaCosechas = useConsulta("/api/departamentos"), cosechas = consultaCosechas.datos?.departamentos ?? NINGUNO;
   const { anio, puntos = NINGUNO, sequia } = consulta.datos ?? {};
 
@@ -182,11 +187,19 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
   const lugares = useMemo(() => [...new Map([...capas.pronostico, ...capas.sequia].map((p) => [p.id, p])).values()], [capas]);
 
   /* Lo elegido sale de la dirección: un departamento, o un municipio, que trae el suyo. */
-  const pedido = (direccion.municipio ?? direccion.departamento ?? "").slice(0, 2), codigo = DEPARTAMENTOS[pedido] ? pedido : null;
+  const pedido = direccion.municipio?.slice(0, 2) ?? direccion.departamento, codigo = DEPARTAMENTOS[pedido] ? pedido : null;
   const lugar = codigo && lugares.find((p) => p.id === direccion.municipio), municipio = lugar?.id ?? null;
   const elegido = lugar && { id: municipio, nombre: lugar.municipio.replace(/\.$/, ""), lluvia: capas.sequia.find((p) => p.id === municipio), cosecha: capas.pronostico.find((p) => p.id === municipio) };
   const donde = DEPARTAMENTOS[codigo] ?? "Colombia", deAqui = (capa) => (codigo ? capa.filter((p) => p.id.startsWith(codigo)) : capa);
   const cosecha = cosechas.find((d) => d.id === codigo), productos = cosecha ? losPrimeros(cosecha, medida) : NINGUNO, mitad = PRODUCTOS / 2;
+
+  /* Un enlace a algo que no existe lo dice y deja lo que sí existe: el departamento de ese municipio o todo el país. */
+  const perdido = pedido && !codigo ? (direccion.municipio ? "un municipio" : "un departamento") : direccion.municipio && consulta.datos && !lugar ? "un municipio" : "";
+  useEffect(() => {
+    if (!perdido) return;
+    setAviso(`${enlaceSinDatos([perdido], "datos")} Elige uno en la lista.`);
+    setDireccion({ departamento: codigo ?? "" }, "replaceState");
+  }, [perdido]);
 
   /* `valor` es un departamento, un municipio o "", que es todo el país. De un municipio a otro del mismo departamento no se agrega una
      entrada al historial. Lo que se eligió se lee arriba: si la página está bajada, sube; y el foco, que puede estar en algo que se va,
@@ -194,6 +207,7 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
   const ir = (valor) => {
     if (valor === (municipio ?? codigo ?? "")) return;
     const suyo = valor.slice(0, 2);
+    setAviso("");
     setDireccion(valor.length === 5 ? { municipio: valor } : { departamento: valor }, municipio && suyo === codigo ? "replaceState" : "pushState");
     if (portada.current.contains(document.activeElement)) portada.current.querySelector(".selector-boton").focus({ preventScroll: true });
     if (portada.current.getBoundingClientRect().top < -24) window.scrollTo({ top: 0, behavior: quieto ? "instant" : "smooth" });
@@ -235,7 +249,7 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div key={donde} {...LLEGA}>
               {codigo
-                ? <Ficha codigo={codigo} cosechas={consultaCosechas} hayPronosticos={deAqui(capas.pronostico).length > 0} elegido={elegido} anio={anio} onQuitar={() => ir(codigo)} />
+                ? <Ficha codigo={codigo} cosechas={consultaCosechas} hayPronosticos={Boolean(cosecha?.principales.some((c) => c.con_pronostico)) || deAqui(capas.pronostico).length > 0} elegido={elegido} anio={anio} onQuitar={() => ir(codigo)} />
                 : children}
             </motion.div>
           </AnimatePresence>
@@ -249,11 +263,12 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
             </AnimatePresence>
             <Elegir cosechas={cosechas} lugares={lugares} valor={municipio ?? codigo} onCambio={ir} onAsomar={asomar} />
           </motion.div>
+          {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
           <p className="solo-lector" role="status">{elegido ? `${elegido.nombre}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${donde}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
         </div>
 
         <Mapa3D mapa={mapa} puntos={capas[vista]} departamento={codigo} municipio={municipio} etiqueta={etiqueta} pausa={pausa} mando={mando}
-          rotuloDe={rotuloDe} onDepartamento={ir} onMunicipio={(p) => ir(p.id)} onAsomar={asomar} />
+          rotuloDe={rotuloDe} onDepartamento={ir} onMunicipio={(p) => ir(p.id)} onAsomar={asomar} alGirar={(grados) => { aguja.current.style.rotate = `${grados.toFixed(1)}deg`; }} />
 
         {productos.length > 0 && (
           <>
@@ -269,8 +284,8 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
 
         <Pestanas className="hero-panel" activa={vista} onCambio={setVista}>
           <Tabs etiqueta="Qué muestran los puntos del mapa" opciones={VISTAS} />
-          <Panel id="sequia"><Fundido clave={donde}><Sequia consulta={consulta} puntos={deAqui(capas.sequia)} codigo={codigo} /></Fundido></Panel>
-          <Panel id="pronostico"><Fundido clave={donde}><Pronostico consulta={consulta} puntos={deAqui(capas.pronostico)} nota={nota} codigo={codigo} /></Fundido></Panel>
+          <Panel id="sequia" fijo><Fundido clave={donde}><Sequia consulta={consulta} puntos={deAqui(capas.sequia)} codigo={codigo} /></Fundido></Panel>
+          <Panel id="pronostico" fijo><Fundido clave={donde}><Pronostico consulta={consulta} puntos={deAqui(capas.pronostico)} nota={nota} codigo={codigo} /></Fundido></Panel>
         </Pestanas>
 
         <div className="mandos">
@@ -278,9 +293,10 @@ function Portada({ consulta, nota, direccion, setDireccion, children }) {
             <button type="button" onClick={() => mando.current.girar(24)} aria-label="Girar a la izquierda"><Icon.girarIzquierda size={20} /></button>
             {quieto === false && <button type="button" onClick={() => setPausa(!pausa)} aria-label={pausa ? "Seguir moviendo el mapa" : "Pausar el movimiento"}>{pausa ? <Icon.play size={20} /> : <Icon.pausa size={20} />}</button>}
             <button type="button" onClick={() => mando.current.girar(-24)} aria-label="Girar a la derecha"><Icon.girarDerecha size={20} /></button>
+            <button type="button" onClick={() => mando.current.alFrente()} aria-label="Dejar el mapa como al comienzo"><span ref={aguja}><Aguja /></span></button>
           </div>
           <Fundido clave={donde}><p>
-            {!codigo ? <span className="solo-3d">Toca un departamento para verlo de cerca. </span> : cosecha && `Producción: EVA ${consultaCosechas.datos.anio}, de la UPRA. `}
+            {!codigo ? <span className="solo-3d">Toca un departamento para verlo de cerca. </span> : cosecha?.cultivos > 0 && `Producción: EVA ${consultaCosechas.datos.anio}, de la UPRA. `}
             Altura exagerada {veces} {veces === 1 ? "vez" : "veces"}. <Link href="/metodologia#relieve">Cómo se hizo</Link>
           </p></Fundido>
         </div>

@@ -17,7 +17,7 @@
 .portada[data-pausa]::before { animation-play-state: paused; }
 .portada::after { background: var(--grano-noche); }
 .portada > .marco {
-  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: auto 1fr;
+  display: grid; grid-template-columns: max(44.4%, 7.2 * var(--letra-portada)) minmax(0, 1fr); grid-template-rows: auto 1fr;
   grid-template-areas: "texto ." "panel mandos"; gap: var(--espacio-5) var(--espacio-6); min-height: calc(100svh - var(--barra)); padding-block: clamp(20px, 5svh, 64px) var(--espacio-6);
 }
 .portada[data-departamento] > .marco { grid-template-columns: var(--lado) minmax(0, 1fr) var(--lado); grid-template-rows: auto 1fr auto; grid-template-areas: "texto . orden" "izquierda . derecha" "panel panel mandos"; row-gap: var(--espacio-4); padding-top: clamp(12px, 2.2svh, 28px); }
@@ -30,7 +30,7 @@
 .portada a:not(.boton, .producto) { font-weight: var(--peso-fuerte); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--naranja); }
 .portada .cargando { color: inherit; }
 .portada .cargando i { background: var(--campo-claro); }
-.portada .notice-bar { color: var(--tinta); }
+.portada .notice-bar { max-width: 56ch; margin: 0; color: var(--tinta); }
 
 .portada-texto { grid-area: texto; display: grid; gap: var(--espacio-5); align-content: start; justify-items: start; }
 .portada-texto > div > * { width: fit-content; }
@@ -62,8 +62,9 @@
 .mapa3d canvas[data-bajo] { cursor: pointer; }
 .mapa3d canvas:active { cursor: grabbing; }
 .mapa3d [data-hueco] { --orilla: calc(max(0px, (100% - var(--pagina)) / 2) + var(--margen)); position: absolute; }
-.mapa3d [data-hueco=pais] { left: 44%; right: calc(var(--orilla) - var(--espacio-4)); top: calc(var(--barra) + 1svh); bottom: 10svh; }
-.mapa3d [data-hueco=departamento] { left: calc(var(--orilla) + var(--lado) + var(--espacio-6)); right: calc(var(--orilla) + var(--lado) + var(--espacio-6)); top: calc(var(--barra) + 2svh); height: max(360px, 98svh - var(--barra) - 158px); }      /* no depende del alto de la portada: si crece un renglón, el mapa no se mueve */
+/* El país empieza donde termina el título, que mide 7,2 veces su letra. En una pantalla ancha aprovecha el borde derecho. */
+.mapa3d [data-hueco=pais] { left: max(44%, var(--orilla) + 7.2 * var(--letra-portada) + var(--espacio-5)); right: max(var(--margen) - var(--espacio-4), 0.3 * var(--orilla)); top: calc(var(--barra) + 1svh); bottom: 10svh; }
+.mapa3d [data-hueco=departamento] { --aire: clamp(var(--espacio-6), 3vw, var(--espacio-8)); left: calc(var(--orilla) + var(--lado) + var(--aire)); right: calc(var(--orilla) + var(--lado) + var(--aire)); top: calc(var(--barra) + 2svh); height: max(360px, 98svh - var(--barra) - 158px); }      /* no depende del alto de la portada: si crece un renglón, el mapa no se mueve */
 /* La imagen trae un margen de 12 % para la sombra (scripts/portadas.mjs). */
 .mapa3d [data-hueco] img { position: absolute; inset: -12%; width: 124%; max-width: none; height: 124%; object-fit: contain; transition: opacity var(--tiempo-3); }
 .mapa3d[data-estado=listo] [data-hueco] img { opacity: 0; }
@@ -92,18 +93,24 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .producto-datos { order: 1; display: grid; gap: 2px; min-width: 0; line-height: var(--renglon-corto); }
 .producto-datos strong { font-weight: var(--peso-fuerte); overflow-wrap: anywhere; }
 .producto-cifra { font-family: var(--letra-titulos); font-size: var(--letra-subtitulo); letter-spacing: var(--tramo-subtitulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.producto-datos small { font-size: var(--letra-nota); }
+.producto-datos small { display: flex; align-items: center; gap: var(--espacio-1); font-size: var(--letra-nota); }
+.producto-datos small .arrow { color: var(--naranja); }
 .producto .barra { --alto: 6px; margin-block: var(--espacio-1); background: color-mix(in srgb, var(--claro) 14%, transparent); }
 
-.hero-panel { grid-area: panel; align-self: end; max-width: 480px; font-size: var(--letra-dato); }
+/* Los dos paneles ocupan el mismo lugar, aunque solo se vea uno: al cambiar de pestaña, las pestañas no se mueven. */
+.hero-panel { grid-area: panel; align-self: end; display: grid; grid-template-columns: minmax(0, 1fr); max-width: 480px; font-size: var(--letra-dato); }
+.hero-panel .panel { grid-area: 2 / 1; }
+.hero-panel .panel[data-state=inactive] { visibility: hidden; }
 .hero-panel .tabs { margin: 0 0 var(--espacio-4); background: color-mix(in srgb, var(--campo-hondo) 72%, transparent); box-shadow: var(--filo); }
 .hero-panel .tab:not([data-state=active]):hover { background: var(--campo-claro); }
 .hero-panel .tab[data-state=active] { color: var(--campo); }
 .hero-panel h2 { margin-bottom: var(--espacio-1); font-family: inherit; font-size: var(--letra-texto); font-weight: var(--peso-fuerte); letter-spacing: var(--tramo-subtitulo); line-height: var(--renglon-corto); }
 .hero-panel .stack-legend { gap: var(--espacio-1) var(--espacio-5); margin: var(--espacio-3) 0; color: inherit; }
 .hero-panel .stack-legend strong { color: inherit; }
+.hero-panel .notice-bar { margin-top: var(--espacio-3); }
 /* Con un departamento, el panel se acuesta: las pestañas a un lado y los datos al otro. */
-.portada[data-departamento] .hero-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--espacio-3) var(--espacio-6); max-width: none; }
+.portada[data-departamento] .hero-panel { grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--espacio-3) var(--espacio-6); max-width: none; }
+.portada[data-departamento] .hero-panel .panel { grid-area: 1 / 2; }
 .portada[data-departamento] .hero-panel .tabs { margin: 0; }
 .portada[data-departamento] .hero-panel .stack-legend { margin: var(--espacio-1) 0; }
 
@@ -113,6 +120,7 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .mandos button { display: grid; place-items: center; width: var(--toque); height: var(--toque); border: none; border-radius: var(--redondeo-total); background: none; color: inherit; transition: background var(--tiempo-1), scale var(--tiempo-1); }
 .mandos button:hover { background: var(--campo-claro); }
 .mandos button:active { scale: 0.92; }
+.mandos button > span { display: grid; }
 /* Sin 3D no hay nada que girar ni que tocar: quedan la lista y la imagen. */
 .portada:has([data-estado^=sin]) :is(.solo-3d, .mandos > [role=group]) { display: none; }
 
@@ -304,11 +312,18 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 
 @media (min-width: 1101px) {
   .problema .cafe p { max-width: min(50ch, 100% - var(--ancho)); }      /* la foto va al lado del texto */
+}
+/* La portada va con el mapa al lado desde 1101 px, y desde 1000 px si la pantalla es más ancha que alta: una tableta acostada o un
+   portátil con la pantalla ampliada. */
+@media (min-width: 1101px), (min-width: 1000px) and (orientation: landscape) {
   /* Con un nombre largo, la lista se sale un poco de su columna, hacia el mapa. */
   .portada[data-departamento] .elegir { width: max-content; min-width: 100%; max-width: calc(100% + var(--espacio-6)); }
   .portada[data-departamento] .elegir > .selector { flex: 1 1 auto; }
 }
-@media (min-width: 1101px) and (max-height: 800px) {
+@media (min-width: 1000px) and (max-width: 1199px) and (orientation: landscape) {
+  .portada:not([data-departamento]) > .marco { grid-template-columns: repeat(2, minmax(0, 1fr)); }      /* el título cabe en dos renglones */
+}
+@media (min-width: 1000px) and (max-height: 800px) {
   .portada > .marco { row-gap: var(--espacio-4); padding-block: var(--espacio-3) var(--espacio-4); }
   .portada[data-departamento] > .marco { row-gap: var(--espacio-3); }
   .portada-texto { gap: var(--espacio-4); }
@@ -322,7 +337,15 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .producto .barra { margin-block: 2px; }
   .producto-foto { width: 92px; height: 92px; }
 }
-@media (max-width: 1100px) {
+/* En un portátil pequeño, o con la pantalla ampliada, quedan menos de 700 px de alto. */
+@media (min-width: 1000px) and (max-height: 700px) {
+  .portada h1:not(.depto-nombre) { font-size: min(var(--letra-portada), 8.4svh); }
+  .portada:not([data-departamento]) .portada-texto p { max-width: 54ch; margin: var(--espacio-2) 0 var(--espacio-3); }
+  .portada:not([data-departamento]) .hero-panel { max-width: 560px; }
+  .producto-cifra { font-size: var(--letra-entrada); }
+  .producto-foto { width: 78px; height: 78px; }
+}
+@media (max-width: 999px), (max-width: 1100px) and (orientation: portrait) {
   /* El mapa deja de ir detrás de los textos: tiene su propio espacio, y los productos van debajo. */
   .portada { --alto-mapa: min(104vw, 74svh); }
   .portada > .marco { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto var(--alto-mapa); grid-template-areas: "texto" "vista" "mandos" "panel" "nota"; min-height: 0; }
@@ -338,6 +361,8 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .mandos, .portada[data-departamento] .mandos { display: contents; text-align: left; }
   .mandos > * { position: relative; z-index: var(--capa-sobre); grid-area: nota; max-width: 46ch; font-size: var(--letra-nota); }
   .mandos > [role=group] { grid-area: mandos; justify-self: start; }
+}
+@media (max-width: 1100px) {
   .problema .ficha-foto { grid-column: 1 / -1; grid-row: auto; min-height: 54vw; }
   .problema .agua { grid-column: 1 / -1; grid-row: auto; }
   .problema :is(.maiz, .cafe) { grid-column: span 6; min-height: 320px; }
@@ -366,6 +391,7 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 @media (max-width: 640px) {
   .portada[data-departamento] > .marco { column-gap: var(--espacio-3); }
   .portada[data-departamento] .hero-panel { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .portada[data-departamento] .hero-panel .panel { grid-area: 2 / 1; }
   .elegir > .selector { flex-basis: 100%; }
   /* En el teléfono la foto va arriba y los datos debajo. */
   .productos { gap: var(--espacio-7) 0; padding-top: var(--espacio-7); }

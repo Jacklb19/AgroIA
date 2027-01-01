@@ -3,17 +3,16 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { leerDireccion, ponerDireccion } from "./direccion";
 
-/* Valores de la dirección para una página que se arma de antemano: se leen antes de pintarla. `formas` dice cómo es cada uno,
-   { nombre: /expresión/ }; lo que no cumple se descarta. Devuelve [valores, cambiar, alAbrir, leer]. Cambiarlos agrega una entrada al
-   historial, o cambia la actual con "replaceState", y volver atrás los devuelve. `alAbrir` es la dirección con que se abrió: puesta
-   como `key`, lo que ella pide se arma de nuevo y se ve de una vez, en lugar de verse cómo cambia. `leer` es para <AlNavegar />. */
-export default function useDireccion(formas) {
+/* Valores de la dirección para una página que se arma de antemano: se leen antes de pintarla. `nombres` dice cuáles, y quien los pide revisa
+   que existan. Devuelve [valores, cambiar, alAbrir, leer]. Cambiarlos agrega una entrada al historial, o cambia la actual con
+   "replaceState", y volver atrás los devuelve. `alAbrir` es la dirección con que se abrió: puesta como `key`, lo que ella pide se arma de
+   nuevo y se ve de una vez, en lugar de verse cómo cambia. `leer` es para <AlNavegar />. */
+export default function useDireccion(nombres) {
   const [valores, setValores] = useState({}), [alAbrir, setAlAbrir] = useState("");
   const leer = useCallback(() => {
-    const pedidos = leerDireccion(new URLSearchParams(window.location.search), Object.keys(formas));
-    const nuevos = Object.fromEntries(Object.entries(pedidos).filter(([k, v]) => formas[k].test(v)));
+    const nuevos = leerDireccion(new URLSearchParams(window.location.search), nombres);
     setValores((antes) => (JSON.stringify(antes) === JSON.stringify(nuevos) ? antes : nuevos));
-  }, [formas]);
+  }, [nombres]);
   useLayoutEffect(() => {
     leer();
     setAlAbrir(window.location.search);

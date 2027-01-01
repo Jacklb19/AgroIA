@@ -6,7 +6,7 @@ import {
   Points, Scene, ShaderMaterial, Texture, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer,
 } from "three";
 import { animate } from "motion";
-import { CAMPO, alturaEn, camino, corteDe, ejesDe, encuadrar, leerPieza, proyector } from "@/lib/mapa3d";
+import { CAMPO, alturaEn, camino, corteDe, ejesDe, encuadrar, leerPieza, proyector, salientes } from "@/lib/mapa3d";
 import { TIPOS } from "@/lib/maqueta";
 
 const RUTA = "/mapa3d";
@@ -139,11 +139,16 @@ function silueta(bordes, [x, y], lado) {
   return new CanvasTexture(canvas);
 }
 
-/* Crea el mapa en `canvas`. `mapa` es mapa.json y `fondo`, el color que toman las piezas al desvanecerse. `alDibujar(lugarDe)` se llama
-   después de cada cuadro; `lugarDe(id)` da la posición de un municipio en el lienzo. */
+/* Crea el mapa en `canvas`. `mapa` es mapa.json y `fondo`, el color que toman las piezas al desvanecerse. `alDibujar(lugarDe, rumbo)` se
+   llama después de cada cuadro: `lugarDe(id)` da la posición de un municipio en el lienzo y `rumbo`, hacia dónde queda el norte, en grados. */
 export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
-  const ligero = window.innerWidth < 700 || navigator.connection?.saveData;
   const render = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  /* Si algo no llega, la tarjeta gráfica no queda ocupada. */
+  try { return await armar(render, canvas, { mapa, fondo, quieto, alDibujar }); } catch (e) { render.dispose(); throw e; }
+}
+
+async function armar(render, canvas, { mapa, fondo, quieto, alDibujar }) {
+  const ligero = window.innerWidth < 700 || navigator.connection?.saveData;
   render.outputColorSpace = LinearSRGBColorSpace;      // las imágenes ya traen el color final
   const nitidez = Math.min(8, render.capabilities.getMaxAnisotropy());
 
@@ -154,6 +159,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     Object.assign(t, { flipY: false, colorSpace: NoColorSpace, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: nitidez, needsUpdate: true });
     return t;
   };
+  const soltar = (t) => { t?.image?.close?.(); t?.dispose(); };
   const [bytes, pais, tinta] = await Promise.all([bajarPieza("pais.bin"), textura(ligero ? "pais-chica.webp" : "pais.webp"), textura("sombra.webp")]);
 
   const escena = new Scene(), camara = new PerspectiveCamera(CAMPO * 180 / Math.PI, 1, 0.1, 200);
@@ -206,7 +212,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
   const mano = { giro: 0, altura: 0, metaGiro: 0, metaAltura: 0 };         // lo que la persona giró
   const lienzo = { ancho: 1, alto: 1 };
   let elegido = null, dejado = null, mirado = null, vuelo = null, entrada = null, cuadro = 0, antes = 0, visible = true, cerrado = false, enReposo = false, vaiven = !quieto, reloj = 0, huecos = {}, municipios = [];
-  let densidad = 1, lentos = 0;
+  let densidad = 1, calidad = 1, lentos = 0;
 
   const actual = () => ({ ...vista, giro: vista.giro + mano.giro + Math.sin(reloj / 5200) * 7 * (1 - 0.6 * vista.foco), altura: vista.altura + mano.altura });
   const lugarDe = ({ x, y, z, fina, pieza }, llevar = proyector(actual(), lienzo)) => {
@@ -258,7 +264,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     }
     colocar();
     render.render(escena, camara);
-    alDibujar((id) => { const m = municipios.find((x) => x.id === id); return m && lugarDe(m); });
+    alDibujar((id) => { const m = municipios.find((x) => x.id === id); return m && lugarDe(m); }, actual().giro);
   };
 
   const paso = (ahora) => {
@@ -268,7 +274,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     antes = ahora;
     /* Si el equipo no alcanza a dibujar fluido, se baja un poco la nitidez. */
     if (!enReposo) lentos = dt > 34 ? lentos + 1 : Math.max(0, lentos - 0.25);
-    if (lentos > 24 && densidad > 1) { lentos = 0; densidad = Math.max(1, densidad * 0.8); render.setPixelRatio(densidad); }
+    if (lentos > 24 && densidad > 1) { lentos = 0; calidad *= 0.8; afinarNitidez(); }
     let sigue = Boolean(vuelo);
     const parte = quieto ? 1 : 1 - Math.exp(-dt / 110);
     const acercar = (de, k, meta, minimo) => {
@@ -285,8 +291,10 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
       brillo.value = p.luz;
       mostrar(p);
     }
+    const estabaGirado = girado();
     acercar(mano, "giro", mano.metaGiro, 0.02);
     acercar(mano, "altura", mano.metaAltura, 0.02);
+    if (!vuelo && estabaGirado) Object.assign(vista, encuadre(elegido, mano));
     if (vaiven) reloj += dt;
     dibujar();
     enReposo = vaiven && !sigue;
@@ -297,21 +305,28 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
   const despertar = () => { enReposo = false; pedir(); };
   canvas.addEventListener("webglcontextrestored", despertar);       // el teléfono puede quitarle la tarjeta gráfica a una página que no se ve
 
-  /* La vista que llena el hueco que dejan los textos. */
-  const destino = (codigo) => {
-    const hueco = huecos[codigo ? "departamento" : "pais"] ?? { x: 0, y: 0, ancho: lienzo.ancho, alto: lienzo.alto };
-    if (!codigo) {
-      const metro = mapa.exageracion / mapa.grado;
-      const puntos = Object.values(piezas).flatMap((p) => p.contorno.filter((_, i) => i % 6 === 0).flatMap(([x, y, z]) => [[x, y, z * metro], [x, y, -GROSOR_PAIS]]));
-      return { ...encuadrar(puntos, hueco, lienzo, PAIS), exageracion: mapa.exageracion, grosor: GROSOR_PAIS, foco: 0, trama: 1, levanta: 0, hunde: vista.hunde };
-    }
-    const { d, contorno } = piezas[codigo], metro = d.exageracion / mapa.grado, levanta = d.lado * 0.05;
-    const grosor = d.lado * 0.065 - d.alturas[0] * metro;         // la base queda un poco por debajo de su parte más baja
-    const techo = d.alturas[1] * metro, puntos = contorno.flatMap(([x, y, z]) => [[x, y, z * metro + levanta], [x, y, levanta - grosor]]);
-    const [cx, cy] = centroDe(piezas[codigo]);
-    puntos.push([cx, cy + d.lado * 0.12, techo + levanta]);
-    return { ...encuadrar(puntos, hueco, lienzo, CERCA), exageracion: d.exageracion, grosor, foco: 1, trama: 2.4 / d.lado, levanta, hunde: d.lado * 0.8 };
+  /* Lo que mide un departamento cuando está solo: la base queda un poco por debajo de su parte más baja. */
+  const medidas = ({ d }) => ({ metro: d.exageracion / mapa.grado, levanta: d.lado * 0.05, grosor: d.lado * 0.065 - (d.alturas[0] * d.exageracion) / mapa.grado });
+  const puntosDe = (codigo) => {
+    if (!codigo) return Object.values(piezas).flatMap((p) => p.contorno.filter((_, i) => i % 6 === 0).flatMap(([x, y, z]) => [[x, y, (z * mapa.exageracion) / mapa.grado], [x, y, -GROSOR_PAIS]]));
+    const p = piezas[codigo], { metro, levanta, grosor } = medidas(p), [cx, cy] = centroDe(p);
+    return [...p.contorno.flatMap(([x, y, z]) => [[x, y, z * metro + levanta], [x, y, levanta - grosor]]), [cx, cy + p.d.lado * 0.12, p.d.alturas[1] * metro + levanta]];
   };
+  const bordes = {}, bordeDe = (codigo) => (bordes[codigo] ??= salientes(puntosDe(codigo)));
+  /* Dónde va la cámara para llenar el hueco que dejan los textos, también cuando la persona ha girado el mapa: así nunca queda debajo de ellos. */
+  const encuadre = (codigo, { giro, altura } = { giro: 0, altura: 0 }) => {
+    const hueco = huecos[codigo ? "departamento" : "pais"] ?? { x: 0, y: 0, ancho: lienzo.ancho, alto: lienzo.alto }, desde = codigo ? CERCA : PAIS;
+    const { x, y, z, ancho, corrido } = encuadrar(bordeDe(codigo), hueco, lienzo, { giro: desde.giro + giro, altura: desde.altura + altura });
+    return { x, y, z, ancho, corrido };
+  };
+  const girado = () => Boolean(mano.giro || mano.altura || mano.metaGiro || mano.metaAltura);
+  const destino = (codigo) => {
+    if (!codigo) return { ...encuadre(null), ...PAIS, exageracion: mapa.exageracion, grosor: GROSOR_PAIS, foco: 0, trama: 1, levanta: 0, hunde: vista.hunde };
+    const { d } = piezas[codigo], { levanta, grosor } = medidas(piezas[codigo]);
+    return { ...encuadre(codigo), ...CERCA, exageracion: d.exageracion, grosor, foco: 1, trama: 2.4 / d.lado, levanta, hunde: d.lado * 0.8 };
+  };
+  /* Las vueltas completas no se deshacen: se vuelve por el lado más corto. */
+  const sinVueltas = () => { const vueltas = Math.round(mano.metaGiro / 360) * 360; mano.giro -= vueltas; mano.metaGiro -= vueltas; };
 
   const afinar = async (codigo) => {
     const p = piezas[codigo];
@@ -320,7 +335,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     p.bajando = true;
     try {
       const [b, t] = await Promise.all([bajarPieza(`${codigo}.bin`), textura(`${codigo}.webp`)]);
-      if (cerrado) return;
+      if (cerrado) return soltar(t);
       p.propios.cerca.value = t;
       p.propios.cajaCerca.value = cajaDe(p.d.caja);
       const pieza = leerPieza(b, p.d.cerca, p.d.caja, mapa);
@@ -340,8 +355,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     for (const p of quietas.sort((a, b) => b.usada - a.usada).slice(DETALLES)) {
       const { cerca } = p.propios;
       for (const m of p.fina) { escena.remove(m); m.geometry.dispose(); m.material.dispose(); }
-      cerca.value.image.close?.();
-      cerca.value.dispose();
+      soltar(cerca.value);
       cerca.value = p.fina = p.finos = null;
     }
   };
@@ -369,9 +383,10 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
   const volar = (rapido) => {
     vuelo?.stop();
     vuelo = null;
+    sinVueltas();
     const a = { ...vista, corrido: [...vista.corrido] }, b = destino(elegido);
     const fin = () => {
-      Object.assign(vista, b);
+      Object.assign(vista, b, girado() && encuadre(elegido, mano));
       dejado = null;
       for (const p of Object.values(piezas)) { p.sola = Number(p.codigo === elegido); cambiarPieza(p); }
       despertar();
@@ -419,10 +434,11 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
     if (!clientWidth || !clientHeight) return;
     lienzo.ancho = clientWidth;
     lienzo.alto = clientHeight;
-    densidad = Math.min(ligero ? 1.75 : 2, window.devicePixelRatio || 1);
-    render.setPixelRatio(densidad);
+    afinarNitidez();
     render.setSize(clientWidth, clientHeight, false);
   };
+  /* `calidad` baja si el equipo no alcanza a dibujar fluido, y se queda así aunque cambie el tamaño de la ventana. */
+  const afinarNitidez = () => { densidad = Math.max(1, Math.min(ligero ? 1.75 : 2, window.devicePixelRatio || 1) * calidad); render.setPixelRatio(densidad); };
 
   return {
     /* Municipios que van encima: [{ id, lon, lat, tipo }]. San Andrés y Providencia van en el lugar donde se dibujan. La primera vez
@@ -488,8 +504,13 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
       return codigo;
     },
     girar(dx, dy) {
-      mano.metaGiro = Math.max(-75, Math.min(75, mano.metaGiro - dx));
+      mano.metaGiro -= dx;
       mano.metaAltura = Math.max(-22, Math.min(32, mano.metaAltura + dy));
+      despertar();
+    },
+    alFrente() {
+      sinVueltas();
+      mano.metaGiro = mano.metaAltura = 0;
       despertar();
     },
     mecer(si) { vaiven = si && !quieto; pedir(); },
@@ -502,7 +523,7 @@ export async function crearMapa(canvas, { mapa, fondo, quieto, alDibujar }) {
       vuelo?.stop();
       entrada?.stop();
       escena.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
-      for (const t of [pais, tinta, ...Object.values(piezas).flatMap((p) => [p.propios.cerca.value, p.sombra?.material.uniforms.tinta.value])]) { t?.image?.close?.(); t?.dispose(); }
+      for (const t of [pais, tinta, ...Object.values(piezas).flatMap((p) => [p.propios.cerca.value, p.sombra?.material.uniforms.tinta.value])]) soltar(t);
       pixel.dispose();
       render.dispose();
     },
