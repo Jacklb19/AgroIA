@@ -138,7 +138,7 @@ Son pesos de cada mes, sin descontar la inflación, y la interfaz lo dice. Un in
 
 ## Otras rutas
 
-**`GET /api/modelo`** trae `anio_oficial`, el último año con cifras de la EVA, y `anio_proximo`, el primero con pronóstico después de ese. Es el año con el que abren Inicio, Explorar datos y Predicción, y el que usan `/api/mapa`, `/api/cultivo` y el asistente si no se pide otro. «Qué revisar primero» abre con todos los años.
+**`GET /api/modelo`** trae `anio_oficial`, el último año con cifras de la EVA, y `anio_proximo`, el que está en curso o, si no tiene pronóstico, el más cercano que quede sin cifras oficiales. Es el año con el que abren Inicio, Explorar datos y Predicción, y el que usan `/api/mapa`, `/api/cultivo` y el asistente si no se pide otro. «Qué revisar primero» abre con todos los años.
 
 **`GET /api/mapa`** trae por municipio (`id` es su código DIVIPOLA) el cambio mediano esperado, cuántos de sus cultivos bajan o suben más de 3 % (`bajan`, `suben`) y, en `sequia`, la lluvia del último mes con datos en todos los municipios, tengan pronóstico o no: `{ anio, mes, puntos: [{ id, spi_3, nivel, … }], resumen }`. Hay sequía con un SPI-3 de −1 o menos y es extrema con −2 o menos, con la misma cuenta que Power BI. Es lluvia observada, no un pronóstico. `sequia` es `null` si no hay datos de lluvia.
 

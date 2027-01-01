@@ -6,10 +6,9 @@ import { ErrorModelo, responder } from "../lib/asistente/modelos.js";
 import { consultar } from "../lib/db.js";
 import { listaInsumos } from "../lib/insumosBd.js";
 import { listaPrecios, seriePrecio } from "../lib/preciosBd.js";
-import { proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
+import { ANIO, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 
 const PREGUNTA = [{ role: "user", content: "¿Qué rendimiento se espera para maíz en El Espinal?" }];
-const ANIO = 2026;   // la semilla tiene cosechas hasta 2025 y pronostica de 2026 a 2028
 const herramienta = async (nombre, args) => JSON.parse(await ejecutar(nombre, args));
 
 before(sembrarPrecios);

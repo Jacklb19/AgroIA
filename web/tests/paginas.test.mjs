@@ -11,7 +11,7 @@ import { fechaDe } from "../app/components/lecturas.js";
 import { TABLERO } from "../app/components/tableros.js";
 import { consultar } from "../lib/db.js";
 import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
-import { RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
+import { ANIO, RAIZ_WEB, arrancarTodo, arrancarWeb, proveedorFalso, sembrarPrecios } from "./apoyo.mjs";
 import { EJECUTABLE, abrirNavegador } from "./navegador.mjs";
 
 const PANEL = "[role=tabpanel][data-state=active]";
@@ -410,7 +410,7 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
     assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
     if (medidas.ancho < 700) await tocar(q, ".filtrar");
-    assert.ok((await opcionesDe(q, "#p-anio")).includes("El más cercano (2026)"));
+    assert.ok((await opcionesDe(q, "#p-anio")).includes(`El más cercano (${ANIO})`));
     await revisar(q, `sequía a ${medidas.ancho} px`);
     await q.cerrar();
   }
@@ -1332,7 +1332,7 @@ test("si el modelo no gana en error medio, la página lo dice", { skip: omitir }
   };
   const fila = (anio, cobertura_actualizadas) => ({ horizonte: 1, anio, n: 200, cobertura: 0.95, cobertura_actualizadas });
   metricas.cobertura_por_anio = [fila(2024, 0.83), fila(2025, 0.927)];
-  const activo = { fromDB: true, version: { id: 9, fecha: "2026-12-30" }, metricas, anios: [], anio_oficial: 2025, anio_proximo: 2026, enso: null, modelo_alertas: null };
+  const activo = { fromDB: true, version: { id: 9, fecha: "2026-12-30" }, metricas, anios: [2026, 2027].map((anio) => ({ anio, escenarios: ["Neutral"] })), anio_oficial: 2025, anio_proximo: 2027, enso: null, modelo_alertas: null };
   const respuestas = { "/api/modelo": activo };
   for (const [ruta, zona] of [["/metodologia", "#precision"], ["/datos", "[role=tabpanel]:not([hidden])"]]) {
     const p = await abrir("datos", ruta, { respuestas });
@@ -1515,7 +1515,7 @@ test("en el teléfono, la comparación con la región muestra todas sus columnas
     ultimo_real: { anio: 2024, valor: 187.04 }, actual: false, ...resto });
   const filas = [fila("73268", "Espinal", 179.28, { actual: true }), fila("73671", "San Sebastián de Mariquita", 5.09, { ultimo_real: { anio: 2025, valor: 1.75 } })];
   const p = await abrir("datos", "/prediccion", { ancho: 375, alto: 812,
-    respuestas: { "/api/comparativo?muni=73268&cultivo=1&anio=2026": { fromDB: true, departamento: "Tolima", posicion: 1, total: 2, filas } } });
+    respuestas: { [`/api/comparativo?muni=73268&cultivo=1&anio=${ANIO}`]: { fromDB: true, departamento: "Tolima", posicion: 1, total: 2, filas } } });
   await pulsar(p, "form button[type=submit]");
   await pulsar(p, "[role=tab]", "Comparar con la región");
   const tabla = await p.evaluar(() => {

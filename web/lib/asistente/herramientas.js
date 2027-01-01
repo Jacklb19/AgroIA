@@ -3,7 +3,7 @@ import { consultar } from "../db.js";
 import { DEPARTAMENTOS } from "../insumos.js";
 import { listaInsumos } from "../insumosBd.js";
 import { log } from "../log.js";
-import { ANIO_PROXIMO, RENDIMIENTO_REAL, TECHO_CREIBLE, VERSION_ACTIVA, titulo } from "../modelo.js";
+import { ANIO_OFICIAL, ANIO_PROXIMO, RENDIMIENTO_REAL, TECHO_CREIBLE, VERSION_ACTIVA, titulo } from "../modelo.js";
 import { listaPrecios, seriePrecio } from "../preciosBd.js";
 import { SPI_EXTREMA, SPI_SEQUIA, claseSequia } from "../sequia.js";
 
@@ -71,13 +71,13 @@ const CULTIVO = (n) => `
      ORDER BY ${CLAVE("nombre_cultivo")} = $${n} DESC, LENGTH(nombre_cultivo), id_cultivo LIMIT 1)
   )`;
 
-/* Año de los pronósticos: el próximo sin cifra oficial, como en las páginas, o el más cercano al pedido. Un pedido de un año
-   ya publicado no cuenta: el modelo de lenguaje a veces lo inventa. */
+/* Año de los pronósticos: el mismo con que abren las páginas, o el más cercano al pedido. Un pedido de un año ya publicado no
+   cuenta: el modelo de lenguaje a veces lo inventa. */
 const ANIO = (pedido = "NULL", escenario = "Neutral") => `
   elegido AS (
     SELECT anio FROM pred_pronostico
     WHERE id_version = ${VERSION_ACTIVA} AND tipo = 'pronostico' AND escenario = '${escenario}'
-    GROUP BY anio ORDER BY ABS(anio - GREATEST(${pedido}::int, ${ANIO_PROXIMO})) LIMIT 1
+    GROUP BY anio ORDER BY ABS(anio - CASE WHEN ${pedido}::int > ${ANIO_OFICIAL} THEN ${pedido}::int ELSE ${ANIO_PROXIMO} END) LIMIT 1
   )`;
 
 const PRONOSTICO = `

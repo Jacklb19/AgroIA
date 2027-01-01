@@ -11,6 +11,10 @@ import { consultar } from "../lib/db.js";
 
 export const RAIZ_WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/* El año que se muestra si no se pide otro: el que está en curso en Colombia. La semilla pronostica de 2026 a 2028. */
+const EN_CURSO = Number(new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" }).slice(0, 4));
+export const ANIO = Math.min(Math.max(EN_CURSO, 2026), 2028);
+
 const escuchar = (servidor) => new Promise((listo) => servidor.listen(0, "127.0.0.1", () => listo(servidor.address().port)));
 
 export async function exigirSemilla() {

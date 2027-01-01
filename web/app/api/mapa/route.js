@@ -5,7 +5,7 @@ import { nivelSequia } from "@/lib/sequia";
 
 const CAMBIO = `p.rendimiento_predicho / ${REFERENCIA} - 1`, ESTABLE = CAMBIO_ESTABLE_PCT / 100;
 
-/* Cambio mediano esperado por municipio en ?anio= (por defecto, el próximo sin dato oficial) frente al último rendimiento
+/* Cambio mediano esperado por municipio en ?anio= (por defecto, el que está en curso) frente al último rendimiento
    que el modelo aceptó, sobre todos los cultivos del municipio, y cuántos de ellos bajan o suben más de CAMBIO_ESTABLE_PCT.
    Aparte, en `sequia`, la lluvia del último mes con datos en todos los municipios, tengan pronóstico o no. */
 export const GET = ruta("mapa", async (request) => {

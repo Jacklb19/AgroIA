@@ -41,10 +41,12 @@ export const ULTIMO_REAL = `(
   ORDER BY t.anio DESC LIMIT 1)`;
 export const ultimoReal = (u) => u && { anio: u.anio, valor: redondear(u.valor) };
 
-/* Último año con cifras oficiales y año que se muestra si no se pide otro: el primero con pronóstico después de ese. */
+/* Último año con cifras oficiales y año que se muestra si no se pide otro: el que está en curso o, si no tiene pronóstico, el más cercano
+   que quede sin cifras oficiales. */
 export const ANIO_OFICIAL = "(SELECT MAX(t.anio) FROM fact_produccion_agricola f JOIN dim_tiempo t ON t.id_tiempo = f.id_tiempo)";
+const ANIO_EN_CURSO = "EXTRACT(YEAR FROM NOW() AT TIME ZONE 'America/Bogota')::int";
 export const ANIO_PROXIMO = `(
-  SELECT COALESCE(MIN(p.anio) FILTER (WHERE p.anio > ${ANIO_OFICIAL}), MAX(p.anio))
+  SELECT COALESCE(MIN(p.anio) FILTER (WHERE p.anio > ${ANIO_OFICIAL} AND p.anio >= ${ANIO_EN_CURSO}), MAX(p.anio))
   FROM pred_pronostico p WHERE p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico')`;
 
 /* Rendimiento máximo creíble de un cultivo: el doble del percentil 90 de lo registrado. Lo que lo supera suele venir de

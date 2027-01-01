@@ -418,7 +418,7 @@ const SPEC = {
       metricas: { type: ["object", "null"], description: "Lo que midió el entrenamiento: errores del modelo y de los métodos simples, cobertura del rango e importancia de las variables", additionalProperties: true },
       anios: lista(objeto({ anio: entero, escenarios: lista(texto) })),
       anio_oficial: { ...nulo(entero), description: "Último año con cifras de la EVA" },
-      anio_proximo: { ...nulo(entero), description: "Primer año con pronóstico y sin cifra oficial: el que se muestra si no se pide otro" },
+      anio_proximo: { ...nulo(entero), description: "Año que se muestra si no se pide otro: el que está en curso o, si no tiene pronóstico, el más cercano sin cifra oficial" },
       enso: oNulo(objeto({ anio: entero, mes: entero, nombre_mes: texto, fase: nulo(texto), oni: nulo(numero) })),
       modelo_alertas: oNulo(objeto({ exactitud: nulo(numero), recall_alto: nulo(numero) })),
     }),

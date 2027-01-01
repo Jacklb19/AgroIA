@@ -64,9 +64,10 @@ function PorAnio({ cobertura: { filas, texto } }) {
 
 function Precision({ consulta }) {
   if (!consulta.datos) return <Estado consulta={consulta} cargando="Cargando métricas del modelo…" fallo="Las métricas no están disponibles." />;
-  const { metricas, version, anio_proximo: proximo } = consulta.datos;
+  const { metricas, version, anios: pronosticados, anio_oficial: oficial } = consulta.datos;
   const m = metricas?.modelo;
   if (!m) return <p className="panel-empty">Todavía no hay un modelo entrenado con métricas en la base de datos.</p>;
+  const siguiente = pronosticados.find((a) => a.anio > oficial)?.anio;
   const grupos = comparacion(metricas);
   const anios = aniosDePrueba(metricas);
   const cambiaron = metricas.actualizadas?.modelo;
@@ -115,7 +116,7 @@ function Precision({ consulta }) {
           {cobertura && <PorAnio cobertura={cobertura} />}
           <p className="fine-print">
             {anios.length > 0 && `Medido con cosechas de ${enLista(anios)}, después de entrenar solo con los años anteriores. Esos resultados estaban a la vista mientras se comparaban diseños, así que no es una prueba completamente ciega. `}
-            {proximo && `La primera será la EVA de ${proximo}: el pronóstico ya quedó emitido, con su fecha de corte. `}
+            {siguiente && `La primera será la EVA de ${siguiente}: el pronóstico ya quedó emitido, con su fecha de corte. `}
             {grupos.length > 0 && `${balance(grupos[0])} ${sobreRepetidas(metricas)} `}
             Lo que agrega el modelo es un rango con aciertos medidos, algo que repetir la cifra no da.
             Versión {version.id}{entrenado && `, entrenada el ${entrenado}`}.

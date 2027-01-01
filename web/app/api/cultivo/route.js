@@ -9,7 +9,7 @@ const LISTA = `
   GROUP BY c.id_cultivo, c.nombre_cultivo
   ORDER BY municipios DESC, c.nombre_cultivo`;
 
-/* $1 = cultivo, $2 = año del pronóstico o null para el próximo. El ranking excluye valores poco creíbles y municipios con menos de tres
+/* $1 = cultivo, $2 = año del pronóstico o null para el que está en curso. El ranking excluye valores poco creíbles y municipios con menos de tres
    años de historia. */
 const DETALLE = `
   WITH pedido AS (SELECT COALESCE($2::int, ${ANIO_PROXIMO}) AS anio),

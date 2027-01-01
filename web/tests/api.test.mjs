@@ -6,7 +6,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { consultar } from "../lib/db.js";
 import { ErrorBD } from "../lib/errores.js";
-import { RAIZ_WEB, arrancarWeb, ejecutarNode, intermediario, proveedorFalso, sembrarPrecios, validadorOpenapi } from "./apoyo.mjs";
+import { ANIO, RAIZ_WEB, arrancarWeb, ejecutarNode, intermediario, proveedorFalso, sembrarPrecios, validadorOpenapi } from "./apoyo.mjs";
 
 const EJEMPLOS = path.join(RAIZ_WEB, "..", "docs", "alpa", "ejemplos");
 const PILOTO = { id_municipio: "73268", id_cultivo: 1, anio: 2027 };
@@ -185,7 +185,7 @@ test("prioridades: la lista de sequía va por severidad y después por área, y 
     assert.deepEqual(filas.map((f) => [f.municipio.nombre, f.cultivo.nombre]),
       [["Saldaña", "Arroz"], ["Saldaña", "Maíz"], ["Espinal", "Maíz"], ["Espinal", "Arroz"], ["Espinal", "Papaya"]]);
     assert.deepEqual([conteo.total, filas[0].area.ha, filas[2].sequia.clase, filas[2].sequia.mes], [5, 3000, "Sequía moderada", 11]);
-    assert.ok(filas.every((f) => f.anio === 2026), "sin pedir un año no se repite cada cultivo");
+    assert.ok(filas.every((f) => f.anio === ANIO), "sin pedir un año no se repite cada cultivo");
     for (const f of filas) {
       const { cuerpo } = await pedir("/api/prediccion", { id_municipio: f.municipio.id, id_cultivo: f.cultivo.id, anio: f.anio });
       assert.deepEqual(f.prioridad_revision, cuerpo.prioridad_revision, "la regla no cambia");
@@ -219,9 +219,9 @@ test("prioridades: una versión sin fecha de corte no prioriza nada", async () =
   }
 });
 
-test("el año que se muestra por defecto es el próximo sin cifras oficiales, igual en todas las rutas", async () => {
+test("el año que se muestra por defecto es el que está en curso, igual en todas las rutas", async () => {
   const [{ cuerpo: activo }, mapa, cultivo] = await Promise.all([pedir("/api/modelo"), pedir("/api/mapa"), pedir("/api/cultivo?id=1")]);
-  assert.deepEqual([activo.anio_oficial, activo.anio_proximo, mapa.cuerpo.anio, cultivo.cuerpo.anio], [2025, 2026, 2026, 2026]);
+  assert.deepEqual([activo.anio_oficial, activo.anio_proximo, mapa.cuerpo.anio, cultivo.cuerpo.anio], [2025, ANIO, ANIO, ANIO]);
 });
 
 test("el mapa cuenta la sequía del último mes en todos los municipios, igual que SQL", async () => {
@@ -247,8 +247,8 @@ test("el mapa cuenta cuántos cultivos bajan o suben en cada municipio, igual qu
   const filas = await consultar(`
     SELECT TRIM(id_municipio) AS id, COUNT(*)::int AS cultivos, COUNT(*) FILTER (WHERE razon < 0.97)::int AS bajan, COUNT(*) FILTER (WHERE razon > 1.03)::int AS suben
     FROM (SELECT p.id_municipio, p.rendimiento_predicho / p.referencia_t_ha AS razon FROM pred_pronostico p JOIN model_version v USING (id_version)
-          WHERE v.nombre_modelo = 'xgboost_pronostico' AND v.activo AND p.tipo = 'pronostico' AND p.escenario = 'Neutral' AND p.anio = 2026 AND p.referencia_t_ha > 0) x
-    GROUP BY 1 ORDER BY 1`);
+          WHERE v.nombre_modelo = 'xgboost_pronostico' AND v.activo AND p.tipo = 'pronostico' AND p.escenario = 'Neutral' AND p.anio = $1 AND p.referencia_t_ha > 0) x
+    GROUP BY 1 ORDER BY 1`, [ANIO]);
   const conteo = ({ id, cultivos, bajan, suben }) => ({ id, cultivos, bajan, suben });
   assert.deepEqual(puntos.map(conteo).sort((a, b) => a.id.localeCompare(b.id)), filas.map(conteo));
 });
