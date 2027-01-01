@@ -59,6 +59,17 @@ test("toda propiedad que se usa existe y toda la que existe se usa", () => {
   assert.deepEqual(propiedades.map((p) => p.nombre).filter((n) => !usadas.has(n)), [], "existen y no se usan");
 });
 
+test("toda clase de las hojas se usa en la página, y todo ícono, fuera de /sistema", () => {
+  /* Una clase se escribe entera o, si depende de un dato, con su comienzo: `nivel-${nivel}`. */
+  const textos = codigo.map(([, t]) => t).join("\n"), palabras = new Set(textos.match(/[\w-]+/g)), comienzos = [...textos.matchAll(/([\w-]+-)\$\{/g)].map((m) => m[1]);
+  const clases = new Set(hojas.flatMap(([, t]) => [...t.replace(/\([^()]*\.(webp|woff2)[^()]*\)|url\([^)]*\)/g, "").replace(/\{[^{}]*\}/g, "{}").matchAll(/\.([a-z][\w-]*)/g)].map((m) => m[1])));
+  assert.deepEqual([...clases].filter((c) => !palabras.has(c) && !comienzos.some((k) => c.startsWith(k))), [], "clases que nadie usa");
+  const iconos = [...leer("app/components/trazos.js").matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+  const fuera = codigo.filter(([f]) => !/PageSistema|trazos|icons/.test(f)).map(([, t]) => t).join("\n");
+  assert.ok(iconos.length > 20);
+  assert.deepEqual(iconos.filter((i) => !new RegExp(`Icon\\.${i}\\b|icono?: "${i}"`).test(fuera)), [], "íconos que nadie usa");
+});
+
 /* ── Contraste (WCAG 2.2): 4,5 en el texto y 3 en los bordes de los controles y las marcas ── */
 const escala = Object.fromEntries(ESCALAS.flatMap((c) =>
   [...leer(`node_modules/@radix-ui/colors/${c}.css`).split("@supports")[0].matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2]])));
@@ -74,7 +85,8 @@ test("todo texto contrasta con el fondo donde va", () => {
     ...["campo", "campo-hondo", "campo-claro", "hoja"].map((s) => ["claro", s, 4.5]), ["tinta", "naranja", 4.5], ["tinta", "naranja-claro", 4.5],
     ["tinta", "rocio", 4.5], ["tinta-suave", "rocio", 4.5], ["hoja", "rocio", 4.5], ["tinta", "durazno", 4.5], ["tinta-suave", "durazno", 4.5],
     ...["maiz", "agua", "cafe", "cacao"].flatMap((t) => [[`${t}-hondo`, `${t}-claro`, 4.5], ["tinta", `${t}-claro`, 4.5], ["tinta-suave", `${t}-claro`, 4.5], [`${t}-hondo`, "tarjeta", 4.5]]),
-    ["contorno", "tarjeta", 3], ["hoja", "pista", 3], ["atencion-viva", "tarjeta", 3], ["aviso-vivo", "tarjeta", 3],
+    ["contorno", "tarjeta", 3], ["hoja", "pista", 3], ["atencion-viva", "tarjeta", 3], ["aviso-vivo", "tarjeta", 3], ["estable", "tarjeta", 3],
+    ...["campo", "campo-hondo", "campo-claro"].map((s) => ["naranja-claro", s, 3]), ...SUPERFICIES.map((s) => ["atencion", s, 3]),       // el borde del foco
   ];
   assert.deepEqual(pares.filter(([a, b, min]) => contraste(a, b) < min).map(([a, b]) => `${a} sobre ${b}: ${contraste(a, b).toFixed(2)}`), []);
 });

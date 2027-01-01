@@ -208,7 +208,7 @@ function Conversacion() {
       <div className="chat-messages" ref={messagesRef} role="log" aria-label="Conversación" tabIndex={0}>
         {messages.length === 0 && !loading && (
           <div className="chat-empty">
-            <div className="chat-empty-icon"><Icon.message size={28} strokeWidth={1.6} /></div>
+            <div className="chat-empty-icon"><Icon.message size={28} /></div>
             <h2 className="chat-empty-title">¿En qué te ayudo hoy?</h2>
             <p className="chat-empty-sub">Elige una pregunta de ejemplo o escribe la tuya.</p>
             <div className="idea-groups">
@@ -296,7 +296,7 @@ function SinActivar() {
     <div className="chat-main">
       <div className="chat-messages">
         <div className="chat-empty">
-          <div className="chat-empty-icon"><Icon.message size={28} strokeWidth={1.6} /></div>
+          <div className="chat-empty-icon"><Icon.message size={28} /></div>
           <h2 className="chat-empty-title">El asistente todavía no está activo</h2>
           <p className="chat-empty-sub">Aún no puede recibir preguntas. Los datos que consultaría ya están en estas páginas.</p>
           <div className="salidas">
