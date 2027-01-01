@@ -2141,13 +2141,31 @@ test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omi
   await p.cerrar();
 });
 
+test("la guía no tapa el campo que explica, tampoco con el teléfono acostado", { skip: omitir }, async () => {
+  for (const [ancho, alto] of [[844, 390], [667, 375], [932, 430], [390, 664], [1366, 641]]) {
+    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true });
+    await pulsar(p, ".btn-tour-start");
+    for (let paso = 1; paso <= 4; paso++) {
+      const { tapa, sale } = await p.evaluar(() => {
+        const campo = document.querySelector(".tour-spotlight").getBoundingClientRect(), globo = document.querySelector(".tour-tooltip").getBoundingClientRect();
+        return { tapa: globo.top < campo.bottom && globo.bottom > campo.top && globo.left < campo.right && globo.right > campo.left, sale: globo.top < 0 || globo.left < 0 || globo.bottom > innerHeight || globo.right > innerWidth };
+      });
+      assert.deepEqual([tapa, sale], [false, false], `paso ${paso} a ${ancho} × ${alto}`);
+      await pulsar(p, ".tour-next");
+    }
+    await p.cerrar();
+  }
+});
+
 test("el último paso de la guía muestra la cifra principal", { skip: omitir }, async () => {
-  for (const medidas of [{ ancho: 1280, alto: 720 }, { ancho: 375, alto: 812 }]) {
+  for (const medidas of [{ ancho: 1280, alto: 720 }, { ancho: 375, alto: 812 }, { ancho: 844, alto: 390 }]) {
     const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ...medidas, movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");
     for (let i = 0; i < 4; i++) await pulsar(p, ".tour-next");
     const r = await p.evaluar(() => {
-      const [cifra, globo, menu] = [".result-num", ".tour-tooltip", "header"].map((s) => document.querySelector(s).getBoundingClientRect());
+      const [globo, menu] = [".tour-tooltip", "header"].map((s) => document.querySelector(s).getBoundingClientRect()), escrito = document.createRange();
+      escrito.selectNodeContents(document.querySelector(".result-num"));
+      const cifra = escrito.getBoundingClientRect();
       const tapada = cifra.left < globo.right && cifra.right > globo.left && cifra.top < globo.bottom && cifra.bottom > globo.top;
       return { titulo: document.getElementById("tour-titulo").innerText, tapada, visible: cifra.top >= menu.bottom && cifra.bottom <= innerHeight };
     });

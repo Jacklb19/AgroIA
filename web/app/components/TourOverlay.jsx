@@ -13,7 +13,9 @@ function posicion({ rect, ancho, alto }, placement) {
     const top = entre(16, rect.top + rect.height / 2 - alto / 2, h - alto - 16);
     return lado === "right" ? { top, left: rect.right + PAD + GAP } : { top, right: w - rect.left + PAD + GAP };
   }
-  const left = entre(16, rect.left, w - ancho - 20);
+  /* Si no cabe debajo tapa una parte de lo que explica: se pega a la derecha, porque la cifra va a la izquierda. */
+  const cabe = lado === "top" || rect.bottom + PAD + GAP + alto + 16 <= h;
+  const left = cabe ? entre(16, rect.left, w - ancho - 20) : w - ancho - 20;
   return lado === "top"
     ? { bottom: entre(16, h - rect.top + PAD + GAP, h - alto - 16), left }
     : { top: entre(16, rect.bottom + PAD + GAP, h - alto - 16), left };
