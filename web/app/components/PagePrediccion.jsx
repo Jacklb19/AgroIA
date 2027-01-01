@@ -287,8 +287,9 @@ function anotarSiCabe(consulta) {
   const medir = (crecio) => {
     const arriba = document.querySelector("header").offsetHeight + AIRE, sobra = window.innerHeight - arriba - consulta.offsetHeight - AIRE;
     const acompana = consulta.hasAttribute("data-cabe") && consulta.getBoundingClientRect().top > consulta.parentElement.getBoundingClientRect().top + 1;
-    consulta.toggleAttribute("data-cabe", sobra >= 0 || (crecio && acompana));
-    consulta.style.top = sobra < 0 ? `${arriba + sobra}px` : "";
+    const sigue = crecio && acompana && sobra < 0;
+    consulta.toggleAttribute("data-cabe", sigue || sobra >= 0);
+    consulta.style.top = sigue ? `${arriba + sobra}px` : "";
   };
   const cambios = new ResizeObserver(() => medir(true)), alCambiarVentana = () => medir(false);
   cambios.observe(consulta);

@@ -2028,6 +2028,20 @@ test("la consulta acompaña al pronóstico si cabe entera, y el menú nunca tapa
   }
 });
 
+test("la consulta empieza a la altura del resultado aunque no quepa en la ventana", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1536, alto: 900, movimientoReducido: true });
+  for (const [ancho, alto] of [[1536, 900], [1536, 730], [1366, 641], [1280, 585], [901, 700], [900, 700], [390, 844], [390, 664], [320, 568]]) {
+    await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: alto, deviceScaleFactor: 1, mobile: false });
+    const corrida = await p.evaluar(async () => {
+      for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
+      const arriba = (s) => document.querySelector(s).getBoundingClientRect().top;
+      return [scrollY, Math.round(arriba("#consulta") - arriba(".predict-grid"))];
+    });
+    assert.deepEqual(corrida, [0, 0], `${ancho} × ${alto}`);
+  }
+  await p.cerrar();
+});
+
 test("la consulta no se va de la vista si crece mientras acompaña al pronóstico", { skip: omitir }, async () => {
   const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 820, movimientoReducido: true });
   const ventana = (alto) => p.cdp("Emulation.setDeviceMetricsOverride", { width: 1366, height: alto, deviceScaleFactor: 1, mobile: false });
