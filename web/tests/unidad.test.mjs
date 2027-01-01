@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { anioDe, divipola, entero, fechaIso, leerJson, opcion, redondear, ruta } from "../lib/api.js";
@@ -13,6 +13,7 @@ import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
 import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
+import { insumoDe } from "../lib/insumos.js";
 import { lluviaRegional } from "../lib/lluvia.js";
 import { alturaEn, camino, corteDe, encuadrar, leerPieza, lugarDelRotulo, proyector, salientes } from "../lib/mapa3d.js";
 import { TIPOS, ajusteEntre, avanceDe, camaraEn, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
@@ -22,6 +23,13 @@ import { claseSequia, nivelSequia } from "../lib/sequia.js";
 
 const rechaza = (fn) => assert.throws(fn, ErrorEntrada);
 const peticion = (cuerpo) => new Request("http://x/", { method: "POST", body: cuerpo });
+
+test("las siglas de la presentación de un insumo van en mayúsculas, y lo demás queda igual", () => {
+  const nombre = (nombre_insumo) => insumoDe({ id_insumo: 1, nombre_insumo, tipo_insumo: "x", presentacion: "1 litro" }).nombre;
+  assert.equal(nombre("Panzer 480 Sl"), "Panzer 480 SL");
+  assert.equal(nombre("Manzate 200 Wp Azul"), "Manzate 200 WP Azul");
+  assert.equal(nombre("Ecoterra Gránulos"), "Ecoterra Gránulos");
+});
 
 test("divipola conserva el cero inicial y solo acepta cinco dígitos en texto", () => {
   assert.equal(divipola("05001"), "05001");
