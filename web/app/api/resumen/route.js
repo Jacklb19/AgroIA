@@ -1,8 +1,9 @@
 import { CACHE_5_MIN, ruta } from "@/lib/api";
+import { hayModelo } from "@/lib/asistente/clave";
 import { consultar } from "@/lib/db";
 import { VERSION_ACTIVA, titulo } from "@/lib/modelo";
 
-/* Cifras de cobertura para el Inicio, calculadas sobre la base. */
+/* Cifras de cobertura para el Inicio, calculadas sobre la base, y si el asistente ya puede responder. */
 export const GET = ruta("resumen", async () => {
   const [cifras] = await consultar(`
     SELECT p.municipios, p.cultivos, p.combinaciones, f.anio_desde, f.anio_hasta, f.registros,
@@ -26,5 +27,5 @@ export const GET = ruta("resumen", async () => {
         FROM dim_municipio m GROUP BY nombre_departamento) d
     ) s
   `);
-  return { fromDB: true, ...cifras, departamentos_sin_pronostico: cifras.departamentos_sin_pronostico.map(titulo) };
+  return { fromDB: true, asistente: hayModelo(), ...cifras, departamentos_sin_pronostico: cifras.departamentos_sin_pronostico.map(titulo) };
 }, { cache: CACHE_5_MIN });

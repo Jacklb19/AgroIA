@@ -151,9 +151,10 @@ const USOS = [
   { href: "/datos", nombre: "Explorar los datos", tono: "agua", texto: "El informe completo, qué tan bien predice el modelo y de cuándo es cada dato." },
   { href: "/asistente", nombre: "Preguntar", tono: "cacao", texto: "El asistente responde solo con los datos de Alpa." },
 ];
+const PRONTO = "Pronto: el asistente responderá solo con los datos de Alpa.";
 
-/* Cada ficha muestra algo de la página a la que lleva. */
-export function Usos({ pronostico, fechas }) {
+/* Cada ficha muestra algo de la página a la que lleva. `asistente` dice si ya puede responder; mientras no, la ficha no lo promete. */
+export function Usos({ pronostico, fechas, asistente }) {
   const muestras = {
     "/prioridades": <PrimeroDeLaLista />,
     "/prediccion": pronostico?.yhat != null && <Piloto pronostico={pronostico} />,
@@ -171,7 +172,7 @@ export function Usos({ pronostico, fechas }) {
             <Link href={href} className={`ficha ${foto ? "ficha-foto con-texto" : tono}`}>
               {foto && <Fondo foto={foto} ancho="58vw" />}
               {muestras[href]}
-              <strong>{nombre} <Icon.arrow className="arrow" /></strong><span>{texto}</span>
+              <strong>{nombre} <Icon.arrow className="arrow" /></strong><span>{href === "/asistente" && asistente === false ? PRONTO : texto}</span>
             </Link>
           </li>
         ))}

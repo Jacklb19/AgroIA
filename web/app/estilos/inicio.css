@@ -162,7 +162,7 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .dispersas i { padding: var(--espacio-2) var(--espacio-4); border-radius: var(--redondeo-total); background: var(--tarjeta); color: var(--tema-hondo); font-size: var(--letra-dato); font-style: normal; font-weight: var(--peso-medio); box-shadow: var(--sombra-1); }
 
 /* ── Vuelo ── */
-.vuelo { height: 340vh; color: var(--claro); }
+.vuelo { height: 300vh; color: var(--claro); }
 .vuelo-escena { position: sticky; top: 0; height: 100svh; border-radius: var(--redondeo-4); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-campo); overflow: hidden; }
 .vuelo-toma, .vuelo-toma canvas, .vuelo-final, .vuelo-final img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Las imágenes se salen un 4 % de cada lado: al ajustar un cuadro a otra cámara, sus bordes se corren hasta un 3 %. */
@@ -183,7 +183,7 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .vuelo [data-parada="0"] li:nth-child(1), .vuelo [data-parada="1"] li:nth-child(2), .vuelo [data-parada="2"] li:nth-child(3) { opacity: 1; pointer-events: auto; transform: none; }
 
 /* ── Cómo funciona ── */
-.pasos { height: 260vh; margin-top: var(--espacio-4); color: var(--claro); }
+.pasos { height: 220vh; margin-top: var(--espacio-4); color: var(--claro); }
 .pasos-escena { position: sticky; top: 0; height: 100svh; min-height: 560px; display: grid; align-items: center; border-radius: var(--redondeo-4); background: var(--campo-hondo); overflow: hidden; }
 .pasos-escena > * { grid-area: 1 / 1; }
 .pasos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5); opacity: 0; transform: scale(1.08); transition: opacity var(--tiempo-3), transform var(--tiempo-4) var(--curva); }
@@ -193,7 +193,7 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .pasos .marco { position: relative; z-index: var(--capa-sobre); width: 100%; padding-top: var(--barra); }
 .pasos ol { list-style: none; margin: 0; padding: 0; }
 .pasos li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); gap: var(--espacio-6); align-items: center; }
-.pasos h3 { font-size: var(--letra-monumento); opacity: 0.5; transition: opacity var(--tiempo-2), transform var(--tiempo-3) var(--curva); }
+.pasos h3 { font-size: var(--letra-monumento); opacity: 0.66; transition: opacity var(--tiempo-2), transform var(--tiempo-3) var(--curva); }
 .pasos p { font-size: var(--letra-entrada); opacity: 0; transform: translateY(14px); transition: opacity var(--tiempo-2), transform var(--tiempo-3) var(--curva); }
 .pasos [data-activo=true] h3 { opacity: 1; transform: translateX(0.12em); }
 .pasos [data-activo=true] p { opacity: 1; transform: none; }
@@ -238,9 +238,12 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .precios-intro { grid-column: span 5; grid-row: span 2; justify-content: flex-start; align-items: flex-start; gap: var(--espacio-4); }
 .precios-intro h2 { margin-bottom: var(--espacio-3); }
 .precios-intro .boton { margin-top: auto; }
+/* La mazorca va en su propio renglón, al lado del botón: así no tapa el texto aunque la ficha quede baja. */
+.precios-pie { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--espacio-4); width: 100%; margin-top: auto; }
+.precios-pie .boton { flex: none; }
 .precios-intro .notice-bar { color: var(--tinta); }
-.mazorca { position: absolute; right: var(--espacio-4); bottom: var(--espacio-4); width: clamp(150px, 15vw, 218px); aspect-ratio: 2 / 3; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--campo-hondo) 60%, transparent)); pointer-events: none; }
-.mazorca canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mazorca { position: relative; flex: 0 1 218px; margin: 0 calc(-1 * var(--espacio-4)) calc(-1 * var(--espacio-4)) 0; aspect-ratio: 2 / 3; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--campo-hondo) 60%, transparent)); pointer-events: none; }
+.mazorca :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .precios-semana .ficha:not(.noche) { grid-column: span 7; justify-content: flex-start; padding: var(--espacio-5); }
 .precios-semana h3 { margin-left: var(--espacio-2); }
 .precios-filas { display: grid; gap: var(--espacio-2); list-style: none; margin: 0; padding: 0; }
@@ -289,6 +292,9 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .bloque-video { padding-block: 0; }
 .bloque-video h2 { margin-bottom: var(--espacio-6); }
 .inicio .video { box-shadow: var(--sombra-2); }
+.video-marco { position: relative; }
+.video-marco .boton { position: absolute; right: clamp(12px, 3vw, 40px); bottom: clamp(12px, 3vw, 40px); box-shadow: var(--sombra-2); }
+.video-marco .boton small { font-size: var(--letra-nota); font-weight: var(--peso-normal); }
 
 /* ── Para quién ── */
 .para-quien { padding-block: var(--espacio-seccion); }
@@ -366,6 +372,8 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .cifras > li:last-child { grid-column: 1 / -1; min-height: 40vw; }
   .precios-intro, .precios-semana .ficha:not(.noche) { grid-column: 1 / -1; grid-row: auto; }
   .precios-intro { padding-right: calc(218px + var(--espacio-6)); min-height: 380px; }
+  .precios-pie { display: contents; }
+  .mazorca { position: absolute; right: var(--espacio-4); bottom: var(--espacio-4); width: clamp(150px, 15vw, 218px); margin: 0; }
   .uso:is(:nth-child(1), :nth-child(2)) { grid-column: 1 / -1; grid-row: auto; }
   .uso:nth-child(n + 3) { grid-column: span 6; }
   .uso:nth-child(1) { min-height: 46vw; }
@@ -407,8 +415,10 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .cifras > li:last-child { min-height: 56vw; }
   .errores { grid-template-columns: minmax(0, 1fr); gap: var(--espacio-5); }
   .vuelo-final p { top: calc(var(--barra) + var(--espacio-4)); bottom: auto; }
-  .precios-intro { padding-right: var(--espacio-5); padding-bottom: calc(218px + var(--espacio-6)); }
+  .precios-intro { padding-right: var(--espacio-5); min-height: 0; }
   .precios-intro .boton { margin-top: 0; }
+  .precios-pie { display: flex; flex-wrap: wrap; }
+  .mazorca { position: relative; right: auto; bottom: auto; flex: none; margin-left: auto; }
   .precios-semana .ficha:not(.noche) { padding: var(--espacio-5) var(--espacio-3) var(--espacio-3); }
   .precios-filas li { grid-template-columns: 56px minmax(0, 1fr); padding-left: var(--espacio-2); }
   .precios-filas li > span:nth-child(3) { grid-column: 2; display: flex; justify-content: space-between; align-items: baseline; gap: var(--espacio-3); text-align: left; }

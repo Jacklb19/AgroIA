@@ -16,18 +16,24 @@ import useConsulta from "./useConsulta";
 import usePiloto from "./usePiloto";
 import lluvia from "@/public/lluvia_enso.json";
 
-/* Sin portada se carga el principio del video, para no mostrar un recuadro negro. */
-function Video({ src, portada, subtitulos }) {
-  const [fallo, setFallo] = useState(false);
+/* Sobre la portada hay un botón propio; los controles del navegador salen cuando el video empieza. Sin portada se carga el principio del
+   video, para no mostrar un recuadro negro, con los controles desde el comienzo. */
+function Video({ src, portada, subtitulos, dura }) {
+  const video = useRef(null);
+  const [fallo, setFallo] = useState(false), [visto, setVisto] = useState(!portada);
+  const ver = () => { setVisto(true); video.current.focus({ preventScroll: true }); video.current.play().catch(() => {}); };      // si no carga, avisa onError
   return (
     <section className="marco bloque-video" aria-labelledby="video-titulo">
       <h2 id="video-titulo" data-aparece>Alpa en un video</h2>
       {fallo ? (
         <p className="notice-bar info" role="alert"><Icon.info size={16} /> <span>No pudimos reproducir el video aquí. <a href={src} className="enlace-serie">Ábrelo aparte</a> o recarga la página.</span></p>
       ) : (
-        <video className="video" controls playsInline src={src} poster={portada} preload={portada ? "none" : "metadata"} aria-labelledby="video-titulo" onError={() => setFallo(true)}>
-          {subtitulos && <track kind="captions" src={subtitulos} srcLang="es" label="Español" />}
-        </video>
+        <div className="video-marco">
+          <video ref={video} className="video" controls={visto} tabIndex={visto ? 0 : -1} playsInline src={src} poster={portada} preload={portada ? "none" : "metadata"} aria-labelledby="video-titulo" onPlay={() => setVisto(true)} onError={() => setFallo(true)}>
+            {subtitulos && <track kind="captions" src={subtitulos} srcLang="es" label="Español" />}
+          </video>
+          {!visto && <button type="button" className="boton" onClick={ver}><Icon.play size={18} /> Ver el video <small>{dura}</small></button>}
+        </div>
       )}
     </section>
   );
@@ -99,7 +105,7 @@ export default function PageInicio({ video }) {
 
       <PreciosSemana consulta={precios} />
 
-      <Usos pronostico={piloto.pronostico} fechas={fechas} />
+      <Usos pronostico={piloto.pronostico} fechas={fechas} asistente={cobertura.datos?.asistente} />
 
       <section className="lluvia-inicio" aria-labelledby="lluvia-titulo">
         <div className="marco">

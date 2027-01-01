@@ -8,7 +8,7 @@ export const DOCS_URL = `${REPO_URL}/docs`;
 
 /* Video explicativo de Inicio. Para publicarlo, copia los archivos a web/public/video/ con estos nombres y vuelve a
    construir la web. Mientras no esté el .mp4, la sección no aparece. */
-export const VIDEO = { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subtitulos: "/video/alpa.vtt" };
+export const VIDEO = { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subtitulos: "/video/alpa.vtt", dura: "3 minutos" };
 
 /* Caso piloto con el que abren Inicio y Predicción si está en los datos: maíz en El Espinal, Tolima. */
 export const PILOTO = { municipio: "73268", cultivo: /^ma[ií]z\b/i };

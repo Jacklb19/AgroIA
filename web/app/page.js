@@ -8,5 +8,5 @@ const publicado = (ruta) => (existsSync(join(/* turbopackIgnore: true */ process
 
 export default function Page() {
   const src = publicado(VIDEO.src);
-  return <PageInicio video={src && { src, portada: publicado(VIDEO.portada), subtitulos: publicado(VIDEO.subtitulos) }} />;
+  return <PageInicio video={src && { src, portada: publicado(VIDEO.portada), subtitulos: publicado(VIDEO.subtitulos), dura: VIDEO.dura }} />;
 }

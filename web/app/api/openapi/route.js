@@ -74,6 +74,7 @@ const SPEC = {
         anio_desde: nulo(entero), anio_hasta: nulo(entero), registros: entero,
         municipios_sin_pronostico: { ...entero, description: "Municipios del país que no tienen ningún pronóstico" },
         departamentos_sin_pronostico: { ...lista(texto), description: "Departamentos sin ningún municipio con pronóstico" },
+        asistente: { type: "boolean", description: "Si el asistente puede responder: necesita la clave de un modelo de lenguaje" },
       })),
       ...errores(),
     } } },

@@ -276,9 +276,9 @@ test("lo que más se cosecha en cada departamento sale igual que en SQL", async 
   assert.ok(departamentos.some((d) => d.principales.length), "algún departamento tiene cosechas");
 });
 
-test("el resumen dice qué departamentos no tienen ningún pronóstico", async () => {
-  const { municipios_sin_pronostico, departamentos_sin_pronostico } = (await pedir("/api/resumen")).cuerpo;
-  assert.deepEqual([municipios_sin_pronostico, departamentos_sin_pronostico], [5, ["Valle del Cauca"]]);
+test("el resumen dice qué departamentos no tienen ningún pronóstico y si el asistente puede responder", async () => {
+  const { municipios_sin_pronostico, departamentos_sin_pronostico, asistente } = (await pedir("/api/resumen")).cuerpo;
+  assert.deepEqual([municipios_sin_pronostico, departamentos_sin_pronostico, typeof asistente], [5, ["Valle del Cauca"], "boolean"]);
 });
 
 test("la respuesta sale de la base en el momento de pedirla", async () => {

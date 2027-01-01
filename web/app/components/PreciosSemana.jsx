@@ -10,8 +10,13 @@ import { cop } from "@/lib/format";
 
 const VISIBLES = 3, CUADROS = 46;     // los fotogramas de la mazorca (arte/mazorca/fotogramas.py): el 0 es abierta y el último, cerrada
 
-/* Un producto que cambia en todo el país llenaría la lista: de cada uno queda el mercado donde más cambió. */
-const unoPorProducto = (cambios) => cambios.filter((c, i) => cambios.findIndex((x) => x.producto.nombre === c.producto.nombre) === i).slice(0, VISIBLES);
+/* Lo que más subió y lo que más bajó. Un producto que cambia en todo el país llenaría las dos listas: de cada uno queda solo el mercado donde
+   más cambió, haya subido o bajado. */
+function losQueMas(subidas, bajadas) {
+  const todos = [...subidas, ...bajadas].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  const unicos = todos.filter((c, i) => todos.findIndex((x) => x.producto.nombre === c.producto.nombre) === i);
+  return [unicos.filter((c) => c.pct > 0).slice(0, VISIBLES), unicos.filter((c) => c.pct < 0).slice(0, VISIBLES)];
+}
 
 /* `mayor` es el cambio más grande de las dos listas: todas las barras van a la misma escala. */
 function Filas({ titulo, vacio, cambios, mayor, tono }) {
@@ -52,7 +57,7 @@ export default function PreciosSemana({ consulta: { datos } }) {
   const { informe, actualizacion } = datos ?? {};
   const { subidas = [], bajadas = [] } = informe?.semana ?? {};
   if (!subidas.length && !bajadas.length) return null;
-  const suben = unoPorProducto(subidas), bajan = unoPorProducto(bajadas), mayor = Math.max(...[...suben, ...bajan].map((c) => Math.abs(c.pct)));
+  const [suben, bajan] = losQueMas(subidas, bajadas), mayor = Math.max(...[...suben, ...bajan].map((c) => Math.abs(c.pct)));
   return (
     <section className="marco precios-semana" aria-labelledby="precios-semana">
       <div className="bento">
@@ -61,8 +66,10 @@ export default function PreciosSemana({ consulta: { datos } }) {
           <Boletin actualizacion={actualizacion} />
           <p>Precio por kilo en las centrales mayoristas que reportaron el {fechaDe(informe.fecha)} y cuánto cambió en una semana. No es el que recibe quien produce. De cada producto sale el mercado donde más cambió.</p>
           <p>Fuente: SIPSA, DANE.</p>
-          <Link href="/precios" className="boton">Ver todos los precios</Link>
-          <Mazorca />
+          <div className="precios-pie">
+            <Link href="/precios" className="boton">Ver todos los precios</Link>
+            <Mazorca />
+          </div>
         </div>
         <Filas titulo="Subieron" vacio="Ningún precio subió." cambios={suben} mayor={mayor} tono="maiz" />
         <Filas titulo="Bajaron" vacio="Ningún precio bajó." cambios={bajan} mayor={mayor} tono="agua" />

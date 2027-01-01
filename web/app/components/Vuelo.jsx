@@ -90,7 +90,7 @@ export default function Vuelo({ mapa, piloto: { cultivo, pronostico } }) {
             {tolima.length > 0 ? `${plural(tolima.length, "municipio", "municipios")}. ${plural(secos(tolima), "tiene", "tienen")} sequía.` : "El departamento del municipio piloto."}
           </li>
           <li>
-            <strong>Maíz en {grupos.piloto[0]?.municipio ?? "El Espinal"}</strong>
+            <strong>Maíz en {grupos.piloto[0]?.municipio ?? "Espinal"}</strong>
             {pronostico?.yhat != null
               ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y ${tHa(pronostico.high)}. `
               : "Aquí empezó Alpa. "}
