@@ -25,18 +25,32 @@
 .nav-mobile-link { animation: entra var(--tiempo-3) var(--curva) both; animation-delay: calc(var(--turno) * var(--tiempo-1) / 4); padding: var(--espacio-3) 0; font-size: var(--letra-seccion); font-family: var(--letra-titulos); font-weight: var(--peso-titulo); letter-spacing: var(--tramo-titulo); line-height: var(--renglon-corto); }
 .nav-mobile-link[aria-current] { color: var(--naranja); }
 
+/* ── Temas ── Una ficha o una página entera toma el color de lo que trata: un fondo claro, una luz y un tono hondo para títulos, íconos y
+   pestañas. El menú, las cabezas, los enlaces y el pie siguen en el verde de la marca. */
+.maiz { --tema: var(--maiz); --tema-claro: var(--maiz-claro); --tema-hondo: var(--maiz-hondo); }
+.agua { --tema: var(--agua); --tema-claro: var(--agua-claro); --tema-hondo: var(--agua-hondo); }
+.cafe { --tema: var(--cafe); --tema-claro: var(--cafe-claro); --tema-hondo: var(--cafe-hondo); }
+.cacao { --tema: var(--cacao); --tema-claro: var(--cacao-claro); --tema-hondo: var(--cacao-hondo); }
+:is(.maiz, .agua, .cafe, .cacao) { --tema-suave: color-mix(in srgb, var(--tema-claro) 55%, var(--tarjeta)); }
+:root:has(.page-top.maiz) { --luz: var(--maiz-claro); }
+:root:has(.page-top.agua) { --luz: var(--agua-claro); }
+:root:has(.page-top.cafe) { --luz: var(--cafe-claro); }
+:root:has(.page-top.cacao) { --luz: var(--cacao-claro); }
+:is(.maiz, .agua, .cafe, .cacao) > .container > .cabeza { background-image: var(--grano-noche), radial-gradient(44% 92% at 40% 124%, color-mix(in srgb, var(--tema) 58%, transparent), transparent), var(--malla-campo); }
+
 /* ── Títulos ── */
 .section-head { margin-bottom: var(--espacio-7); }
 .section-head :is(h1, h2) { max-width: 24ch; font-size: var(--letra-seccion); font-family: var(--letra-titulos); font-weight: var(--peso-titulo); letter-spacing: var(--tramo-titulo); line-height: var(--renglon-titulo); }
 .section-head p { max-width: var(--lectura); margin-top: var(--espacio-4); }
-.cabeza { display: grid; grid-template-columns: minmax(0, 1fr) 40%; margin: calc(-1 * var(--barra)) calc(50% - 50vw) var(--espacio-8); padding-top: var(--barra); border-radius: 0 0 var(--redondeo-4) var(--redondeo-4); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-campo); color: var(--claro); }
-.cabeza > div { grid-area: 1 / 1; display: grid; align-content: center; min-height: clamp(280px, 40svh, 400px); padding: var(--espacio-8) var(--espacio-6) var(--espacio-8) max(var(--margen), calc((100vw - var(--pagina)) / 2 + var(--margen))); }
-.cabeza:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
-.cabeza h1 { max-width: 20ch; font-size: var(--letra-titulo); }
+/* La cabeza de una página es baja: los datos empiezan en la primera pantalla. La foto entra por la derecha y se deshace hacia el título y el menú. */
+.cabeza { --orilla: max(var(--margen), calc((100vw - var(--pagina)) / 2 + var(--margen))); position: relative; isolation: isolate; margin: calc(-1 * var(--barra)) calc(50% - 50vw) var(--espacio-6); padding: calc(var(--barra) + var(--espacio-4)) var(--orilla) var(--espacio-6); border-radius: 0 0 var(--redondeo-4) var(--redondeo-4); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-campo); color: var(--claro); }
+.cabeza:has(img) > div { max-width: 66%; }
+.cabeza h1 { max-width: none; text-wrap: balance; }
 .cabeza .volver { color: inherit; }
-.cabeza p { max-width: 54ch; margin-top: var(--espacio-5); }
-.cabeza img { grid-area: 1 / 2; width: calc(100% - max(var(--margen), (100vw - var(--pagina)) / 2 + var(--margen))); height: calc(100% - var(--espacio-4) - var(--espacio-7)); min-height: 0; margin-top: var(--espacio-4); border-radius: var(--redondeo-3); box-shadow: var(--sombra-2); object-fit: cover; contain: size; }
-.cabeza .cabeza-objeto { justify-self: center; align-self: center; width: min(70%, 320px); height: auto; margin: 0; border-radius: 0; box-shadow: none; filter: drop-shadow(0 22px 22px color-mix(in srgb, var(--campo-hondo) 62%, transparent)); object-fit: contain; contain: none; }
+.cabeza p { max-width: 64ch; margin-top: var(--espacio-3); }
+.cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent, #000 64%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
+/* Una figura recortada se asoma por debajo de la cabeza. */
+.cabeza > .cabeza-objeto { z-index: auto; right: calc(var(--orilla) + 5%); bottom: calc(-1 * var(--espacio-4)); width: auto; height: calc(100% - var(--barra) + var(--espacio-4)); max-height: 210px; border-radius: 0; filter: drop-shadow(0 18px 18px color-mix(in srgb, var(--campo-hondo) 62%, transparent)); object-fit: contain; mask: none; }
 .mini-title, .sub-title, .card-titulo { font-size: var(--letra-texto); }
 .mini-title { margin-bottom: var(--espacio-3); }
 .sub-title { margin-bottom: var(--espacio-4); }
@@ -78,7 +92,7 @@
 .card-head + .table-scroll { margin-top: var(--espacio-4); }
 .card > .table-scroll:last-child { padding-bottom: var(--espacio-3); }
 .panel-sub { max-width: var(--lectura); margin-top: var(--espacio-1); color: var(--tinta-suave); font-size: var(--letra-dato); }
-.icon-chip { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--redondeo-2); background: var(--tono-fondo, var(--bien-fondo)); color: var(--tono, var(--bien)); }
+.icon-chip { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--redondeo-2); background: var(--tono-fondo, var(--tema-claro, var(--bien-fondo))); color: var(--tono, var(--tema-hondo, var(--bien))); }
 
 /* ── Tabla ── */
 .table-scroll { overflow-x: auto; }
@@ -107,7 +121,7 @@
 .datos-tabla .data-table { min-width: 460px; }
 
 /* ── Pestañas (Radix Tabs) ── */
-.tabs { display: flex; gap: var(--espacio-1); width: fit-content; max-width: 100%; margin-bottom: var(--espacio-5); padding: var(--espacio-1); border-radius: var(--redondeo-total); background: color-mix(in srgb, var(--rocio) 55%, var(--tarjeta)); }
+.tabs { display: flex; gap: var(--espacio-1); width: fit-content; max-width: 100%; margin-bottom: var(--espacio-5); padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tema-suave, color-mix(in srgb, var(--rocio) 55%, var(--tarjeta))); }
 .tab { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: var(--espacio-2); min-height: var(--toque); padding: 0 var(--espacio-5); border: none; border-radius: var(--redondeo-total); background: transparent; font-size: var(--letra-dato); font-weight: var(--peso-medio); white-space: nowrap; transition: background var(--tiempo-1), color var(--tiempo-1); }
 .tab:not([data-state=active]):hover { background: var(--fondo); }
 .tab[data-state=active] { color: var(--claro); }
@@ -184,10 +198,10 @@
 @keyframes brilla { to { transform: translateX(100%); } }
 
 /* ── Dos o tres opciones a la vista ── */
-.segmentos { display: inline-flex; gap: var(--espacio-1); width: fit-content; min-width: 0; margin: 0; padding: var(--espacio-1); border: none; border-radius: var(--redondeo-total); background: color-mix(in srgb, var(--rocio) 55%, var(--tarjeta)); }
+.segmentos { display: inline-flex; gap: var(--espacio-1); width: fit-content; min-width: 0; margin: 0; padding: var(--espacio-1); border: none; border-radius: var(--redondeo-total); background: var(--tema-suave, color-mix(in srgb, var(--rocio) 55%, var(--tarjeta))); }
 .segmentos label { position: relative; isolation: isolate; display: grid; place-items: center; min-height: var(--toque); padding: 0 var(--espacio-4); border-radius: var(--redondeo-total); font-size: var(--letra-dato); font-weight: var(--peso-medio); white-space: nowrap; cursor: pointer; transition: color var(--tiempo-1); }
 .segmentos input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.pildora { position: absolute; inset: 0; z-index: var(--capa-fondo); border-radius: inherit; background: var(--campo); box-shadow: var(--sombra-1); }
+.pildora { position: absolute; inset: 0; z-index: var(--capa-fondo); border-radius: inherit; background: var(--tema-hondo, var(--campo)); box-shadow: var(--sombra-1); }
 .segmentos [data-activo] { color: var(--claro); }
 .segmentos label:has(:focus-visible) { outline: 3px solid var(--atencion); outline-offset: 2px; }
 .portada .segmentos { background: color-mix(in srgb, var(--campo-hondo) 72%, transparent); box-shadow: var(--filo); }
@@ -206,10 +220,10 @@
 .marca-estado { color: var(--bien); }
 .marca-estado.atrasada { color: var(--atencion); }
 .chip-row { display: flex; flex-wrap: wrap; gap: var(--espacio-2); }
-.chip { display: inline-flex; align-items: center; min-height: var(--toque); padding: 0 var(--espacio-4); border: none; border-radius: var(--redondeo-total); background: var(--panel); color: var(--tinta); font-size: var(--letra-dato); font-weight: var(--peso-medio); transition: background var(--tiempo-1), color var(--tiempo-1); }
-.chip:hover { background: var(--rocio); }
+.chip { display: inline-flex; align-items: center; min-height: var(--toque); padding: 0 var(--espacio-4); border: none; border-radius: var(--redondeo-total); background: var(--tema-suave, var(--panel)); color: var(--tinta); font-size: var(--letra-dato); font-weight: var(--peso-medio); transition: background var(--tiempo-1), color var(--tiempo-1); }
+.chip:hover { background: var(--tema-claro, var(--rocio)); }
 .chip img { width: 32px; height: 32px; margin: 0 var(--espacio-1) 0 calc(-1 * var(--espacio-3)); object-fit: contain; }
-.chip.active { background: var(--campo); color: var(--claro); }
+.chip.active { background: var(--tema-hondo, var(--campo)); color: var(--claro); }
 .chip-row + .table-scroll { margin-top: var(--espacio-4); }
 .secciones { display: flex; flex-wrap: wrap; gap: var(--espacio-1) var(--espacio-6); margin-bottom: var(--espacio-4); font-size: var(--letra-entrada); font-weight: var(--peso-fuerte); letter-spacing: var(--tramo-subtitulo); line-height: var(--renglon-corto); }
 .secciones a { display: inline-flex; align-items: center; min-height: var(--toque); color: var(--tinta-suave); text-decoration: underline transparent; text-decoration-thickness: 3px; text-underline-offset: 8px; transition: color var(--tiempo-1), text-decoration-color var(--tiempo-1); }
@@ -306,8 +320,7 @@
   .nav-hamburger { display: grid; }
   .pie-marco { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--espacio-6) var(--espacio-5); }
   .pie-marco > div { grid-column: 1 / -1; }
-  .cabeza { grid-template-columns: minmax(0, 1fr) 34%; }
-  .cabeza > div { padding-right: var(--espacio-5); }
+  .cabeza:has(img) > div { max-width: 74%; }
 
   /* Cada fila de la tabla pasa a ser una ficha. */
   .fichas { min-width: 0; }
@@ -328,11 +341,12 @@
 }
 @media (max-width: 640px) {
   .section-head { margin-bottom: var(--espacio-6); }
-  .cabeza, .cabeza:not(:has(img)) { grid-template-columns: minmax(0, 1fr); }
-  .cabeza > div { grid-area: auto; min-height: 0; padding: var(--espacio-7) var(--margen); }
-  .cabeza img { grid-area: auto; width: calc(100% - 2 * var(--margen)); height: 44vw; margin: 0 var(--margen) var(--espacio-5); }
-  .cabeza .cabeza-objeto { justify-self: end; width: 136px; margin: calc(-1 * var(--espacio-7)) var(--margen) var(--espacio-5); }
-  .cabeza h1 { max-width: none; }
+  /* En el teléfono el texto ocupa todo el ancho: la foto queda de fondo, suave y solo arriba a la derecha. */
+  .cabeza { padding-block: calc(var(--barra) + var(--espacio-1)) var(--espacio-5); }
+  .cabeza:has(img) > div { max-width: none; }
+  .cabeza > img { width: 78%; opacity: 0.34; mask: linear-gradient(60deg, transparent 30%, #000); }
+  .cabeza:has(.cabeza-objeto) > div { padding-right: calc(104px + var(--espacio-2)); }
+  .cabeza > .cabeza-objeto { right: var(--margen); bottom: var(--espacio-4); width: 104px; height: auto; opacity: 1; mask: none; }
   .card-head { padding: var(--espacio-4) var(--espacio-4) 0; }
   .card-body { padding: var(--espacio-4); }
   .card-head:has(> .link-arrow) { flex-direction: column; align-items: flex-start; }

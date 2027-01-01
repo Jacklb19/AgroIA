@@ -51,7 +51,9 @@ code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background
   background: var(--aviso); color: var(--claro); font-weight: var(--peso-fuerte); transition: top var(--tiempo-1);
 }
 .skip-link:focus { top: var(--espacio-3); }
-:is(a, button, summary, video, [tabindex]):focus-visible { outline: 3px solid var(--atencion); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tarjeta) !important; }
+:is(a, button, summary, video, [tabindex]):focus-visible { outline: 3px solid var(--foco, var(--atencion)); outline-offset: 2px; box-shadow: 0 0 0 2px var(--foco-borde, var(--tarjeta)) !important; }
+:is(.nav, .nav-mobile, .portada, .cabeza, .vuelo, .pasos, .cierre, .pie, .noche, .con-texto) { --foco: var(--naranja-claro); --foco-borde: var(--campo-hondo); }
+.notice-bar { --foco: var(--atencion); --foco-borde: var(--tarjeta); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
   :is(a, button):is(:hover, :active), :is(a, button):hover .arrow { transform: none !important; }

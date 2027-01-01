@@ -168,7 +168,7 @@ export default function PagePrecioSerie() {
   const dias = PERIODOS.map(([n]) => n).find((n) => String(n) === direccion.get("dias")) ?? DE_ENTRADA;
   const valido = [producto, mercado].every((v) => /^[1-9]\d{0,8}$/.test(v));
   return (
-    <section className="section page-top">
+    <section className="section page-top maiz">
       <div className="container">
         {valido
           ? <Serie key={`${producto}-${mercado}`} producto={producto} mercado={mercado} dias={dias} />

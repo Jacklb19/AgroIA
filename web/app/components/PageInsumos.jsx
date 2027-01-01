@@ -51,7 +51,7 @@ export default function PageInsumos() {
   const quitar = () => { escribir(""); filtrar({ buscar: "", tipo: "", departamento: "" }); };
 
   return (
-    <section className="section page-top">
+    <section className="section page-top cafe">
       <div className="container">
         <Cabeza foto="apuntes" title="¿Cuánto cuestan los insumos?">
           Fertilizantes, agroquímicos, herramientas, jornales y arriendos: el precio promedio en pesos que se reporta en cada

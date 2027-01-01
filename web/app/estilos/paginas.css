@@ -74,7 +74,8 @@
 .metric-mini, .kpi, .scen, .precio-cambios > div { padding: var(--espacio-4); border-radius: var(--redondeo-2); background: var(--hueco); font-size: var(--letra-dato); line-height: var(--renglon-corto); }
 :is(.metric-mini, .kpi, .metric-tile) .v { font-size: var(--letra-subtitulo); font-weight: var(--peso-fuerte); letter-spacing: var(--tramo-subtitulo); line-height: var(--renglon-titulo); font-variant-numeric: tabular-nums; }
 :is(.metric-mini, .kpi) .l { margin-top: var(--espacio-2); color: var(--tinta-suave); }
-:is(.kpi, .metric-tile) .v, .metric-mini.risk-bajo .v { color: var(--bien); }
+:is(.kpi, .metric-tile) .v { color: var(--tema-hondo, var(--bien)); }
+.metric-mini.risk-bajo .v { color: var(--bien); }
 .metric-mini.risk-medio .v { color: var(--atencion); }
 .metric-mini.risk-alto .v { color: var(--riesgo); }
 

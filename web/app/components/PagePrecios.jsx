@@ -127,7 +127,7 @@ export default function PagePrecios() {
   const filtros = leerDireccion(direccion, ["buscar", "grupo", "departamento", "mercado", "orden"]);
   const cambiar = (nueva) => ponerDireccion({ ...filtros, vista: nueva === "informe" ? nueva : "" });
   return (
-    <section className="section page-top">
+    <section className="section page-top maiz">
       <div className="container">
         <Cabeza foto="mazorcas" title="Precios en las centrales mayoristas">
           Precio por kilo al que se vende cada producto en las centrales de abastos del país. <strong>No es el que recibe quien

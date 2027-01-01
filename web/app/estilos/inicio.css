@@ -130,11 +130,6 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .ficha h3 { margin-bottom: var(--espacio-2); font-size: var(--letra-subtitulo); }
 .ficha.suave { background: var(--grano), var(--malla-rocio), var(--rocio); }
 .ficha.noche { background-color: var(--campo); background-image: var(--grano-noche), var(--malla-noche); color: var(--claro); }
-/* Cada tema tiene su fondo claro, una luz en la esquina y un tono hondo para los títulos y los íconos. */
-.maiz { --tema: var(--maiz); --tema-claro: var(--maiz-claro); --tema-hondo: var(--maiz-hondo); }
-.agua { --tema: var(--agua); --tema-claro: var(--agua-claro); --tema-hondo: var(--agua-hondo); }
-.cafe { --tema: var(--cafe); --tema-claro: var(--cafe-claro); --tema-hondo: var(--cafe-hondo); }
-.cacao { --tema: var(--cacao); --tema-claro: var(--cacao-claro); --tema-hondo: var(--cacao-hondo); }
 .ficha:is(.maiz, .agua, .cafe, .cacao) { background: var(--grano), radial-gradient(76% 96% at 100% 0%, color-mix(in srgb, var(--tema) 62%, transparent), transparent), radial-gradient(74% 84% at 0% 100%, color-mix(in srgb, var(--tarjeta) 80%, transparent), transparent), var(--tema-claro); }
 .ficha:is(.maiz, .agua, .cafe, .cacao) :is(h3, strong) { color: var(--tema-hondo); }
 .ficha-foto { isolation: isolate; background: none; color: var(--claro); }

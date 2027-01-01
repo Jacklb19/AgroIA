@@ -311,7 +311,7 @@ function SinActivar() {
 /* disponible: si el servidor tiene la clave de un modelo de lenguaje. */
 export default function PageAsistente({ disponible }) {
   return (
-    <section className="section page-top">
+    <section className="section page-top cacao">
       <div className="container">
         <Cabeza foto="dos" title={disponible ? "Pregúntale a los datos" : "Pronto podrás preguntar"}>
           {disponible ? "Escribe tu pregunta" : "Cuando esté activo, podrás preguntar"} sobre rendimientos, precios del día, insumos, sequía, clima o los cultivos de un municipio. El asistente

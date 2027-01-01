@@ -220,7 +220,7 @@ export default function PageDatos() {
   const pedida = useSearchParams().get("vista");
   const activa = TABS.some((t) => t.id === pedida) ? pedida : TABS[0].id;
   return (
-    <section className="section page-top">
+    <section className="section page-top agua">
       <div className="container">
         <Cabeza foto="maizal" title="El agro colombiano en datos">
           Empieza por el resumen: qué tan confiable es el modelo y qué se espera para cada cultivo. Luego revisa los precios de

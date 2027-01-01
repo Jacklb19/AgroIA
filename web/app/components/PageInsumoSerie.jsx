@@ -117,7 +117,7 @@ export default function PageInsumoSerie() {
   const insumo = direccion.get("insumo") ?? "", pedido = direccion.get("departamento") ?? "";
   const departamento = /^\d{2}$/.test(pedido) ? pedido : "";
   return (
-    <section className="section page-top">
+    <section className="section page-top cafe">
       <div className="container">
         {/^[1-9]\d{0,8}$/.test(insumo)
           ? <Serie key={insumo} insumo={insumo} departamento={departamento} />
