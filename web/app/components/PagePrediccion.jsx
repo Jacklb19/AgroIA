@@ -39,7 +39,7 @@ const VARIAB = {
 const VARIAB_RIESGO = { BAJO: "bajo", MEDIO: "medio", ALTO: "alto" };
 
 /* ── Resultado ───────────────────────────────────────────────────────── */
-function ResultPanel({ r, modelo }) {
+function ResultPanel({ r, modelo, alCambiar }) {
   const v = r.variabilidad ? VARIAB[r.variabilidad.nivel] : null;
   const cultivo = r.cultivo.nombre.toLowerCase(), { foto } = cultivoVisual(r.cultivo.nombre);
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
@@ -62,6 +62,7 @@ function ResultPanel({ r, modelo }) {
           <div className="sub">{r.municipio.nombre}, {r.municipio.departamento}&nbsp;· <span className="junto">cosecha {r.anio}</span></div>
         </div>
         {v && <RiskBadge nivel={VARIAB_RIESGO[r.variabilidad.nivel]} label={v.label} />}
+        {alCambiar && <button type="button" className="btn-link otro-cultivo" onClick={alCambiar}>Ver otro cultivo <Icon.chevron size={18} /></button>}
       </div>
 
       <div className="result-main">
@@ -410,10 +411,16 @@ export default function PagePrediccion() {
     pronostico.reintentar();     // aunque la consulta sea la misma, se pide de nuevo
   };
 
-  /* En pantallas angostas el resultado queda debajo del formulario. */
+  /* En pantallas angostas el resultado queda debajo del formulario; de ahí se vuelve a la lista de cultivos, ya abierta. */
   useEffect(() => {
-    if ((pronostico.datos || pronostico.error) && window.innerWidth < 900) tourRefs.result.current.scrollIntoView();
+    if ((pronostico.datos || pronostico.error) && window.innerWidth <= 900) tourRefs.result.current.scrollIntoView();
   }, [pronostico.datos, pronostico.error]);
+  const verOtroCultivo = () => {
+    const lista = document.getElementById("f-cultivo");
+    lista.scrollIntoView({ block: "center", behavior: "instant" });
+    lista.focus({ preventScroll: true });
+    lista.click();
+  };
 
   return (
     <>
@@ -510,7 +517,7 @@ export default function PagePrediccion() {
                   <p className="sub">{pronostico.datos.motivo} Prueba con otro cultivo o año.</p>
                 </div>
               )}
-              {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><ResultPanel key={claveDe(hoja)} r={hoja} modelo={modelo.datos} /></div>}
+              {hoja && <div className="hoja" data-vieja={!r || undefined} inert={!r}><ResultPanel key={claveDe(hoja)} r={hoja} modelo={modelo.datos} alCambiar={cultivos.length > 1 ? verOtroCultivo : null} /></div>}
             </div>
           </div>
 

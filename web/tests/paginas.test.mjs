@@ -2000,6 +2000,46 @@ test("la consulta acompaña al pronóstico si cabe entera, y el menú nunca tapa
   }
 });
 
+test("la consulta no se va de la vista si crece mientras acompaña al pronóstico", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 820, movimientoReducido: true });
+  const ventana = (alto) => p.cdp("Emulation.setDeviceMetricsOverride", { width: 1366, height: alto, deviceScaleFactor: 1, mobile: false });
+  const mirar = () => p.evaluar(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((listo) => requestAnimationFrame(listo));
+    const consulta = document.querySelector("#consulta"), menu = document.querySelector("header").offsetHeight, { top, bottom, height } = consulta.getBoundingClientRect();
+    return { justo: menu + Math.ceil(height) + 32, arriba: Math.round(top - menu), entra: bottom <= innerHeight - 15, campo: document.querySelector("#f-depto").getBoundingClientRect().top >= menu };
+  });
+  const bajar = () => p.evaluar(() => window.scrollTo({ top: 760, behavior: "instant" }));
+  await ventana((await mirar()).justo);
+  await bajar();
+  const antes = await mirar();
+  assert.deepEqual([antes.arriba, antes.entra], [16, true], "cabe justo");
+  await p.evaluar(() => document.querySelector("#consulta .field-hint").append(" Un municipio de nombre más largo ocupa otro renglón.".repeat(2)));
+  const despues = await mirar();
+  assert.ok(despues.justo > antes.justo && despues.arriba < 16, "creció y subió");
+  assert.deepEqual([despues.entra, despues.campo], [true, true], "se ve hasta el final y ningún campo queda detrás del menú");
+  /* Si lo que cambia es la ventana, ya no cabe: vuelve a su sitio. */
+  await ventana(antes.justo - 40);
+  await bajar();
+  assert.ok((await mirar()).arriba < 0, "no acompaña");
+  await p.cerrar();
+});
+
+test("en el teléfono, del pronóstico se llega a los otros cultivos sin buscar el formulario", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 390, alto: 844 });
+  await tocar(p, ".otro-cultivo");
+  const { abierta, aLaVista, otro } = await p.evaluar(() => {
+    const opciones = [...document.querySelectorAll("[role=option]")].filter((e) => e.checkVisibility()), caja = document.querySelector("#f-cultivo").getBoundingClientRect();
+    return { abierta: document.querySelector("#f-cultivo").getAttribute("aria-expanded"), aLaVista: caja.top > 0 && caja.bottom < innerHeight, otro: opciones.find((e) => !e.innerText.startsWith("Maíz")).innerText };
+  });
+  assert.deepEqual([abierta, aLaVista], ["true", true]);
+  await tocar(p, "[role=option]", otro);
+  assert.equal(await elegida(p, "#f-cultivo"), otro);
+  await p.cerrar();
+  const q = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 900 });
+  assert.equal(await q.evaluar(() => document.querySelector(".otro-cultivo").checkVisibility()), false, "al lado del formulario no hace falta");
+  await q.cerrar();
+});
+
 test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omitir }, async () => {
   const p = await abrir("datos", "/prediccion");
   await pulsar(p, ".btn-tour-start");
