@@ -140,9 +140,23 @@
 
 /* ── Precios e insumos ── */
 .precios-filtros { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
-.precios-filtros .quitar-filtros { align-self: end; justify-self: start; min-height: var(--control); }
+/* Los productos en una fila de fotos. Una queda cortada en el borde, para que se note que la fila sigue. */
+.en-fotos { position: relative; margin: calc(-1 * var(--espacio-2)) 0 var(--espacio-4); }
+.en-fotos-fila { position: relative; display: flex; align-items: start; gap: var(--espacio-1); min-height: 124px; padding: var(--espacio-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.en-fotos-fila button { flex: 0 0 max(92px, 100% / 11.5); display: grid; align-content: start; justify-items: center; gap: var(--espacio-1); padding: var(--espacio-2) var(--espacio-1); border: none; border-radius: var(--redondeo-2); background: none; color: var(--tinta); font: inherit; font-size: var(--letra-nota); line-height: var(--renglon-corto); text-wrap: balance; cursor: pointer; transition: background var(--tiempo-1); }
+.en-fotos-fila button:hover { background: var(--tema-claro, var(--rocio)); }
+.en-fotos-fila button[aria-pressed=true] { background: var(--tema-hondo, var(--campo)); color: var(--claro); }
+.en-fotos-fila img { transition: translate var(--tiempo-2) var(--curva), scale var(--tiempo-2) var(--curva); }
+.en-fotos > button { position: absolute; top: calc(var(--espacio-3) + 4px); z-index: var(--capa-sobre); display: grid; place-items: center; width: 40px; height: 40px; border: none; border-radius: var(--redondeo-total); background: var(--tarjeta); color: var(--campo); box-shadow: var(--sombra-2); cursor: pointer; }
+.en-fotos > .antes { left: calc(-1 * var(--espacio-4)); }
+.en-fotos > .despues { right: calc(-1 * var(--espacio-4)); }
+.en-fotos > .antes svg { rotate: 90deg; }
+.en-fotos > .despues svg { rotate: -90deg; }
+@media (hover: none) { .en-fotos > button { display: none; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .en-fotos-fila button:hover img { translate: 0 var(--alza); scale: 1.1; } }
 .precios-resumen, .informe-head, .precio-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--espacio-3) var(--espacio-5); margin-bottom: var(--espacio-4); }
 .precios-resumen .prior-balance { flex: 1 1 320px; margin: 0; }
+.quitar-filtros { min-height: var(--toque); }
 .precio-pie { margin: var(--espacio-4) 0 0; }
 .precio-pie .panel-foot { margin: 0; }
 .precios-mas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3) var(--espacio-4); margin-top: var(--espacio-4); font-size: var(--letra-dato); }

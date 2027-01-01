@@ -440,6 +440,18 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
 
   await pulsar(p, ".quitar-filtros");
   await conDireccion(p, "/precios");
+
+  const enFotos = () => p.evaluar(() => [...document.querySelectorAll(".en-fotos-fila button")].map((b) => [b.innerText.trim(), b.getAttribute("aria-pressed")]));
+  assert.equal((await enFotos()).length, 4, "los cuatro productos, en fotos");
+  await tocar(p, ".en-fotos-fila button", "Papa parda");
+  await conDireccion(p, "/precios?buscar=Papa+parda");
+  assert.deepEqual((await enFotos()).filter(([, puesto]) => puesto === "true"), [["Papa parda", "true"]]);
+  assert.ok((await filas()).every((f) => f.startsWith("Papa parda")));
+  assert.equal(await p.evaluar(() => document.querySelector("#pr-buscar").value), "Papa parda");
+  await tocar(p, ".en-fotos-fila button", "Papa parda");
+  await conDireccion(p, "/precios");
+  assert.equal(await p.evaluar(() => document.querySelectorAll(".en-fotos-fila button[tabindex='0']").length), 1, "con el teclado, la fila es una sola parada");
+
   await elegir(p, "#pr-orden", "Lo que más subió");
   await elegir(p, "#pr-depto", "Tolima");
   await conDireccion(p, "/precios?orden=sube&departamento=73");

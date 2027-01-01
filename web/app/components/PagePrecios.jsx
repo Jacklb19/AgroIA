@@ -1,5 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
+import EnFotos from "./EnFotos";
 import InformePrecios from "./InformePrecios";
 import { leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
@@ -74,8 +75,9 @@ function Buscador() {
           onCambio={(mercado) => filtrar({ mercado })} />
         <Filtro id="pr-orden" etiqueta="Orden" todos="Por producto (A–Z)" valor={filtros.orden} opciones={ORDENES}
           onCambio={(orden) => filtrar({ orden })} />
-        {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
       </Filtros>
+
+      {(productos.length > 0 || !listas.datos) && !listas.error && <EnFotos productos={productos} elegido={filtros.buscar} onElegir={(buscar) => filtrar({ buscar })} />}
 
       {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
       <Boletin actualizacion={actualizacion} />
@@ -87,6 +89,7 @@ function Buscador() {
             : filtrado ? "Ningún precio reciente cumple esos filtros. Prueba con otro nombre o quita alguno."
               : "Todavía no hay precios de cada día cargados.")}
         </p>
+        {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
         {conteo?.precios > 0 && <Descarga href={`/api/precios?${new URLSearchParams({ ...filtros, formato: "csv" })}`} />}
       </div>
       {filas?.length > 0 && (

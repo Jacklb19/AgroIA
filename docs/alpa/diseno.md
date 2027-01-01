@@ -51,7 +51,7 @@ Van dentro de la página al compilar, así que la política de seguridad ya no p
 |---|---|---|
 | [three.js](https://threejs.org) | MIT | El mapa 3D de la portada |
 | [Motion](https://motion.dev) (antes Framer Motion) | MIT | Barras, cifras, listas, pestañas y cambios de página que se mueven |
-| [Base UI](https://base-ui.com) | MIT | Las listas desplegables: teclado, foco y lectores de pantalla |
+| [Base UI](https://base-ui.com) | MIT | Las listas desplegables y la fila de productos de Precios: teclado, foco y lectores de pantalla |
 | [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono |
 | [Radix Colors](https://www.radix-ui.com/colors) | MIT | Grises, líneas y fondos de los estados: `sage`, `green` y `orange` |
 | [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los 52 que se usan |

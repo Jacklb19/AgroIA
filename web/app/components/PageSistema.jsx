@@ -24,7 +24,7 @@ const BLOQUES = [
 const BIBLIOTECAS = [
   ["three.js", "https://threejs.org", "MIT", "El mapa 3D de la portada."],
   ["Motion", "https://motion.dev", "MIT", "Barras, cifras, listas, pestañas y cambios de página que se mueven."],
-  ["Base UI", "https://base-ui.com", "MIT", "Listas desplegables: teclado, foco y lectores de pantalla."],
+  ["Base UI", "https://base-ui.com", "MIT", "Listas desplegables y fila de productos: teclado, foco y lectores de pantalla."],
   ["Radix Primitives", "https://www.radix-ui.com/primitives", "MIT", "Pestañas y menú del teléfono."],
   ["Radix Colors", "https://www.radix-ui.com/colors", "MIT", "Grises, fondos de los estados y líneas."],
   ["Phosphor", "https://phosphoricons.com", "MIT", "Todos los íconos, en dos tonos."],

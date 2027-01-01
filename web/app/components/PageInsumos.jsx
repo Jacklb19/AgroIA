@@ -71,7 +71,6 @@ export default function PageInsumos() {
             onCambio={(tipo) => filtrar({ tipo })} />
           <Filtro id="in-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
             onCambio={(id) => filtrar({ departamento: id })} />
-          {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
         </Filtros>
 
         {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
@@ -83,6 +82,7 @@ export default function PageInsumos() {
               : filtrado ? "Ningún insumo con precio reciente cumple esos filtros. Prueba con otro nombre o quita alguno."
                 : "Todavía no hay precios de insumos cargados.")}
           </p>
+          {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
           {conteo > 0 && <Descarga href={`/api/insumos?${new URLSearchParams({ ...filtros, formato: "csv" })}`} />}
         </div>
         {filas?.length > 0 && (
