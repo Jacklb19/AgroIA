@@ -84,7 +84,7 @@ const pulsar = async (p, selector, contenido = "") => {
     const el = [...document.querySelectorAll(s)].find((x) => x.textContent.replaceAll("\u00a0", " ").includes(t));
     el.focus();
     el.click();
-  }, selector, contenido);
+  }, selector, corriente(contenido));
   await p.reposo();
 };
 /* React solo se entera del cambio si el valor se pone con el método nativo del campo. */
@@ -109,7 +109,7 @@ const tocar = async (p, selector, nombre = "") => {
       antes = ahora;
       for (let i = 0; i < 4; i++) await cuadro();
     }
-  }, selector, nombre);
+  }, selector, corriente(nombre));
   await p.cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   for (const type of ["mousePressed", "mouseReleased"]) await p.cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
   await p.reposo();
