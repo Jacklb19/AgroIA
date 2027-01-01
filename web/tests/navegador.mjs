@@ -1,7 +1,7 @@
 /* Abre páginas en el Chrome, Chromium o Edge instalado mediante su protocolo de depuración, sin dependencias.
    CHROME_PATH permite indicar otro ejecutable. */
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -28,6 +28,15 @@ export async function abrirNavegador({ con3d = false } = {}) {
     "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   const cerrado = new Promise((listo) => proceso.once("close", listo));
+  /* Si una prueba falla antes de cerrar el navegador, tampoco quedan ni él ni su carpeta, que tarda un momento en soltar. */
+  const limpiar = () => {
+    proceso.kill();
+    const reloj = new Int32Array(new SharedArrayBuffer(4));
+    for (let i = 0; i < 50 && existsSync(perfil); i++) {
+      try { rmSync(perfil, { recursive: true, force: true }); } catch { Atomics.wait(reloj, 0, 0, 100); }
+    }
+  };
+  process.once("exit", limpiar);
 
   const direccion = await new Promise((listo, fallo) => {
     let salida = "";
@@ -150,6 +159,7 @@ export async function abrirNavegador({ con3d = false } = {}) {
       await enviar("Browser.close").catch(() => {});
       await cerrado;
       await rm(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+      process.off("exit", limpiar);
     },
   };
 }

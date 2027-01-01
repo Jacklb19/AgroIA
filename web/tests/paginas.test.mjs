@@ -186,14 +186,24 @@ test("Predicción abre con El Espinal y maíz, y muestra los tres estados de la 
   assert.deepEqual([await elegida(p, "#f-depto"), await elegida(p, "#f-muni"), await elegida(p, "#f-cultivo")], ["Tolima", "Espinal", "Maíz"]);
 
   const vistos = new Set();
+  const alto = () => p.evaluar(() => document.documentElement.scrollHeight);
+  let anterior = null;
   for (const [municipio, etiqueta, detalle] of [
     ["Espinal", "Monitorear", /Rendimiento de referencia\s+[\d,]+ t\/ha en 20\d\d/],
     ["Saldaña", "Priorizar revisión", /Rendimiento de referencia\s+[\d,]+ t\/ha en 20\d\d/],
     ["Ibagué", "Sin evidencia suficiente", /Falta /],
   ]) {
+    const antes = await alto();
     await elegir(p, "#f-muni", municipio);
-    assert.equal(await texto(p, ".forecast-review"), null, "cambiar el municipio debe borrar el pronóstico anterior");
-    await pulsar(p, "form button[type=submit]");
+    if (anterior) {
+      assert.match(await texto(p, ".result-aviso"), new RegExp(`^Cambiaste la consulta\\. Este resultado es de maíz en ${anterior}, 20\\d\\d\\.\\s+Ver el nuevo$`));
+      assert.ok(await p.evaluar(() => [...document.querySelectorAll(".hoja")].every((h) => h.matches("[data-vieja][inert]"))), "el resultado anterior se apaga y no se puede usar");
+      assert.ok(await alto() >= antes, "la página no se encoge al cambiar la consulta");
+      await revisar(p, `${etiqueta}, con la consulta cambiada`);
+    }
+    await pulsar(p, anterior ? ".result-aviso button" : "form button[type=submit]");
+    anterior = municipio;
+    assert.deepEqual([await texto(p, ".result-aviso"), await p.evaluar(() => document.querySelectorAll("[data-vieja]").length)], [null, 0]);
     assert.equal(await texto(p, ".forecast-review-status"), etiqueta);
     assert.match(await texto(p, ".forecast-review"), detalle);
     assert.match(await texto(p, ".result-card [role=status]"), /^Pronóstico listo: Maíz en /);
@@ -399,7 +409,8 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
   for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
     assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
-    assert.ok((await opcionesDe(q, "#p-anio")).includes("El próximo (2026)"));
+    if (medidas.ancho < 700) await tocar(q, ".filtrar");
+    assert.ok((await opcionesDe(q, "#p-anio")).includes("El más cercano (2026)"));
     await revisar(q, `sequía a ${medidas.ancho} px`);
     await q.cerrar();
   }
@@ -779,10 +790,13 @@ test("el mapa de Inicio abre en sequía, con su mes, y el pronóstico dice dónd
   assert.match(await texto(p, PANEL), /^Sequía en noviembre de 2026[\s\S]*no un pronóstico[\s\S]*Moderada o severa\s+1[\s\S]*3 municipios de 4 están en sequía/);
   const nombre = () => p.evaluar(() => document.querySelector("#mapa").getAttribute("aria-label"));
   assert.match(await nombre(), /^Mapa en relieve de Colombia con la lluvia de 4 municipios en noviembre de 2026/);
-  const marcas = () => p.evaluar(() => [...document.querySelectorAll(".hero-panel .stack-legend i")]
-    .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]));
+  const marcas = () => p.evaluar((panel) => [...document.querySelectorAll(`${panel} .stack-legend i`)]
+    .map((i) => [i.offsetWidth <= 12 && i.offsetHeight <= 12, getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)"]), PANEL);
   assert.deepEqual(await marcas(), Array(4).fill([true, true]), "las marcas de la leyenda son pequeñas y tienen color");
+  const pestanas = () => p.evaluar(() => document.querySelector(".hero-panel .tabs").getBoundingClientRect().top + window.scrollY);
+  const lugar = await pestanas();
   await tocar(p, "[role=tab]", "Pronóstico");
+  assert.equal(await pestanas(), lugar, "al cambiar de pestaña, las pestañas no se mueven");
   assert.deepEqual(await marcas(), Array(3).fill([true, true]));
   assert.match(await texto(p, PANEL), /^Pronóstico de cosecha 2026[\s\S]*Algún cultivo baja\s+1[\s\S]*Sin cambios claros\s+1[\s\S]*En 1 municipio de 3 bajaría al menos un cultivo/);
   assert.match(await nombre(), /3 municipios: en 1 bajaría/);
@@ -894,6 +908,62 @@ test("el mapa se dibuja en 3D: el cursor dice el departamento, un toque lo abre 
   }
 });
 
+test("por más que se gire el mapa, el rótulo del municipio no tapa los productos, y la brújula lo deja como estaba", { skip: omitir }, async () => {
+  const con3d = await abrirNavegador({ con3d: true });
+  /* En el borde oriental del Tolima, junto a los productos de la derecha. */
+  const puntos = MAPA.sequia.puntos.map((m) => (m.id === "73002" ? { ...m, lon: -74.5, lat: 4.05 } : m));
+  try {
+    const p = await abrir("datos", "/?municipio=73002", { ancho: 1280, alto: 800, respuestas: { ...INICIO, "/api/mapa": { ...MAPA, sequia: { ...MAPA.sequia, puntos } } }, movimientoReducido: true, desde: con3d });
+    assert.equal(await estadoDelMapa(p), "listo");
+    const mirar = async () => {
+      await new Promise((listo) => setTimeout(listo, 500));
+      return p.evaluar(() => {
+        const caja = (e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return [left, top + scrollY, right, bottom + scrollY].map(Math.round); };
+        const r = caja(document.querySelector(".rotulo"));
+        const tapados = [...document.querySelectorAll(".producto, .portada-texto, .mandos")].filter((e) => { const c = caja(e); return r[0] < c[2] && c[0] < r[2] && r[1] < c[3] && c[1] < r[3]; });
+        return { rotulo: r, texto: document.querySelector(".rotulo").innerText, tapados: tapados.map((e) => e.innerText), aguja: parseFloat(document.querySelector(".mandos button span").style.rotate) };
+      });
+    };
+    const inicio = await mirar();
+    assert.match(inicio.texto, /^Dos Ríos, Tolima/);
+    assert.deepEqual(inicio.tapados, []);
+    for (let i = 0; i < 7; i++) {
+      await tocar(p, ".mandos button[aria-label='Girar a la derecha']");
+      const vuelta = await mirar();
+      assert.deepEqual(vuelta.tapados, [], `con ${i + 1} giros`);
+      assert.notEqual(vuelta.aguja, inicio.aguja, "la aguja gira con el mapa");
+    }
+    await tocar(p, ".mandos button[aria-label='Dejar el mapa como al comienzo']");
+    assert.deepEqual(await mirar(), inicio);
+  } finally {
+    await con3d.cerrar();
+  }
+});
+
+test("un enlace de Inicio a un lugar que no existe lo dice y deja elegir", { skip: omitir }, async () => {
+  for (const [ruta, queda, aviso, titulo] of [
+    ["/?departamento=00", "/", "un departamento", /^Qué esperar/], ["/?municipio=abc", "/", "un municipio", /^Qué esperar/], ["/?municipio=73999", "/?departamento=73", "un municipio", /^Tolima$/],
+  ]) {
+    const p = await abrir("datos", ruta, { respuestas: INICIO });
+    await conDireccion(p, queda);
+    assert.equal(await texto(p, ".portada [role=alert]"), `El enlace no corresponde a ${aviso} con datos. Elige uno en la lista.`, ruta);
+    assert.match(await texto(p, "h1"), titulo);
+    await revisar(p, ruta);
+    await elegir(p, "#elegir-departamento", "San Andrés");
+    await conDireccion(p, "/?departamento=88");
+    assert.equal(await texto(p, ".portada [role=alert]"), null, "al elegir, el aviso se va");
+    await p.cerrar();
+  }
+});
+
+test("si no llega la imagen del mapa, no queda el signo de imagen rota", { skip: omitir }, async () => {
+  const p = await navegador.abrirPagina({ ancho: 1280, alto: 800 });
+  await p.cdp("Network.setBlockedURLs", { urls: ["*/mapa3d/portadas/*"] });
+  await p.ir(`${web.datos.url}/`);
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll("[data-hueco] img")].map((i) => i.checkVisibility())), [false]);
+  await p.cerrar();
+});
+
 test("las listas desplegables se usan con el teclado, buscan sin tildes y se cierran con Escape", { skip: omitir }, async () => {
   const p = await abrir("datos", "/", { respuestas: INICIO });
   const abierta = () => p.evaluar(() => document.querySelector("#elegir-departamento").getAttribute("aria-expanded"));
@@ -934,6 +1004,13 @@ test("las listas desplegables se usan con el teclado, buscan sin tildes y se cie
   await p.reposo();
   await p.tecla("Escape");
   await conDireccion(p, "/");
+  await p.tecla("ArrowDown");
+  await p.reposo();
+  await p.cdp("Input.insertText", { text: "santander" });
+  await p.reposo();
+  assert.deepEqual((await visibles()).map((o) => o.replace(/ Sin cosechas.*/, "")), ["Santander", "Norte de Santander"], "primero el que se llama así");
+  await p.tecla("Enter");
+  await conDireccion(p, "/?departamento=68");
   await p.cdp("Runtime.evaluate", { expression: axe.source });
   await tocar(p, "#elegir-departamento");
   assert.deepEqual(await accesibilidad(p), [], "la lista abierta");
@@ -993,17 +1070,20 @@ test("si el equipo no dibuja en 3D, lo dice y no ofrece girar el mapa", { skip: 
 });
 
 test("en la portada nada invisible tapa el mapa, todo lo que se pulsa responde y nada se sale", { skip: omitir }, async () => {
-  for (const [ancho, alto] of [[1440, 900], [1366, 768], [820, 1180], [390, 844]]) {
+  for (const [ancho, alto] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 600], [1024, 768], [820, 1180], [390, 844]]) {
     for (const ruta of ["/", "/?municipio=73002"]) {
       const p = await abrir("datos", ruta, { ancho, alto, respuestas: INICIO });
-      const { arriba, sordos, fuera } = await p.evaluar((hueco) => {
-        const c = document.querySelector(`[data-hueco=${hueco}]`).getBoundingClientRect();
+      const { arriba, sordos, fuera, alLado, encima } = await p.evaluar((hueco) => {
+        const c = document.querySelector(`[data-hueco=${hueco}]`).getBoundingClientRect(), h = document.querySelector(".portada h1").getBoundingClientRect();
+        const letras = document.createRange();
+        letras.selectNodeContents(document.querySelector(".portada h1"));
         const recibe = (e) => { const r = e.getClientRects()[0], x = r.x + r.width / 2, y = r.y + r.height / 2; return y < 0 || y > innerHeight || e.contains(document.elementFromPoint(x, y)); };
-        return { sordos: [...document.querySelectorAll(".portada :is(a, button, label)")].filter((e) => e.checkVisibility() && !recibe(e)).map((e) => e.innerText || e.ariaLabel),
-          arriba: document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)?.id,
+        return { sordos: [...document.querySelectorAll(".portada :is(a, button, label)")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !recibe(e)).map((e) => e.innerText || e.ariaLabel),
+          arriba: document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)?.id, alLado: c.top < h.bottom,
+          encima: c.top < h.bottom && Math.max(...[...letras.getClientRects()].map((r) => r.right)) > c.left,
           fuera: [...document.querySelectorAll(".portada :is(h1, h2, p, a, button, label, .producto)")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map((e) => e.innerText) };
       }, ruta === "/" ? "pais" : "departamento");
-      assert.deepEqual([arriba, sordos, fuera], ["mapa", [], []], `${ruta} a ${ancho} px`);
+      assert.deepEqual([arriba, sordos, fuera, alLado, encima], ["mapa", [], [], ancho > 1000, false], `${ruta} a ${ancho} px`);
       await p.cerrar();
     }
   }
@@ -1045,10 +1125,68 @@ test("con menos movimiento, Inicio no sigue la página ni descarga los cuadros q
     return performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((r) => /\/(vuelo|vuelo-alto|mazorca)\//.test(r));
   });
   assert.ok(cuadros.every((r) => r.endsWith("/000.webp")), cuadros.join());
-  assert.equal(await p.evaluar(() => document.querySelectorAll(".mandos button").length), 2, "sin balanceo no hay nada que pausar");
+  assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".mandos button")].map((b) => b.ariaLabel)),
+    ["Girar a la izquierda", "Girar a la derecha", "Dejar el mapa como al comienzo"], "sin balanceo no hay nada que pausar");
   const visibles = await p.evaluar(() => [...document.querySelectorAll(".vuelo-paradas li, .pasos li p")].map((e) => getComputedStyle(e).opacity));
   assert.deepEqual(visibles, Array(6).fill("1"), "todo se lee sin moverse");
   await p.cerrar();
+});
+
+test("la mazorca cabe en su lugar y no tapa el texto ni el botón, con movimiento o sin él", { skip: omitir }, async () => {
+  for (const movimientoReducido of [true, false]) for (const ancho of [1440, 1024, 390]) {
+    const p = await abrir("datos", "/", { ancho, alto: 900, movimientoReducido });
+    const { fuera, tapados } = await p.evaluar(async () => {
+      const ficha = document.querySelector(".precios-intro"), caja = (e) => e.getBoundingClientRect();
+      ficha.scrollIntoView({ block: "center", behavior: "instant" });
+      await new Promise((r) => setTimeout(r, 1200));
+      /* Dónde se ve la mazorca: lo que no es transparente de la imagen o del lienzo que esté a la vista. */
+      const visible = (e) => {
+        const lienzo = Object.assign(document.createElement("canvas"), { width: 80, height: 120 }), pluma = lienzo.getContext("2d"), r = caja(e);
+        pluma.drawImage(e, 0, 0, 80, 120);
+        const { data } = pluma.getImageData(0, 0, 80, 120), xs = [], ys = [];
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 40) { xs.push((i >> 2) % 80); ys.push(Math.floor((i >> 2) / 80)); }
+        return xs.length && { left: r.left + (r.width * Math.min(...xs)) / 80, right: r.left + (r.width * (Math.max(...xs) + 1)) / 80, top: r.top + (r.height * ys[0]) / 120, bottom: r.top + (r.height * (ys.at(-1) + 1)) / 120 };
+      };
+      const f = caja(ficha), dibujos = [...ficha.querySelectorAll(".mazorca :is(img, canvas)")].map(visible).filter(Boolean);
+      const renglones = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; };
+      return { fuera: !dibujos.length || dibujos.some((m) => m.left < f.left || m.right > f.right || m.top < f.top || m.bottom > f.bottom),
+        tapados: [...ficha.querySelectorAll("h2, p, a")].filter((e) => renglones(e).some((c) => dibujos.some((m) => m.left < c.right && c.left < m.right && m.top < c.bottom && c.top < m.bottom))).map((e) => e.innerText) };
+    });
+    assert.deepEqual([fuera, tapados], [false, []], `a ${ancho} px${movimientoReducido ? ", con menos movimiento" : ""}`);
+    await p.cerrar();
+  }
+});
+
+test("la ficha del asistente dice «pronto» mientras no pueda responder", { skip: omitir }, async () => {
+  const resumen = await fetch(`${web.datos.url}/api/resumen`).then((r) => r.json());
+  for (const asistente of [true, false]) {
+    const p = await abrir("datos", "/", { respuestas: { "/api/resumen": { ...resumen, asistente } } });
+    assert.match(await texto(p, ".uso[href='/asistente'], .usos a[href='/asistente']"), asistente ? /El asistente responde solo con los datos de Alpa\.$/ : /Pronto: el asistente responderá solo con los datos de Alpa\.$/);
+    await p.cerrar();
+  }
+});
+
+test("en el teléfono los filtros se guardan en un botón que dice cuántos hay puestos", { skip: omitir }, async () => {
+  const campos = (p) => p.evaluar(() => [...document.querySelectorAll(".prior-filtros :is(input, .selector-boton)")].filter((e) => e.checkVisibility()).map((e) => e.id));
+  const boton = (p) => p.evaluar(() => { const b = document.querySelector(".filtrar"); return b.checkVisibility() ? [b.innerText.trim(), b.ariaExpanded] : null; });
+  for (const [ruta, lista, opcion, siempre] of [["/prioridades", "#p-depto", "Tolima", []], ["/precios", "#pr-depto", "Tolima", ["pr-buscar"]]]) {
+    const ancho = await abrir("datos", ruta, { ancho: 1280 });
+    assert.equal(await boton(ancho), null, `${ruta}: en el computador todo está a la vista`);
+    const todos = await campos(ancho);
+    assert.ok(todos.length >= 4, todos.join());
+    await ancho.cerrar();
+    const p = await abrir("datos", ruta, { ancho: 390, alto: 844 });
+    assert.deepEqual([await boton(p), await campos(p)], [["Filtrar", "false"], siempre], ruta);
+    await tocar(p, ".filtrar");
+    assert.deepEqual([await boton(p), await campos(p)], [["Filtrar", "true"], todos], ruta);
+    await elegir(p, lista, opcion);
+    await conDireccion(p, `${ruta}?departamento=73`);
+    assert.deepEqual(await boton(p), ["Filtrar (1)", "true"], ruta);
+    await revisar(p, `${ruta} con los filtros abiertos`);
+    await tocar(p, ".filtrar");
+    assert.deepEqual([await boton(p), await campos(p)], [["Filtrar (1)", "false"], siempre], `${ruta}: cerrado también dice cuántos hay`);
+    await p.cerrar();
+  }
 });
 
 test("con el teclado se llega al pronóstico del final del vuelo y se ve", { skip: omitir }, async () => {
@@ -1087,6 +1225,11 @@ test("Inicio muestra el video solo si está publicado y, si no se puede reproduc
   const publicado = existsSync(path.join(RAIZ_WEB, "public", "video", "alpa.mp4"));
   assert.equal(await p.evaluar(() => document.querySelectorAll(".video").length), publicado ? 1 : 0);
   if (publicado) {
+    const estado = () => p.evaluar(() => [document.querySelector(".video").controls, document.activeElement.className, document.querySelector(".video-marco button")?.innerText.replace(/\s+/g, " ") ?? null]);
+    assert.deepEqual((await estado()).filter((_, i) => i !== 1), [false, "Ver el video 3 minutos"], "antes de empezar hay un solo botón");
+    await p.evaluar(() => { HTMLMediaElement.prototype.play = async () => {}; });
+    await tocar(p, ".video-marco button");
+    assert.deepEqual(await estado(), [true, "video", null], "al empezar salen los controles y el foco queda en el video");
     await p.evaluar(() => document.querySelector(".video").dispatchEvent(new Event("error")));
     await p.reposo();
     assert.match(await texto(p, "[role=alert]"), /^No pudimos reproducir el video aquí\. Ábrelo aparte/);
@@ -1133,6 +1276,21 @@ test("el rendimiento se ve con los mismos decimales que publica la API", { skip:
   await p.cerrar();
 });
 
+test("el índice de «Cómo funciona» lleva a cada parte y abre el glosario", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/metodologia");
+  const partes = await p.evaluar(() => [...document.querySelectorAll(".indice a")].map((a) => a.getAttribute("href")));
+  assert.ok(partes.length >= 5);
+  for (const parte of partes) {
+    await tocar(p, `.indice a[href='${parte}']`);
+    const { arriba, menu, alto, abierto } = await p.evaluar((id) => {
+      const e = document.querySelector(id);
+      return { arriba: e.getBoundingClientRect().top, menu: document.querySelector(".nav").offsetHeight, alto: innerHeight, abierto: !e.matches("details") || e.open };
+    }, parte);
+    assert.ok(arriba >= menu && arriba < alto / 2 && abierto, `${parte} queda a ${arriba} px`);
+  }
+  await p.cerrar();
+});
+
 test("si el modelo no gana en error medio, la página lo dice", { skip: omitir }, async () => {
   const error = (n, mae, rmse) => ({ n, mae, rmse, r2: 0.9, error_relativo_mediano: 0.01 });
   const metricas = {
@@ -1168,6 +1326,8 @@ test("los precios mayoristas se buscan por producto o cultivo y empiezan con una
   const mayoristas = { periodo: "Noviembre de 2026", ciudades: ["Ibagué", "Neiva", "Pasto"], productos };
   const p = await abrir("datos", "/datos", { respuestas: { "/api/economia": { fromDB: true, indice: [], insumos: [], mayoristas } } });
   await pulsar(p, "[role=tab]", "Precios");
+  const margenes = await p.evaluar(() => [...document.querySelectorAll("[aria-label='Tabla de precios mayoristas'] th:first-child, .buscador label")].map((e) => Math.round(e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft))));
+  assert.equal(new Set(margenes).size, 1, `la tabla empieza donde empieza el texto: ${[...new Set(margenes)]}`);
   const filas = () => p.evaluar(() => [...document.querySelectorAll("[aria-label='Tabla de precios mayoristas'] tbody th")].map((x) => x.innerText));
   assert.match(await texto(p, "[role=tabpanel]:not([hidden])"), /en noviembre de 2026, el último mes cargado, en 3 ciudades/);
   assert.equal((await filas()).length, 15);
