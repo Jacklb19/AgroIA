@@ -7,7 +7,7 @@ import { motivoDeLimite } from "../lib/asistente/limite.js";
 import { fueraDeTema } from "../lib/asistente/prompt.js";
 import { buscarEn, buscarMunicipio, nombreDe } from "../lib/buscar.js";
 import { aCsv } from "../lib/csv.js";
-import { cultivoVisual, fotoDeProducto } from "../lib/cultivos.js";
+import { cultivoVisual, fotoDeProducto, miniDeProducto } from "../lib/cultivos.js";
 import { opcionesTls } from "../lib/db.js";
 import { DEPARTAMENTOS, POR_NOMBRE } from "../lib/departamentos.js";
 import { estadoDe, hastaDe } from "../lib/estado.js";
@@ -324,9 +324,13 @@ test("el vuelo entre dos vistas empieza y termina donde debe, y se aleja para cr
 });
 
 test("cada cultivo y cada producto lleva su foto; del que no la tiene se dice o se ve una canasta", () => {
-  assert.deepEqual([cultivoVisual("Maíz").foto, cultivoVisual("Ñame, Guineo Arton").foto, cultivoVisual("Cultivo inventado")], ["/cultivos/maiz.webp", "/cultivos/name.webp", { foto: null, color: null }]);
+  assert.deepEqual([cultivoVisual("Maíz").foto, cultivoVisual("Ñame, Guineo Arton").foto, cultivoVisual("Cultivo inventado")], ["/cultivos/maiz.webp", "/cultivos/name.webp", { foto: null, mini: null, color: null }]);
   assert.deepEqual(["Chócolo mazorca", "Limón Tahití", "Aguacate", "Producto inventado"].map(fotoDeProducto), ["/cultivos/maiz.webp", "/cultivos/limon.webp", "/cultivos/aguacate.webp", "/objetos/canasta.webp"]);
-  for (const foto of ["maiz", "name", "limon", "aguacate"]) assert.ok(readFileSync(new URL(`../public/cultivos/${foto}.webp`, import.meta.url)).length > 1000);
+  assert.deepEqual([cultivoVisual("Maíz").mini, ...["Aguacate", "Producto inventado"].map(miniDeProducto)], ["/cultivos/mini/maiz.webp", "/cultivos/mini/aguacate.webp", "/objetos/mini/canasta.webp"]);
+  const fotos = (carpeta) => readdirSync(new URL(`../public/cultivos/${carpeta}`, import.meta.url)).filter((f) => f.endsWith(".webp")).sort();
+  assert.ok(["maiz", "name", "limon", "aguacate"].every((f) => fotos("").includes(`${f}.webp`)));
+  assert.deepEqual(fotos("mini/"), fotos(""), "cada foto tiene su versión pequeña");
+  assert.ok(existsSync(new URL("../public/objetos/mini/canasta.webp", import.meta.url)));
 });
 
 test("al buscar en una lista sale primero lo que se llama así, no lo que lo lleva adentro", () => {
