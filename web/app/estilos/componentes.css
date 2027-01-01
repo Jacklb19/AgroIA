@@ -186,6 +186,7 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 .selector-grupo { padding: var(--espacio-3) var(--espacio-3) var(--espacio-1); color: var(--tinta-suave); font-size: var(--letra-nota); font-weight: var(--peso-medio); }
 .selector.grande .selector-boton { height: var(--boton); padding-inline: var(--espacio-5); border-radius: var(--redondeo-total); background: var(--claro); box-shadow: var(--sombra-1); font-size: var(--letra-texto); font-weight: var(--peso-medio); }
 .selector.grande .selector-boton:hover:not([data-disabled]) { box-shadow: var(--sombra-2); }
+.selector-lista.grande { width: max(var(--anchor-width), 296px); }      /* lo que pide «Departamento o municipio» */
 .selector.grande .selector-boton[data-popup-open] { box-shadow: 0 0 0 3px var(--naranja), var(--sombra-2); }
 
 /* ── Barra que se llena ── */
@@ -363,12 +364,12 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 }
 @media (max-width: 640px) {
   .section-head { margin-bottom: var(--espacio-6); }
-  /* En el teléfono el texto ocupa todo el ancho: la foto queda de fondo, suave y solo arriba a la derecha. */
+  /* En el teléfono el texto ocupa todo el ancho: la foto queda de fondo y solo oscurece el color, así que el texto se lee igual sobre ella. */
   .cabeza { padding-block: calc(var(--barra) + var(--espacio-1)) var(--espacio-5); }
   .cabeza:has(img) > div { max-width: none; }
-  .cabeza > img { width: 78%; opacity: 0.34; mask: linear-gradient(60deg, transparent 30%, #000); }
+  .cabeza > img { width: 78%; opacity: 0.7; mask: linear-gradient(60deg, transparent 30%, #000); mix-blend-mode: multiply; }
   .cabeza:has(> .cabeza-objeto) { column-gap: var(--espacio-2); }
-  .cabeza > .cabeza-objeto { width: 104px; margin: 0; opacity: 1; mask: none; }
+  .cabeza > .cabeza-objeto { width: 104px; margin: 0; opacity: 1; mask: none; mix-blend-mode: normal; }
   /* El precio va arriba, al lado de lo que es. Su columna crece si no cabe: una cifra no se parte en dos renglones. */
   .fichas.con-precio tr { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(min-content, 1fr); }
   .fichas.con-precio tbody th { grid-column: span 2; align-self: start; }

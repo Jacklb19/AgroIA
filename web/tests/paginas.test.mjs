@@ -152,6 +152,15 @@ const mirarTablas = () => {
     }
     return [...mal];
   };
+  /* La pista de un campo vacío que no cabe en él. */
+  window.pistas = () => {
+    const lienzo = document.createElement("canvas").getContext("2d");
+    return [...document.querySelectorAll("input[placeholder], textarea[placeholder]")].filter((campo) => {
+      const { font, paddingLeft, paddingRight } = getComputedStyle(campo);
+      lienzo.font = font;
+      return campo.matches("input") && !campo.value && campo.checkVisibility() && lienzo.measureText(campo.placeholder).width > campo.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) + 1;
+    }).map((campo) => campo.placeholder);
+  };
   window.cortada = (t) => t.checkVisibility() && !t.closest(".solo-lector") && getComputedStyle(t.parentElement).overflowX === "visible"
     && t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1;
 };
@@ -175,6 +184,7 @@ async function revisar(p, nombre) {
       desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       cortadas: [...document.querySelectorAll("main table")].filter(window.cortada).map((t) => t.innerText.slice(0, 60)),
       salidos: window.salidos(),
+      pistas: window.pistas(),
       iconosSolos: [...document.querySelectorAll(":is(.notice-bar, .callout) > svg")].filter((i) => {
         const texto = document.createRange();
         texto.setStartAfter(i);
@@ -186,8 +196,8 @@ async function revisar(p, nombre) {
   assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
   assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco: ${r.cuerpo.slice(0, 400)}`);
   assert.deepEqual(
-    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, salidos: r.salidos, iconosSolos: r.iconosSolos },
-    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], salidos: [], iconosSolos: 0 }, nombre);
+    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, salidos: r.salidos, pistas: r.pistas, iconosSolos: r.iconosSolos },
+    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], salidos: [], pistas: [], iconosSolos: 0 }, nombre);
   assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }
