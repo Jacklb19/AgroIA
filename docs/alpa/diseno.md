@@ -42,7 +42,7 @@ Para cambiar algo en toda la página se cambia su propiedad. Para agregar una, s
 - **Profundidad**: una tarjeta se distingue por su sombra, no por un borde. Con el cursor encima sube 4 px (`--alza`) y la sombra crece. Solo pasa donde hay un cursor de verdad; con «reducir movimiento» cambia la sombra y nada se mueve.
 - **Dentro de una tarjeta** no hay otra con borde. Las tablas solo llevan renglones.
 - **Estados**: ícono, texto y color juntos, en una etiqueta.
-- **Anchos en que cambia la página**: 1100, 900 y 640 px. La portada conserva el mapa al lado desde 1000 px si la pantalla es más ancha que alta, y cabe entera en un portátil pequeño: se aprieta por debajo de 880 y de 740 px de alto. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
+- **Anchos en que cambia la página**: 1100, 900 y 640 px. La portada conserva el mapa al lado desde 1000 px si la pantalla es más ancha que alta, y cabe entera en un portátil pequeño: se aprieta por debajo de 880 y de 740 px de alto. En un teléfono acostado también va al lado. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
 
 ### Bibliotecas
 

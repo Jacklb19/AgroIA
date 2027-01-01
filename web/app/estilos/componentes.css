@@ -44,11 +44,11 @@
 .section-head p { max-width: var(--lectura); margin-top: var(--espacio-4); }
 /* La cabeza de una página es baja: los datos empiezan en la primera pantalla. La foto entra por la derecha y se deshace hacia el título y el menú. */
 .cabeza { --orilla: max(var(--margen), calc((100vw - var(--pagina)) / 2 + var(--margen))); position: relative; isolation: isolate; margin: calc(-1 * var(--barra)) calc(50% - 50vw) var(--espacio-6); padding: calc(var(--barra) + var(--espacio-4)) var(--orilla) var(--espacio-6); border-radius: 0 0 var(--redondeo-4) var(--redondeo-4); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-campo); color: var(--claro); }
-.cabeza:has(img) > div { max-width: 66%; }
+.cabeza:has(img) > div { max-width: 62%; }
 .cabeza h1 { max-width: none; text-wrap: balance; }
 .cabeza .volver { color: inherit; }
 .cabeza p { max-width: 76ch; margin-top: var(--espacio-3); }
-.cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent, #000 64%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
+.cabeza > img { position: absolute; z-index: var(--capa-fondo); right: 0; bottom: 0; width: 48%; height: 100%; border-radius: 0 0 var(--redondeo-4) 0; object-fit: cover; mask: linear-gradient(90deg, transparent 8%, #000 68%), linear-gradient(transparent 8%, #000 76%); mask-composite: intersect; }
 /* Una figura recortada va en su propia columna y se asoma por debajo de la cabeza, sin hacerla más alta. */
 .cabeza:has(> .cabeza-objeto) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--espacio-5); align-items: end; }
 .cabeza:has(> .cabeza-objeto) > div { grid-area: 1 / 1; align-self: start; max-width: none; }
@@ -246,7 +246,7 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 .notice-bar { margin-bottom: var(--espacio-4); }
 :is(.notice-bar, .callout) > svg { flex-shrink: 0; margin-top: 3px; color: var(--atencion); }
 .notice-bar:has(.btn-link) { flex-wrap: wrap; align-items: center; }
-.notice-bar:has(.btn-link) > span { flex: 1 1 30ch; }
+.notice-bar:has(.btn-link) > span { flex: 1 1 min(30ch, 100% - 2 * var(--espacio-5)); }      /* en una caja angosta baja el botón, no el texto */
 .notice-bar.info, .callout { background: var(--aviso-fondo); }
 :is(.notice-bar.info, .callout) > svg { color: var(--aviso); }
 .callout { margin-top: var(--espacio-4); }
@@ -328,7 +328,7 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .nav-hamburger { display: grid; }
   .pie-marco { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--espacio-6) var(--espacio-5); }
   .pie-marco > div { grid-column: 1 / -1; }
-  .cabeza:has(img) > div { max-width: 74%; }
+  .cabeza > img { mask-image: linear-gradient(90deg, transparent 8%, #000 88%), linear-gradient(transparent 8%, #000 76%); }
 
   /* Cada fila de la tabla pasa a ser una ficha. */
   .fichas { min-width: 0; }

@@ -666,6 +666,19 @@ test("un enlace a precios que no existen lo dice en palabras simples", { skip: o
 /* En cuántos pedazos quedó dibujada la línea de lo reportado. */
 const trazos = (p) => p.evaluar(() => document.querySelector(".precio-chart path:not([stroke-dasharray])").getAttribute("d").match(/M/g).length);
 
+test("una gráfica que se esconde por un momento conserva su ancho", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios/serie?producto=1&mercado=1");
+  const [antes, despues] = await p.evaluar(async () => {
+    const ancho = () => Number(document.querySelector(".serie-chart svg").getAttribute("width")), caja = document.querySelector(".serie-chart").parentElement, antes = ancho();
+    caja.style.display = "none";
+    await new Promise((listo) => setTimeout(listo, 200));
+    return [antes, ancho()];
+  });
+  assert.ok(antes > 500);
+  assert.equal(despues, antes);
+  await p.cerrar();
+});
+
 test("la serie de un precio se recorre con el teclado y dice qué se espera, o que el modelo no lo sabe", { skip: omitir }, async () => {
   const { filas } = await fetch(`${web.datos.url}/api/precios?departamento=73`).then((r) => r.json());
   const ruta = (nombre) => { const f = filas.find((x) => x.producto.nombre === nombre); return `/precios/serie?producto=${f.producto.id}&mercado=${f.mercado.id}`; };
@@ -1051,6 +1064,7 @@ test("elegir un departamento muestra lo que más se cosecha, queda en la direcci
   assert.equal(await texto(c, "h1"), "Tolima");
   assert.match(await texto(c, ".portada-texto"), /No pudimos cargar lo que se cosecha[\s\S]*Reintentar/, "sin base se sabe qué se eligió y qué falta");
   assert.deepEqual(await c.evaluar(() => [...document.querySelectorAll("[data-hueco] img")].map((i) => i.getAttribute("src"))), ["/mapa3d/portadas/73.webp"]);
+  await revisar(c, "Tolima, con la base caída");
   await c.cerrar();
 });
 
@@ -1315,7 +1329,7 @@ test("en la portada nada invisible tapa el mapa, todo lo que se pulsa responde y
 });
 
 test("en una pantalla baja la portada cabe entera, con las pestañas a la vista y sin que nada se pise", { skip: omitir }, async () => {
-  for (const [ancho, alto] of [[1366, 641], [1280, 720], [1180, 820], [1536, 730], [1366, 768], [1920, 940]]) {
+  for (const [ancho, alto] of [[1366, 641], [1280, 720], [1024, 768], [1180, 820], [1536, 730], [1366, 768], [1920, 940]]) {
     for (const ruta of ["/", "/?departamento=73", "/?municipio=73002"]) {
       const p = await abrir("datos", ruta, { ancho, alto, respuestas: INICIO, movimientoReducido: true });
       const { mide, pestanas, pisan } = await p.evaluar(() => {
@@ -1328,6 +1342,21 @@ test("en una pantalla baja la portada cabe entera, con las pestañas a la vista 
       });
       assert.ok(mide <= alto && pestanas, `${ruta} a ${ancho} × ${alto}: la portada llega a ${mide}`);
       assert.deepEqual(pisan, [], `${ruta} a ${ancho} × ${alto}`);
+      await p.cerrar();
+    }
+  }
+});
+
+test("el título y su texto no caen sobre la foto, tampoco en una tableta", { skip: omitir }, async () => {
+  for (const ancho of [641, 768, 900, 920, 1024, 1180, 1366]) {
+    for (const ruta of ["/prioridades", "/prediccion", "/precios", "/precios/insumos", "/asistente"]) {
+      const p = await abrir("datos", ruta, { ancho, alto: 900 });
+      const entra = await p.evaluar(() => {
+        const foto = document.querySelector(".cabeza > img").getBoundingClientRect(), texto = document.createRange();
+        texto.selectNodeContents(document.querySelector(".cabeza > div"));
+        return (Math.max(...[...texto.getClientRects()].map((r) => r.right)) - foto.left) / foto.width;
+      });
+      assert.ok(entra < 0.25, `${ruta} a ${ancho} px: el texto llega al ${Math.round(100 * entra)} % de la foto, donde ya se ve`);
       await p.cerrar();
     }
   }

@@ -115,7 +115,7 @@ function Serie({ producto, mercado, dias }) {
   const periodos = PERIODOS.filter(([n], i) => i < 2 || historia > PERIODOS[i - 1][0]);
   return (
     <>
-      <Cabeza objeto={fotoDeProducto(ultimo.producto.nombre)} title={titulo} volver={VOLVER}>{EN_LA_CENTRAL}</Cabeza>
+      <Cabeza objeto={fotoDeProducto(ultimo.producto.nombre)} title={titulo.replace(", D.C.", ",\u00a0D.C.")} volver={VOLVER}>{EN_LA_CENTRAL}</Cabeza>
       <Boletin actualizacion={actualizacion} />
       {parada > SIN_REPORTAR && (
         <Aviso>Este mercado no reporta este producto desde el {fechaDe(ultimo.fecha)}. El último boletín es del {fechaDe(actualizacion.fecha)}.</Aviso>

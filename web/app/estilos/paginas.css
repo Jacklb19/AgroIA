@@ -300,14 +300,13 @@
 
 /* ── Cómo funciona ── */
 /* El índice acompaña la página debajo del menú; al saltar a una parte, su título queda más abajo que él. */
-:root:has(.indice) { scroll-padding-top: calc(var(--barra) + var(--toque) + var(--espacio-6)); }
+:root:has(.indice) { scroll-padding-top: calc(var(--barra) + var(--toque) + var(--espacio-5)); }
 .indice { position: sticky; top: calc(var(--barra) + var(--espacio-1)); z-index: var(--capa-indice); max-width: var(--pagina); margin-inline: auto; padding-inline: var(--margen); pointer-events: none; }
-.indice > div { position: relative; display: flex; width: fit-content; max-width: 100%; padding: var(--espacio-1); border-radius: var(--redondeo-total); background: color-mix(in srgb, var(--tarjeta) 94%, transparent); box-shadow: var(--sombra-2); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+.indice > div { position: relative; display: flex; width: fit-content; max-width: 100%; padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tarjeta); box-shadow: var(--sombra-2); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 .indice .chip { flex: none; background: none; text-decoration: none; }
 .indice .chip:hover { background: var(--panel); }
 .indice .chip[aria-current] { background: var(--campo); color: var(--claro); }
 .indice + .section { padding-top: var(--espacio-7); }
-.indice ~ .section .fichas thead th { top: calc(var(--barra) + var(--toque) + var(--espacio-3)); }      /* los títulos de la tabla, debajo del índice */
 .process { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-6); margin: 0; padding: 0; }
 .process h2 { margin-bottom: var(--espacio-3); color: var(--hoja); font-size: var(--letra-subtitulo); }
 .process p { font-size: var(--letra-dato); }
@@ -341,8 +340,10 @@
 .model-grid .mini-title { margin-top: 0; }
 .model-grid .data-table { min-width: 0; }
 .model-grid .table-scroll { border-radius: var(--redondeo-3); background: var(--malla-tarjeta); }
-/* La consulta acompaña al resultado mientras se baja. */
-@media (min-width: 901px) and (min-height: 840px) { .predict-grid > .form-card { position: sticky; top: calc(var(--barra) + var(--espacio-4)); } }
+/* La consulta acompaña al resultado mientras se baja. Si no cabe entera en la pantalla, lo que se queda a la vista es su final. */
+@media (min-width: 901px) { .predict-grid > .form-card { position: sticky; } }
+@media (min-width: 901px) and (min-height: 840px) { .predict-grid > .form-card { top: calc(var(--barra) + var(--espacio-4)); } }
+@media (min-width: 901px) and (max-height: 839px) { .predict-grid > .form-card { bottom: var(--espacio-4); align-self: end; } }
 .razon h3 { font-size: var(--letra-subtitulo); }
 .razon p { max-width: 44ch; margin-top: var(--espacio-3); }
 .creditos { list-style: none; columns: 2; column-gap: var(--espacio-6); margin: var(--espacio-4) 0 0; padding: 0; font-size: var(--letra-dato); line-height: var(--renglon-corto); }

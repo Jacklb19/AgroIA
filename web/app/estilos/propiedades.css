@@ -142,7 +142,7 @@
   /* == Capas == */
   --capa-fondo: -1;                                       /* Malla de la página, detrás de todo */
   --capa-sobre: 2;                                        /* Texto encima de una foto */
-  --capa-indice: 10;                                      /* Índice de una página larga, sobre los títulos de sus tablas */
+  --capa-indice: 10;                                      /* Índice de una página larga, sobre lo que pasa por debajo */
   --capa-barra: 50;                                       /* Menú de arriba */
   --capa-menu: 60;                                        /* Menú del teléfono */
   --capa-nota: 100;                                       /* Explicación de una palabra */

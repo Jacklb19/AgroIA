@@ -47,7 +47,7 @@ export function Cambio({ cambio, conFecha = false }) {
           <><span aria-hidden="true">{pct > 0 ? "▲" : "▼"}</span> <span className="solo-lector">{pct > 0 ? "Subió" : "Bajó"} </span>{numero(Math.abs(pct))} %</>
         )}
       </span>
-      {conFecha && <small>desde el {diaCorto(fecha)}</small>}
+      {conFecha && <small>desde el <span className="junto">{diaCorto(fecha)}</span></small>}
     </>
   );
 }

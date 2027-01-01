@@ -94,7 +94,7 @@ function Fila({ f }) {
       <div className="prior-quien">
         {foto ? <img src={foto} alt="" width="76" height="76" loading="lazy" /> : <Icon.sprout size={76} className="sin-foto" />}
         <h2>{f.cultivo.nombre} en {f.municipio.nombre}</h2>
-        <p>{f.municipio.departamento} · cosecha {f.anio}</p>
+        <p>{f.municipio.departamento} <span className="junto">· cosecha {f.anio}</span></p>
         <p className="prior-estado"><estado.icon /> {estado.label}</p>
       </div>
       <dl className="prior-datos">

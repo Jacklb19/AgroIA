@@ -30,7 +30,7 @@
 .portada a:not(.boton, .producto) { font-weight: var(--peso-fuerte); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--naranja); }
 .portada .cargando { color: inherit; }
 .portada .cargando i { background: var(--campo-claro); }
-.portada .notice-bar { max-width: 56ch; margin: 0; color: var(--tinta); }
+.portada .notice-bar { max-width: 56ch; margin: var(--espacio-2) 0 0; color: var(--tinta); }
 
 .portada-texto { grid-area: texto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espacio-5); align-content: start; justify-items: start; }
 .portada-texto > div > * { width: fit-content; }
@@ -133,8 +133,9 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
 .ficha:is(.maiz, .agua, .cafe, .cacao) { background: var(--grano), radial-gradient(76% 96% at 100% 0%, color-mix(in srgb, var(--tema) 62%, transparent), transparent), radial-gradient(74% 84% at 0% 100%, color-mix(in srgb, var(--tarjeta) 80%, transparent), transparent), var(--tema-claro); }
 .ficha:is(.maiz, .agua, .cafe, .cacao) :is(h3, strong) { color: var(--tema-hondo); }
 .ficha-foto { isolation: isolate; background: none; color: var(--claro); }
-/* El verde de atrás queda un pixel más adentro que la foto: así no se asoma por las esquinas. */
-.ficha-foto > span:first-child { position: absolute; inset: 0; z-index: var(--capa-fondo); border-radius: inherit; background: linear-gradient(var(--campo), var(--campo)) 50% 50% / calc(100% - 2px) calc(100% - 2px) no-repeat; overflow: hidden; }
+.ficha-foto > span:first-child { position: absolute; inset: 0; z-index: var(--capa-fondo); border-radius: inherit; overflow: hidden; }
+/* Mientras llega la foto, el texto se lee sobre este verde. Queda más adentro que ella: así no se asoma por las esquinas. */
+.ficha-foto > span:first-child::before { content: ""; position: absolute; inset: 2px; border-radius: calc(var(--redondeo-3) - 2px); background: var(--campo); }
 .ficha-foto > span:first-child > img { position: absolute; left: 0; top: -8%; width: 100%; height: 116%; object-fit: cover; }
 /* El texto sobre una foto se lee porque la foto se oscurece hacia abajo, con el mismo verde de la marca. */
 .ficha-foto.con-texto > span:first-child::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 20%, color-mix(in srgb, var(--campo-hondo) 92%, transparent) 78%); }
@@ -371,6 +372,11 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .producto-foto { width: 72px; height: 72px; }
   .portada[data-departamento] .municipio-elegido p { font-size: var(--letra-nota); }
 }
+@media (min-width: 1000px) and (max-width: 1199px) and (max-height: 880px) {
+  /* Con un municipio hay un texto más en el mismo alto: las fichas van sin barra, con su cifra. */
+  .portada:has(.municipio-elegido) .producto .barra { display: none; }
+  .portada[data-departamento] .municipio-elegido p { font-size: var(--letra-nota); }
+}
 @media (min-width: 1200px) and (max-height: 740px) {
   /* La nota del mapa, al lado de sus botones; con un departamento, debajo y en un solo renglón, para no llegar a los datos de la izquierda. */
   .mandos { grid-template-columns: auto minmax(0, 30ch); align-items: center; max-width: none; }
@@ -393,6 +399,13 @@ a.producto:hover .producto-foto { transform: scale(1.09) rotate(-4deg); }
   .mandos, .portada[data-departamento] .mandos { display: contents; text-align: left; }
   .mandos > * { position: relative; z-index: var(--capa-sobre); grid-area: nota; max-width: 46ch; font-size: var(--letra-nota); }
   .mandos > [role=group] { grid-area: mandos; justify-self: start; }
+}
+@media (min-width: 641px) and (max-width: 999px) and (max-height: 500px) {
+  /* En un teléfono acostado el mapa va al lado del texto: se ve desde el comienzo. */
+  .portada { --alto-mapa: calc(100svh - var(--barra)); }
+  .portada > .marco { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(var(--alto-mapa), auto); grid-template-areas: "texto vista" "panel mandos" "panel nota"; }
+  .portada[data-departamento] > .marco { grid-template-rows: minmax(var(--alto-mapa), auto); grid-template-areas: "texto vista" "mandos mandos" "orden orden" "izquierda derecha" "panel panel" "nota nota"; }
+  .portada .mapa3d { align-self: start; height: var(--alto-mapa); margin: 0 calc(-1 * var(--margen)) 0 0; }
 }
 @media (min-width: 641px) and (max-width: 1100px) { .coleccion { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
