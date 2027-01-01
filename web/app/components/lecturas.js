@@ -40,14 +40,21 @@ export const mesCorto = (anio, mes) => `${MESES[mes - 1]}\u00a0${anio}`;
 /* "1991-01 a 2026-11" → "ene 1991 a nov 2026". Un periodo de años, o que no es una fecha, queda igual. */
 export const periodoLegible = (periodo) => periodo.replace(/(\d{4})-(\d{2})(-\d{2})?(?!\d)/g, (iso, anio, mes, dia) => (dia ? fechaCorta(iso) : mesCorto(anio, mes)));
 
-/* Por qué el modelo no usó una cifra publicada. Puede ser el rendimiento o una caída brusca del área; no se guarda cuál. */
-export const NO_USADA = "que el modelo no usó: el rendimiento o el área parecen un error de reporte";
-
-/* Aviso de que la EVA trae una cifra posterior a la referencia, que el modelo descartó; vacío si no la hay. */
-export function cifraDescartada(ultimo, anioReferencia) {
-  if (anioReferencia == null || !(ultimo?.anio > anioReferencia)) return "";
-  return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)} t/ha en ${ultimo.anio}, ${NO_USADA}.`;
+/* Por qué el modelo no usó una cifra publicada. Si es de después de la última cosecha con que se entrenó (`hasta`), todavía no la conoce.
+   Si no, la descartó por el rendimiento o por una caída brusca del área; no se guarda cuál. */
+export function noUsada(anio, hasta) {
+  if (hasta == null) return "que el modelo no usó";
+  return `que el modelo no usó: ${anio > hasta ? `se entrenó con cosechas hasta ${hasta}` : "el rendimiento o el área parecen un error de reporte"}`;
 }
+
+/* Aviso de que la EVA trae una cifra posterior a la referencia, que el modelo no usó; vacío si no la hay. */
+export function cifraDescartada(ultimo, anioReferencia, hasta) {
+  if (anioReferencia == null || !(ultimo?.anio > anioReferencia)) return "";
+  return `La EVA trae una cifra más reciente, ${tHa(ultimo.valor)}\u00a0t/ha en ${ultimo.anio}, ${noUsada(ultimo.anio, hasta)}.`;
+}
+
+/* Para cerrar una frase con el nombre de un lugar: «Bogotá, D.C.» ya trae su punto. */
+export const sinPunto = (nombre) => nombre.replace(/\.$/, "");
 
 /* Por qué lo que se muestra todavía es un pronóstico; vacío si no se sabe. `anios` son los que se ven: si no se dicen, el más cercano. */
 export function porQueAnio({ anio_oficial: oficial, anio_proximo: proximo } = {}, anios = [proximo]) {

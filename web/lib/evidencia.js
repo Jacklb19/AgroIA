@@ -48,7 +48,7 @@ export const evidenciaCompleta = (evidencia) => faltantes(evidencia).length === 
 /* revisar: ni el límite superior del pronóstico alcanza la referencia. monitorear: hay evidencia y no se cumple lo
    anterior. sin_evidencia: falta algún insumo, y el motivo dice cuál.
    referencia: { valor, anio } guardada por el entrenador. No se deduce de la historia, que incluye los valores de la EVA
-   que el modelo no usó porque el rendimiento o el área parecen errores de reporte. */
+   que el modelo no usó porque salieron después de entrenarlo o porque el rendimiento o el área parecen errores de reporte. */
 export function prioridadDe({ evidencia, high, referencia }) {
   const falta = faltantes(evidencia);
   if (referencia?.valor == null || referencia.anio == null) falta.push("el rendimiento observado de referencia que guarda el modelo");

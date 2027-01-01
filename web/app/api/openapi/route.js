@@ -486,7 +486,7 @@ const SPEC = {
     }),
     UltimoReal: {
       ...oNulo(objeto({ anio: entero, valor: numero })),
-      description: "Último rendimiento publicado en la EVA, lo haya usado o no el modelo. Si es posterior a la referencia, no lo usó: el rendimiento o el área parecen un error de reporte",
+      description: "Último rendimiento publicado en la EVA, lo haya usado o no el modelo. Si es posterior a la referencia, no lo usó: salió después de entrenarlo (`metricas.anios_datos` de /api/modelo), o el rendimiento o el área parecen un error de reporte",
     },
     Prediccion: objeto({
       fromDB: DE_BD,

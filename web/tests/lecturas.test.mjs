@@ -37,6 +37,8 @@ test("una fecha, o una cifra con su unidad, no se parte en dos renglones", () =>
   assert.deepEqual([fechaCorta("2026-12-05"), mesCorto(2026, 10), mesCorto("2026", "01")], ["5\u00a0dic\u00a02026", "oct\u00a02026", "ene\u00a02026"]);
   assert.deepEqual(["2020-02-01 a 2026-12-31", "1991-01 a 2026-11", "2019-2025", "2014", "Mapas vigentes"].map(periodoLegible),
     ["1\u00a0feb\u00a02020 a 31\u00a0dic\u00a02026", "ene\u00a01991 a nov\u00a02026", "2019-2025", "2014", "Mapas vigentes"]);
+  assert.match(lecturas.cifraDescartada({ anio: 2025, valor: 37 }, 2024, 2025), /37,00\u00a0t\/ha en 2025/);
+  assert.equal(lecturas.cifrasEnteras("El límite (5,99 t/ha) y el 8 % en 2025."), "El límite (5,99\u00a0t/ha) y el 8\u00a0% en 2025.");
 });
 
 test("el pronóstico del precio no promete más de lo que sabe el modelo", () => {
@@ -103,11 +105,14 @@ test("la dirección se lee sin los valores vacíos y el aviso nombra lo que no e
   assert.equal(enlaceSinPronostico(["un cultivo", "un año"]), "El enlace no corresponde a un cultivo y un año con pronóstico.");
 });
 
-test("solo se avisa de una cifra descartada si es posterior a la referencia", () => {
-  assert.match(cifraDescartada({ anio: 2025, valor: 37 }, 2024), /37,00 t\/ha en 2025, que el modelo no usó: el rendimiento o el área parecen un error de reporte\.$/);
+test("solo se avisa de una cifra que el modelo no usó si es posterior a la referencia, y se dice por qué", () => {
+  assert.match(cifraDescartada({ anio: 2025, valor: 37 }, 2024, 2025), /37,00 t\/ha en 2025, que el modelo no usó: el rendimiento o el área parecen un error de reporte\.$/);
+  /* La EVA de 2026 puede cargarse antes de volver a entrenar: no es que la cifra parezca un error. */
+  assert.match(cifraDescartada({ anio: 2026, valor: 3 }, 2025, 2025), /3,00 t\/ha en 2026, que el modelo no usó: se entrenó con cosechas hasta 2025\.$/);
+  assert.match(cifraDescartada({ anio: 2026, valor: 3 }, 2025), /en 2026, que el modelo no usó\.$/, "sin saber con qué se entrenó, no se inventa la razón");
   /* Chontaduro en Orito: el rendimiento no cambió; lo que cayó fue el área. */
   assert.match(cifraDescartada({ anio: 2025, valor: 1.75 }, 2024), /1,75 t\/ha/, "con los decimales de la API");
-  assert.doesNotMatch(cifraDescartada({ anio: 2025, valor: 10 }, 2024), /descart|por parecer/);
+  assert.doesNotMatch(cifraDescartada({ anio: 2025, valor: 10 }, 2024, 2025), /descart|por parecer/);
   for (const [ultimo, anio] of [[{ anio: 2025, valor: 5 }, 2025], [null, 2025], [{ anio: 2025, valor: 5 }, null]]) assert.equal(cifraDescartada(ultimo, anio), "");
 });
 
