@@ -5,10 +5,11 @@ import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import { Filtro } from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
-import useConsulta, { recordada } from "./useConsulta";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtros, Source } from "./ui";
+import useConsulta, { recordada, useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
 import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum, signed, tHa } from "@/lib/format";
@@ -71,9 +72,8 @@ function Balance({ conteo: { revisar, monitorear, sin_evidencia, total }, filas 
         )}
       </p>
       <p className="body-text">
-        Es un orden, no un puntaje ni una alerta: primero los que cumplen la regla y después los de mayor caída esperada.
-        {monitorear > 0 && ` Una caída mayor puede quedar en «${STATES.monitorear.label}» si su rango es tan ancho que incluye la referencia.`}
-        {" "}La regla está pendiente de validar con un técnico.
+        Es un orden, no un puntaje ni una alerta: primero los que cumplen la regla y después los de mayor caída esperada. La regla está
+        pendiente de validar con un técnico.
         {sin_evidencia > 0 && ` Otros ${fmtNum(sin_evidencia, 0)} no aparecen porque les falta evidencia.`}
       </p>
     </>
@@ -144,27 +144,31 @@ export default function PagePrioridades() {
 
   const ruta = (n) => `/api/prioridades?${new URLSearchParams({ ...filtros, limite: n })}`;
   const consulta = useConsulta(listo && ruta(limite), undefined, RECORDAR);
-  /* Mientras llegan las cien se quedan las primeras: vaciar la lista movería la página. */
-  const { conteo, filas, lluvia_hasta: lluvia } = consulta.datos || (limite > PRIMERAS && recordada(ruta(PRIMERAS))) || {};
+  /* Mientras llegan las cien, o lo del filtro nuevo, se queda lo que había: vaciar la lista movería la página. Los textos son los de la
+     lista con que se pidieron los datos, no los de la que se acaba de elegir. */
+  const datos = consulta.datos || (limite > PRIMERAS && recordada(ruta(PRIMERAS)));
+  const visto = useAnterior({ datos: datos && { ...datos, lista, departamento: filtros.departamento }, error: consulta.error });
+  const { conteo, filas, lluvia_hasta: lluvia } = visto ?? {}, deSequia = visto?.lista === "sequia";
   const faltanFilas = filas && filas.length < Math.min(conteo.revisar + conteo.monitorear, MAXIMO);
 
   const resultados = (
     <>
-      <div role="status">
-        {conteo && (lista === "sequia"
-          ? <BalanceSequia conteo={conteo} filas={filas} lluvia={lluvia} departamento={filtros.departamento} />
+      <div role="status" className="prior-resumen">
+        {conteo && (deSequia
+          ? <BalanceSequia conteo={conteo} filas={filas} lluvia={lluvia} departamento={visto.departamento} />
           : <Balance conteo={conteo} filas={filas} />)}
       </div>
       {filas?.length > 0 && (
         <>
-          <ol className="prior-lista">
+          <ol className="prior-lista" aria-busy={!consulta.datos}>
             {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} />)}
           </ol>
           {faltanFilas && (limite < MAXIMO
             ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
             : !consulta.datos && <Estado consulta={consulta} cargando="Cargando más pronósticos…" fallo="No pudimos cargar el resto de la lista." />)}
           <p className="fine-print">
-            La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos)} {lista === "sequia"
+            La referencia es el último rendimiento observado que aceptó el modelo. {porQueAnio(modelo.datos)}
+            {!deSequia && conteo.monitorear > 0 && ` Una caída grande puede quedar en «${STATES.monitorear.label}» si su rango es tan ancho que incluye la referencia.`} {deSequia
               ? "«Priorizar revisión» depende solo del pronóstico: la sequía y el área no entran en esa regla."
               : "El área y la lluvia reciente son contexto: no cambian el orden ni entran en la regla."} La lluvia es la del último mes con datos, no la del
             año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
@@ -189,7 +193,7 @@ export default function PagePrioridades() {
 
           <Filtros puestos={[filtros.departamento, filtros.cultivo, filtros.anio, filtros.area_min].filter(Boolean).length}>
             <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
-              onCambio={(departamento) => filtrar({ departamento })} />
+              nota={sinPronostico(cobertura.datos)} onCambio={(departamento) => filtrar({ departamento })} />
             <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
               opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
             <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
@@ -197,7 +201,6 @@ export default function PagePrioridades() {
               onCambio={(anio) => filtrar({ anio })} />
             <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
               onCambio={(area_min) => filtrar({ area_min })} />
-            {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
           </Filtros>
 
           {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}

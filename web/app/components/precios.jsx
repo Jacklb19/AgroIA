@@ -4,20 +4,20 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "./icons";
 import { diaCorto, fechaDe, numero } from "./lecturas";
-import { fotoDeProducto } from "@/lib/cultivos";
+import { miniDeProducto } from "@/lib/cultivos";
 import { cop } from "@/lib/format";
 
 /* Piezas comunes de las páginas de precios. */
 
-const SECCIONES = [["/precios", "Productos en las centrales"], ["/precios/insumos", "Insumos, jornales y arriendos"]];
+const SECCIONES = [["/precios", "Productos", " en las centrales"], ["/precios/insumos", "Insumos", ", jornales y arriendos"]];
 
-/* Cambia entre las dos listas de la sección Precios. */
+/* Cambia entre las dos listas de la sección Precios. En el teléfono los nombres van cortos, para que quepan en un renglón. */
 export function SeccionesPrecios() {
   const actual = usePathname();
   return (
     <nav className="secciones" aria-label="Qué precios ver">
-      {SECCIONES.map(([href, nombre]) => (
-        <Link key={href} href={href} aria-current={href === actual ? "page" : undefined}>{nombre}</Link>
+      {SECCIONES.map(([href, nombre, resto]) => (
+        <Link key={href} href={href} aria-current={href === actual ? "page" : undefined}><span>{nombre}<span className="resto">{resto}</span></span></Link>
       ))}
     </nav>
   );
@@ -34,7 +34,7 @@ export function EnlaceSerie({ producto, mercado, children = producto.nombre }) {
 }
 
 /* La foto de un producto, al lado de su nombre. */
-export const FotoProducto = ({ producto, lado = 40 }) => <img className="foto-producto" src={fotoDeProducto(producto.nombre)} alt="" width={lado} height={lado} loading="lazy" />;
+export const FotoProducto = ({ producto, lado = 40, pronta }) => <img className="foto-producto" src={miniDeProducto(producto.nombre)} alt="" width={lado} height={lado} loading={pronta ? "eager" : "lazy"} />;
 
 /* Cuánto cambió un precio. Subir no es bueno ni malo, depende de si se compra o se vende: por eso no lleva color. */
 export function Cambio({ cambio, conFecha = false }) {

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { ponerDireccion } from "./direccion";
 import { mesDeIso, plural } from "./lecturas";
 import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
-import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
+import { Filtro } from "./Selector";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtros, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -24,7 +25,7 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
       <td role="cell" className="doble" data-th={departamento ? "Precio" : "Precio según el departamento"}>
         <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small>hasta {cop(maximo)}</small>}
       </td>
-      <td role="cell" data-th="Mes">{mesDeIso(mes)}</td>
+      <td role="cell" className="mes" data-th="Mes">{mesDeIso(mes)}</td>
       {departamento
         ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
         : <td role="cell" className="doble" data-th="Departamentos">{departamentos}</td>}
@@ -109,7 +110,7 @@ export default function PageInsumos() {
             )}
             <p className="fine-print">
               Son pesos de cada mes, sin descontar la inflación. Muchos insumos no se reportan todos los meses: de cada uno sale el
-              último dato, y no aparecen los que llevan más de un año sin precio.
+              último dato, y no aparecen los que llevan más de un año sin precio.{!departamento && " «Departamentos» cuenta los que lo reportaron ese mes."}
             </p>
           </>
         )}

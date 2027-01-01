@@ -110,12 +110,7 @@
   --aviso: #22543d;                                       /* Texto de información */
   --aviso-vivo: #3fa37a;                                  /* Marca o barra de La Niña y del pronóstico */
   --aviso-fondo: #e6f2ea;                                 /* Fondo de un aviso informativo */
-
-  /* == Color: mapas y gráficas == */
-  --dato-extrema: #9a3a06;                                /* Sequía extrema */
-  --dato-sequia: #e07a1f;                                 /* Sequía moderada o severa */
-  --dato-normal: #7d9488;                                 /* Lluvia normal, o sin cambio claro */
-  --dato-lluvia: #1d5a41;                                 /* Más lluvia */
+  --estable: #7d9488;                                     /* Marca o barra de lo que no cambia */
 
   /* == Fondo == */
   --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .04  0 0 0 0 .18  0 0 0 0 .11  2.4 0 0 0 -1'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='.08'/%3E%3C/svg%3E"); /* Grano oscuro sobre los fondos claros */

@@ -13,6 +13,7 @@ const iguales = (a, b = "") => a.localeCompare(b, "es", { sensitivity: "base" })
 export default function EnFotos({ productos, elegido, onElegir }) {
   const fila = useRef(null), quieto = useQuieto();
   const [hay, setHay] = useState({ antes: false, despues: false });
+  const [todas, setTodas] = useState(false);      // al acercar el ratón se piden las fotos que faltan: al pasar con las flechas ya están
   const mirar = () => {
     const { scrollLeft, clientWidth, scrollWidth } = fila.current;
     setHay({ antes: scrollLeft > 4, despues: scrollLeft + clientWidth < scrollWidth - 4 });
@@ -31,10 +32,10 @@ export default function EnFotos({ productos, elegido, onElegir }) {
   }, [productos.length]);
 
   return (
-    <div className="en-fotos">
+    <div className="en-fotos" onPointerEnter={() => setTodas(true)}>
       <ToggleGroup ref={fila} className="en-fotos-fila" aria-label="Elegir un producto" onScroll={mirar}
         value={productos.filter((nombre) => iguales(nombre, elegido))} onValueChange={([nombre = ""]) => onElegir(nombre)}>
-        {productos.map((nombre) => <Toggle key={nombre} value={nombre}><FotoProducto producto={{ nombre }} lado={48} />{nombre}</Toggle>)}
+        {productos.map((nombre) => <Toggle key={nombre} value={nombre}><FotoProducto producto={{ nombre }} lado={48} pronta={todas} />{nombre}</Toggle>)}
       </ToggleGroup>
       {hay.antes && <button type="button" className="antes" aria-label="Ver los productos anteriores" tabIndex={-1} onClick={() => correr(-1)}><Icon.chevron size={18} /></button>}
       {hay.despues && <button type="button" className="despues" aria-label="Ver más productos" tabIndex={-1} onClick={() => correr(1)}><Icon.chevron size={18} /></button>}

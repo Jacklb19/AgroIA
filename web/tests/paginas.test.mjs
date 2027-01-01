@@ -293,7 +293,10 @@ test("un enlace a algo que no existe lo dice en palabras simples y sale de la di
     await revisarEnlace(`/prioridades?${consulta}`, new RegExp(`^El enlace no corresponde a ${cosas} con pronóstico\\. Quitamos es(e|os) filtros?\\.$`), queda);
     assert.match(await texto(p, ".prior-balance"), /cumplen? la regla/, consulta);
   }
-  assert.match(await texto(p, ".prior-filtros .field-hint"), /^5 municipios no tienen pronóstico, y por eso Valle del Cauca no aparece en la lista/);
+  await tocar(p, "#p-depto");
+  assert.match(await texto(p, ".selector-nota"), /^5 municipios no tienen pronóstico, y por eso Valle del Cauca no aparece en la lista/, "se lee donde se busca");
+  await p.tecla("Escape");
+  await p.reposo();
   await elegir(p, "#p-anio", "2027");
   assert.equal(await texto(p, "main [role=alert]"), null);
   await p.cerrar();
@@ -360,7 +363,7 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   await elegir(p, "#p-depto", "Tolima");
   assert.equal(await p.evaluar(() => location.search), "?departamento=73&anio=2027");
   assert.match(await texto(p, ".prior-balance"), /^1 pronóstico de \d+ cumple la regla/);
-  assert.match(await texto(p, "main"), /Una caída mayor puede quedar en «Monitorear» si su rango es tan ancho que incluye la referencia\./);
+  assert.match(await texto(p, "main"), /Una caída grande puede quedar en «Monitorear» si su rango es tan ancho que incluye la referencia\./);
   assert.match(await texto(p, ".prior-datos > :last-child"), /^Lluvia reciente \(SPI-3\)/i);
   assert.doesNotMatch(await texto(p, "main"), /sequía observada/i);
   assert.match(await texto(p, ".prior-fila"), /Maíz en Saldaña[\s\S]*Priorizar revisión[\s\S]*4,50 t\/ha[\s\S]*en 2025[\s\S]*−31,1 %/);
@@ -368,8 +371,8 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   const descarga = await p.evaluar(() => document.querySelector(".descarga").getAttribute("href"));
   assert.equal(descarga, `/api/prioridades${await p.evaluar(() => location.search)}&formato=csv`, "se descarga lo que se está viendo");
 
-  await pulsar(p, ".prior-fila a");
-  assert.equal(await p.evaluar(() => location.pathname + location.search), "/prediccion?municipio=73671&cultivo=1&anio=2027");
+  await tocar(p, ".prior-fila .prior-datos");
+  assert.equal(await p.evaluar(() => location.pathname + location.search), "/prediccion?municipio=73671&cultivo=1&anio=2027", "toda la ficha lleva al pronóstico");
   assert.equal(await texto(p, ".forecast-review-status"), "Priorizar revisión");
 
   await p.ir(`${web.datos.url}/prioridades?departamento=05&anio=2027`);
@@ -379,6 +382,30 @@ test("«Qué revisar primero» ordena, filtra, abre el pronóstico y dice cuánd
   const q = await abrir("datos", "/prioridades", { ancho: 375, alto: 812 });
   assert.ok(await q.evaluar(() => document.querySelector(".prior-fila .link-arrow").offsetHeight) >= 44, "«Ver pronóstico» debe poder tocarse con el dedo");
   await q.cerrar();
+});
+
+test("al filtrar, la lista de antes sigue a la vista hasta que llega la nueva", { skip: omitir }, async () => {
+  for (const [ruta, lista, filas] of [["/prioridades", "#p-depto", ".prior-fila"], ["/precios", "#pr-depto", ".fichas tbody tr"], ["/precios/insumos", "#in-depto", ".fichas tbody tr"]]) {
+    const p = await abrir("datos", ruta);
+    await p.evaluar((s) => {
+      const original = window.fetch;
+      window.fetch = async (...pedido) => { await new Promise((r) => setTimeout(r, 900)); return original(...pedido); };
+      window.visto = { menos: Infinity, avisa: false };
+      const mirar = () => {
+        window.visto.menos = Math.min(window.visto.menos, document.querySelectorAll(s).length);
+        window.visto.avisa ||= Boolean(document.querySelector("[aria-busy=true]"));
+        requestAnimationFrame(mirar);
+      };
+      mirar();
+    }, filas);
+    const antes = await p.evaluar((s) => document.querySelectorAll(s).length, filas);
+    await elegir(p, lista, "Tolima");
+    await conDireccion(p, `${ruta}?departamento=73`);
+    await p.evaluar(async () => { for (let i = 0; i < 100 && (!window.visto.avisa || document.querySelector("[aria-busy=true]")); i++) await new Promise((r) => setTimeout(r, 50)); });
+    const { menos, avisa } = await p.evaluar(() => window.visto), quedan = await p.evaluar((s) => document.querySelectorAll(s).length, filas);
+    assert.ok(avisa && quedan > 0 && quedan < antes && menos >= quedan, `${ruta}: había ${antes}, quedan ${quedan} y llegó a haber ${menos}`);
+    await p.cerrar();
+  }
 });
 
 test("«Qué revisar primero» filtra por área y tiene la lista de municipios con sequía", { skip: omitir }, async () => {
@@ -451,6 +478,18 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
   await tocar(p, ".en-fotos-fila button", "Papa parda");
   await conDireccion(p, "/precios");
   assert.equal(await p.evaluar(() => document.querySelectorAll(".en-fotos-fila button[tabindex='0']").length), 1, "con el teclado, la fila es una sola parada");
+  await p.evaluar(async () => {
+    const espera = (ms) => new Promise((listo) => setTimeout(listo, ms)), campo = document.querySelector("#pr-buscar");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(campo, "yu");
+    campo.dispatchEvent(new Event("input", { bubbles: true }));
+    await espera(60);
+    [...document.querySelectorAll(".en-fotos-fila button")].find((b) => b.innerText.startsWith("Papa parda")).click();
+    await espera(500);
+  });
+  await conDireccion(p, "/precios?buscar=Papa+parda");
+  assert.equal(await p.evaluar(() => document.querySelector("#pr-buscar").value), "Papa parda", "la foto que se toca le gana a lo que se estaba escribiendo");
+  await tocar(p, ".en-fotos-fila button", "Papa parda");
+  await conDireccion(p, "/precios");
 
   await elegir(p, "#pr-orden", "Lo que más subió");
   await elegir(p, "#pr-depto", "Tolima");
@@ -474,6 +513,43 @@ test("Precios busca, filtra y ordena, y todo queda en la dirección", { skip: om
   await p.reposo();
   assert.equal(await pestana(), "Papa parda en Central sintética · Alpa");
   await p.cerrar();
+});
+
+test("al escribir un producto se ofrecen los que hay, con su foto, y se eligen con el teclado", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/precios");
+  const ofrece = () => p.evaluar(() => [...document.querySelectorAll(".sugerencias [role=option]")].filter((e) => e.checkVisibility()).map((e) => [e.innerText.trim(), Boolean(e.querySelector("img"))]));
+  const teclear = async (letras) => { await p.cdp("Input.insertText", { text: letras }); await p.reposo(); };
+  await tocar(p, "#pr-buscar");
+  await teclear("pa");
+  const [primero, ...otros] = await ofrece();
+  assert.deepEqual(primero, ["Papa parda", true]);
+  assert.ok(otros.every(([nombre]) => /pa/i.test(nombre)), otros.join());
+  /* Mientras la lista está abierta, Base UI le oculta el resto de la página al lector de pantalla; axe lo marca porque ahí hay enlaces. */
+  assert.deepEqual((await accesibilidad(p)).filter((falla) => !falla.startsWith("aria-hidden-focus")), []);
+  await p.tecla("ArrowDown");
+  await p.tecla("Enter");
+  await conDireccion(p, "/precios?buscar=Papa+parda");
+  assert.deepEqual([await ofrece(), await p.evaluar(() => document.activeElement.id)], [[], "pr-buscar"], "al elegir se cierra y el foco sigue en el campo");
+  await p.evaluar(() => document.activeElement.select());
+  await teclear("zzz");
+  assert.deepEqual(await ofrece(), [], "si no hay ninguno, no queda una lista vacía");
+  assert.equal(await p.evaluar(() => [...document.querySelectorAll(".sugerencias")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 4 && getComputedStyle(e).opacity !== "0").length), 0);
+  await p.cerrar();
+});
+
+test("al bajar por una lista larga, los títulos de las columnas siguen a la vista", { skip: omitir }, async () => {
+  for (const ruta of ["/precios", "/precios/insumos"]) {
+    const p = await abrir("datos", ruta, { ancho: 1280, alto: 480 });
+    const { titulos, menu, encima } = await p.evaluar(async () => {
+      const filas = document.querySelectorAll(".fichas tbody tr"), menu = document.querySelector(".nav").getBoundingClientRect().height;
+      window.scrollTo({ top: filas[filas.length - 1].getBoundingClientRect().top + scrollY - menu - 60, behavior: "instant" });
+      await new Promise((r) => setTimeout(r, 300));
+      const th = document.querySelector(".fichas thead th"), r = th.getBoundingClientRect();
+      return { titulos: Math.round(r.top), menu: Math.round(menu), encima: th.contains(document.elementFromPoint(r.left + 20, r.top + r.height / 2)) };
+    });
+    assert.deepEqual([titulos, encima], [menu, true], ruta);
+    await p.cerrar();
+  }
 });
 
 test("un enlace a precios que no existen lo dice en palabras simples", { skip: omitir }, async () => {
@@ -549,7 +625,7 @@ test("la serie de un precio se recorre con el teclado y dice qué se espera, o q
 
 test("Insumos busca, filtra por departamento y abre la historia de cada uno", { skip: omitir }, async () => {
   const p = await abrir("datos", "/precios");
-  await pulsar(p, ".secciones a", "Insumos, jornales y arriendos");
+  await pulsar(p, ".secciones a", "Insumos");
   await conDireccion(p, "/precios/insumos");
   const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
   assert.match(await texto(p, ".precios-resumen"), /^3 insumos con precio en el último año\. El dato más reciente es de noviembre de 2026\./);
@@ -652,6 +728,7 @@ test("el informe del día enlaza cada precio y se puede pedir el de otra fecha",
   await elegir(p, "#inf-fecha", fechaDe(antes));
   await conDireccion(p, `/precios?vista=informe&fecha=${antes}&periodo=semana`);
   assert.equal((await porConfirmar())[1], 10, "otro informe empieza por los más inusuales");
+  assert.equal(await p.evaluar(() => document.activeElement.id), "inf-fecha", "al cambiar de fecha, el foco sigue en la lista");
   await pulsar(p, ".movimientos a", "Papa parda");
   assert.equal(await texto(p, "h1"), "Papa parda en Central sintética");
 
@@ -1385,6 +1462,19 @@ test("los precios mayoristas se buscan por producto o cultivo y empiezan con una
   await escribir(p, "#buscar-producto", "xyz");
   assert.match(await texto(p, ".buscador [role=status]"), /No hay productos que coincidan/);
   await revisar(p, "precios");
+  await p.cerrar();
+  for (const ancho of [390, 360]) {
+    const t = await abrir("datos", "/datos?vista=precios", { ancho, alto: 812, respuestas: { "/api/economia": { fromDB: true, indice, insumos: [], mayoristas } } });
+    const sobra = await t.evaluar(() => { const caja = document.querySelector("[aria-label='Tabla de precios mayoristas']"); return caja.scrollWidth - caja.clientWidth; });
+    assert.ok(sobra <= 0, `a ${ancho} px la tabla se sale ${sobra} px`);
+    await t.cerrar();
+  }
+});
+
+test("un enlace a una vista que no existe muestra el resumen y lo dice", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/datos?vista=noexiste");
+  assert.match(await texto(p, "main [role=alert]"), /^El enlace pide una vista que no existe\. Este es el resumen\.$/);
+  assert.equal(await p.evaluar(() => document.querySelector("[role=tab][aria-selected=true]").innerText.trim()), "Resumen");
   await p.cerrar();
 });
 

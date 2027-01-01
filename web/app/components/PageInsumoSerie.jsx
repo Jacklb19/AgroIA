@@ -6,7 +6,8 @@ import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { mesDeIso, plural } from "./lecturas";
 import { Cambio, Comparacion, Recorte, rutaInsumo } from "./precios";
-import { Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
+import { Filtro } from "./Selector";
+import { Cabeza, Descarga, Estado, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useTitulo from "./useTitulo";
 import { cop } from "@/lib/format";
@@ -76,6 +77,8 @@ function Serie({ insumo, departamento }) {
 
   const { insumo: { nombre, presentacion, tipo }, departamentos, ultimo, comparacion } = datos;
   const cuantos = plural(departamentos.length, "departamento", "departamentos");
+  /* Un precio viejo no se compara con los de este mes: va al final. */
+  const mesReciente = comparacion.map((c) => c.mes).sort().at(-1), deEseMes = comparacion.filter((c) => c.mes === mesReciente), viejos = comparacion.filter((c) => c.mes !== mesReciente);
   return (
     <>
       <Cabeza objeto="/objetos/insumos.webp" title={nombre} volver={VOLVER}>
@@ -98,12 +101,17 @@ function Serie({ insumo, departamento }) {
         <div className="card-head">
           <div>
             <h2>{ultimo ? "En otros departamentos" : "Precio en cada departamento"}</h2>
-            <p className="panel-sub">Del más barato al más caro, con el último precio de cada uno.{presentacion && " Cada promedio junta las marcas que se encontraron allí ese mes: si cambian, el promedio también."}</p>
+            {mesReciente && (
+              <p className="panel-sub">
+                Del más barato al más caro en {mesDeIso(mesReciente)}{viejos.length > 0 && "; al final van los que no lo reportaron ese mes, con su último precio"}.
+                {presentacion && " Cada promedio junta las marcas que se encontraron allí: si cambian, el promedio también."}
+              </p>
+            )}
           </div>
         </div>
         <Comparacion aqui={ultimo && { id: ultimo.departamento.id, precio: ultimo.precio }} cosas="departamentos"
           vacio="Ningún otro departamento reportó este insumo en el último año."
-          lugares={comparacion.map(({ departamento: d, mes, precio }) => ({ id: d.id, nombre: d.nombre, href: rutaInsumo(insumo, d.id), detalle: mesDeIso(mes), precio }))} />
+          lugares={[...deEseMes, ...viejos].map(({ departamento: d, mes, precio }) => ({ id: d.id, nombre: d.nombre, href: rutaInsumo(insumo, d.id), detalle: mesDeIso(mes), precio }))} />
         <div className="card-body"><Descarga href={`/api/insumos/serie?insumo=${insumo}&formato=csv`}>Descargar todos los departamentos (CSV)</Descarga></div>
       </div>
       <Source>Precios de insumos y factores de producción <span className="junto">(SIPSA-I),</span> DANE</Source>

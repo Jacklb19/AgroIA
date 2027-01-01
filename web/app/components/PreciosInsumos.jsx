@@ -109,8 +109,8 @@ function Mayoristas({ periodo, ciudades, productos }) {
           </div>
           {encontrados.length > 0 && (
             <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de precios mayoristas">
-              <table className="data-table compact">
-                <thead><tr><th scope="col">Producto</th><th scope="col">Precio promedio (COP/kg)</th><th scope="col">Mínimo – máximo entre centrales</th><th scope="col">Centrales</th></tr></thead>
+              <table className="data-table compact tabla-justa de-nombres">
+                <thead><tr><th scope="col">Producto</th><th scope="col">Precio promedio</th><th scope="col">Mínimo – máximo</th><th scope="col">Centrales</th></tr></thead>
                 <tbody>
                   {visibles.map((p) => (
                     <tr key={p.producto}>
@@ -171,7 +171,7 @@ export default function PreciosInsumos() {
                   <div className="l">Ese mes frente al promedio de {resumen.base.anio}</div>
                 </div>
               )}
-              {resumen.pico !== resumen.base && (
+              {resumen.base && resumen.pico !== resumen.base && (
                 <div className="kpi">
                   <div className="v">{cambio(resumen.pico.v, resumen.base.v)}</div>
                   <div className="l">Promedio de {resumen.pico.anio}, el año más caro, frente al de {resumen.base.anio}</div>
@@ -189,7 +189,7 @@ export default function PreciosInsumos() {
             ))}
           </div>
           <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de insumos">
-            <table className="data-table compact">
+            <table className="data-table compact tabla-justa de-nombres">
               <thead><tr><th scope="col">Insumo</th><th scope="col">Último índice</th><th scope="col">Cambio en 12 meses</th><th scope="col">Frente a su máximo</th></tr></thead>
               <tbody>
                 {!delGrupo.length && <tr><td colSpan={4} className="vacia">No hay {grupo.toLowerCase()} con datos cargados.</td></tr>}

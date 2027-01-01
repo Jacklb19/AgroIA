@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { Icon } from "./icons";
-import Selector from "./Selector";
 
 /* Encabezado de sección: título y bajada. */
 export function SectionHead({ title, children }) {
@@ -70,9 +69,6 @@ export function Fallo({ children, reintentar }) {
 export function AvisoEnlace({ children }) {
   return <p className="notice-bar info" role="alert"><Icon.info size={16} /> <span>{children}</span></p>;
 }
-
-/* Lista desplegable de un filtro. Un valor que no está entre las opciones se ve como «todos». */
-export const Filtro = (props) => <div className="field"><Selector {...props} /></div>;
 
 /* Los filtros de una lista. En el teléfono se recogen detrás de un botón que dice cuántos están puestos: así la lista empieza en la primera
    pantalla. `primero` es lo que se ve siempre, como la caja de búsqueda. */

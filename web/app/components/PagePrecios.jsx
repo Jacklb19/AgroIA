@@ -6,12 +6,14 @@ import { leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { fechaCorta, fechaDe, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, FotoProducto, SeccionesPrecios, rangoDelDia } from "./precios";
+import { Filtro, Sugerencias } from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtros, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
+import { miniDeProducto } from "@/lib/cultivos";
 import { cop } from "@/lib/format";
 
 const VISTAS = [
@@ -59,14 +61,7 @@ function Buscador() {
   return (
     <>
       <Filtros className="precios-filtros" role="search" aria-label="Buscar precios" puestos={[filtros.grupo, filtros.departamento, filtros.mercado, filtros.orden].filter(Boolean).length}
-        primero={(
-          <div className="field">
-            <label htmlFor="pr-buscar">Producto</label>
-            <input id="pr-buscar" type="search" list="pr-productos" autoComplete="off" maxLength={100} placeholder="Por ejemplo, papa"
-              value={texto} onChange={(e) => escribir(e.target.value)} />
-            <datalist id="pr-productos">{productos.map((p) => <option key={p} value={p} />)}</datalist>
-          </div>
-        )}>
+        primero={<Sugerencias id="pr-buscar" etiqueta="Producto" ejemplo="Por ejemplo, papa" opciones={productos} texto={texto} onTexto={escribir} fotoDe={miniDeProducto} />}>
         <Filtro id="pr-grupo" etiqueta="Grupo" todos="Todos los grupos" valor={filtros.grupo} opciones={grupos.map((g) => [g, g])}
           onCambio={(grupo) => filtrar({ grupo })} />
         <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
@@ -138,9 +133,8 @@ export default function PagePrecios() {
           Precio por kilo al que se vende cada producto en las centrales de abastos del país. <strong>No es el que recibe quien
           produce</strong>: falta descontar el transporte, las pérdidas y los intermediarios.
         </Cabeza>
-        <SeccionesPrecios />
         <Pestanas activa={vista} onCambio={cambiar}>
-          <Tabs etiqueta="Vistas de precios" opciones={VISTAS} />
+          <div className="secciones-y-vistas"><SeccionesPrecios /><Tabs etiqueta="Vistas de precios" opciones={VISTAS} /></div>
           <Panel id="buscar"><Buscador /></Panel>
           <Panel id="informe"><InformePrecios filtros={filtros} /></Panel>
         </Pestanas>

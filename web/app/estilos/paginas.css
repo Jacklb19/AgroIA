@@ -6,6 +6,7 @@
 .prior-filtros .field-hint { grid-column: 1 / -1; margin: 0; }
 .filtros-resto { display: contents; }
 .filtrar { display: none; }
+@media (min-width: 1101px) { .prior-resumen:has(> .body-text) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-6); } }
 .prior-balance { max-width: 72ch; margin-bottom: var(--espacio-2); font-size: var(--letra-entrada); line-height: var(--renglon-corto); }
 .prior-balance + .body-text { color: var(--tinta-suave); }
 .prior-balance + .card { margin-top: var(--espacio-4); }
@@ -31,6 +32,8 @@
 .prior-datos small { margin-top: 2px; color: var(--tinta-suave); font-size: var(--letra-nota); }
 .prior-nota { grid-column: 2 / -1; color: var(--tinta-suave); font-size: var(--letra-dato); }
 .prior-fila .link-arrow { grid-column: 3; grid-row: 1; min-height: var(--toque); margin: 0; }
+.prior-fila .link-arrow::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }      /* toda la ficha lleva al pronóstico */
+.prior-fila .termino { position: relative; z-index: var(--capa-sobre); }
 
 /* ── Predicción ── */
 .predict-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--espacio-5); }
@@ -393,6 +396,7 @@
 .muestrario p { margin-top: var(--espacio-1); }
 .propiedades .valor { max-width: 300px; color: var(--tinta-suave); overflow-wrap: anywhere; }
 .muestra-letra { display: block; max-width: 620px; overflow: hidden; font-weight: var(--peso-fuerte); letter-spacing: var(--tramo-titulo); line-height: var(--renglon-corto); white-space: nowrap; }
+.muestra-letra.titulo { font-family: var(--letra-titulos); font-weight: var(--peso-titulo); }
 .muestra-espacio, .muestra-control, .muestra-redondeo, .muestra-sombra { display: block; background: var(--hoja); }
 .muestra-espacio { min-width: 2px; height: 14px; border-radius: 2px; }
 .muestra-control { width: 120px; border-radius: var(--redondeo-2); }
@@ -401,6 +405,15 @@
 .muestra-sombra { width: 120px; height: 56px; margin: var(--espacio-3); border-radius: var(--redondeo-2); background: var(--tarjeta); }
 .razones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-6); }
 
+/* En un portátil la lista empieza en la primera pantalla: lo que va antes ocupa menos. */
+@media (min-width: 901px) and (max-height: 860px) {
+  .cabeza { margin-bottom: var(--espacio-5); padding-bottom: var(--espacio-5); }
+  .page-top :is(.container > div > .tabs, .secciones-y-vistas) { margin-bottom: var(--espacio-4); }
+  .prior-filtros { margin-bottom: var(--espacio-5); padding-block: var(--espacio-4); }
+  .prior-lista { margin-top: var(--espacio-4); }
+  .en-fotos { margin-block: calc(-1 * var(--espacio-3)) var(--espacio-3); }
+  .en-fotos-fila { min-height: 108px; }
+}
 @media (max-width: 1100px) {
   .piezas, .razones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .explore-grid, .limits-grid { grid-template-columns: minmax(0, 1fr); }

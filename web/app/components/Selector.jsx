@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useId, useRef, useState } from "react";
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Select } from "@base-ui/react/select";
 import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "./icons";
@@ -19,17 +20,49 @@ function ladoPara(boton, opciones, buscador) {
   return abajo >= hace || abajo >= arriba ? "bottom" : "top";
 }
 
+/* La lista de un filtro. Un valor que no está entre las opciones se ve como «todos». */
+export const Filtro = (props) => <div className="field"><Selector {...props} /></div>;
+
+/* Un campo para escribir, con sugerencias debajo que se filtran con o sin tildes. Se recorren con las flechas y no hay que elegir una: lo
+   escrito también vale. `onTexto(valor, elegida)` dice si se eligió de la lista y `fotoDe` da la foto de cada opción. */
+export function Sugerencias({ id, etiqueta, ejemplo, opciones, texto, onTexto, fotoDe }) {
+  const [resaltada, setResaltada] = useState();
+  const grupo = useId(), quedan = buscarEn(opciones, texto), unaIgual = quedan.length === 1 && quedan[0] === texto;
+  return (
+    <Autocomplete.Root items={opciones} filteredItems={unaIgual ? [] : quedan} value={texto} onValueChange={(v, { reason }) => onTexto(v, reason === "item-press")} onItemHighlighted={setResaltada}>
+      <div className="field">
+        <label htmlFor={id}>{etiqueta}</label>
+        <Autocomplete.Input id={id} type="search" maxLength={100} placeholder={ejemplo} />
+      </div>
+      <Autocomplete.Portal>
+        <Autocomplete.Positioner className="selector-lugar" sideOffset={8} collisionPadding={LIBRE}>
+          <Autocomplete.Popup className="selector-lista sugerencias">
+            <Autocomplete.List className="selector-opciones">
+              {(nombre, i) => (
+                <Autocomplete.Item key={nombre} value={nombre} className="selector-opcion" style={{ "--turno": Math.min(i, 9) }}>
+                  {resaltada === nombre && <motion.span layoutId={grupo} className="selector-resalte" transition={RESORTE} />}
+                  <img src={fotoDe(nombre)} alt="" width="32" height="32" loading="lazy" /> <span className="selector-nombre">{nombre}</span>
+                </Autocomplete.Item>
+              )}
+            </Autocomplete.List>
+          </Autocomplete.Popup>
+        </Autocomplete.Positioner>
+      </Autocomplete.Portal>
+    </Autocomplete.Root>
+  );
+}
+
 /* La lista desplegable de toda la página, sobre Select de Base UI: se recorre con las flechas, se cierra con Escape y, si es larga,
-   se filtra al escribir, con o sin tildes: primero lo que se llama así. `opciones` es [[valor, nombre, { detalle, foto, grupo }]] y
-   `todos`, el nombre de la opción vacía. Con `consulta` la búsqueda la hace quien la usa: { texto, onTexto, vacio }. `onAsomar(valor)`
-   avisa qué opción está resaltada. */
-export default function Selector({ id, etiqueta, todos, guia = todos, valor, opciones, onCambio, onAsomar, consulta, clase = "", oculta, ...resto }) {
+   se filtra al escribir, con o sin tildes: primero lo que se llama así. `opciones` es [[valor, nombre, { detalle, foto, grupo }]];
+   `todos`, el nombre de la opción vacía, y `nota`, lo que conviene saber de la lista, al pie de ella. Con `consulta` la búsqueda la
+   hace quien la usa: { texto, onTexto, pista, vacio }. `onAsomar(valor)` avisa qué opción está resaltada. */
+export default function Selector({ id, etiqueta, todos, guia = todos, valor, opciones, onCambio, onAsomar, consulta, nota, clase = "", oculta, ...resto }) {
   const [abierta, setAbierta] = useState(false);
   const [montada, setMontada] = useState(false);
   const [resaltada, setResaltada] = useState();
   const [lado, setLado] = useState("bottom");
   const [propio, setPropio] = useState("");
-  const { texto, onTexto, vacio = "No hay ninguna con ese nombre." } = consulta ?? { texto: propio, onTexto: setPropio };
+  const { texto, onTexto, pista = "Escribe para buscar", vacio = "No hay ninguna con ese nombre." } = consulta ?? { texto: propio, onTexto: setPropio };
   const grupo = useId(), boton = useRef(null), ultima = useRef(null);
   const alMontar = useCallback((nodo) => { if (nodo) setMontada(true); }, []);
 
@@ -74,7 +107,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                 {buscador && (
                   <div className="selector-buscar">
                     <Icon.search size={18} />
-                    <Select.Input aria-label={`Buscar: ${etiqueta.toLowerCase()}`} placeholder="Escribe para buscar" />
+                    <Select.Input aria-label={`Buscar: ${etiqueta.toLowerCase()}`} placeholder={pista} />
                   </div>
                 )}
                 {buscador && <Select.Empty className="selector-vacio">{vacio}</Select.Empty>}
@@ -83,6 +116,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
                     ? <Select.Group key={nombre}><Select.GroupLabel className="selector-grupo">{nombre}</Select.GroupLabel>{suyas.map(pintar)}</Select.Group>
                     : suyas.map(pintar)))}
                 </Select.List>
+                {nota && <p className="selector-nota">{nota}</p>}
               </Select.Popup>
             </Select.Positioner>
           </Select.Portal>

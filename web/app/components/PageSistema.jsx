@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import { Icon } from "./icons";
+import { Filtro } from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { Cabeza, Filtro, RiskBadge, SectionHead } from "./ui";
+import { Cabeza, RiskBadge, SectionHead } from "./ui";
 
 /* Cómo se muestra cada grupo de propiedades.css. Los que no están aquí salen en una tabla. */
 const MUESTRAS = {
-  "Letra: tamaño": ({ nombre }) => <span className="muestra-letra" style={{ fontSize: `var(${nombre})` }}>Maíz</span>,
+  "Letra: tamaño": ({ nombre }) => <span className={`muestra-letra ${/-(seccion|titulo|portada|monumento)$/.test(nombre) ? "titulo" : ""}`} style={{ fontSize: `var(${nombre})` }}>Maíz</span>,
   "Espacio": ({ nombre }) => <i className="muestra-espacio" style={{ width: `min(100%, var(${nombre}))` }} />,
   "Tamaño de los controles": ({ nombre }) => <i className="muestra-control" style={{ height: `var(${nombre})` }} />,
   "Redondeo": ({ nombre }) => <i className="muestra-redondeo" style={{ borderRadius: `var(${nombre})` }} />,
@@ -24,7 +25,7 @@ const BLOQUES = [
 const BIBLIOTECAS = [
   ["three.js", "https://threejs.org", "MIT", "El mapa 3D de la portada."],
   ["Motion", "https://motion.dev", "MIT", "Barras, cifras, listas, pestañas y cambios de página que se mueven."],
-  ["Base UI", "https://base-ui.com", "MIT", "Listas desplegables y fila de productos: teclado, foco y lectores de pantalla."],
+  ["Base UI", "https://base-ui.com", "MIT", "Listas desplegables, campo y fila de productos: teclado, foco y lectores de pantalla."],
   ["Radix Primitives", "https://www.radix-ui.com/primitives", "MIT", "Pestañas y menú del teléfono."],
   ["Radix Colors", "https://www.radix-ui.com/colors", "MIT", "Grises, fondos de los estados y líneas."],
   ["Phosphor", "https://phosphoricons.com", "MIT", "Todos los íconos, en dos tonos."],

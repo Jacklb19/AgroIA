@@ -425,7 +425,7 @@ export default function PagePrediccion() {
               <div className="form-row cols2 cultivo-y-anio">
                 <div className="field" ref={tourRefs.cultivo}>
                   <Selector id="f-cultivo" etiqueta="Cultivo" guia={!muni || catalogo.error ? "—" : catalogo.datos ? "Sin cultivos con datos" : "Cargando cultivos…"} valor={cultivo?.id} disabled={!cultivo}
-                    opciones={cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).foto }])} onCambio={(id) => elegir({ cultivo: id })} />
+                    opciones={cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).mini }])} onCambio={(id) => elegir({ cultivo: id })} />
                 </div>
                 <div className="field" ref={tourRefs.anio}>
                   <Selector id="f-anio" etiqueta="Año" guia="—" valor={anio} disabled={!anio} opciones={anios.map((a) => [a, a])} onCambio={(a) => elegir({ anio: a })} />
@@ -465,7 +465,7 @@ export default function PagePrediccion() {
               )}
               {!esperando && !viejo && (
                 <div className="result-empty">
-                  <div className="lupa"><Icon.search size={30} strokeWidth={1.6} /></div>
+                  <div className="lupa"><Icon.search size={30} /></div>
                   <h2 className="head">Tu resultado aparecerá aquí</h2>
                   <ul className="empty-list">
                     <li><Icon.check /> Toneladas por hectárea que se esperan cosechar</li>

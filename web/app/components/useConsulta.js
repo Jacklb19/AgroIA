@@ -50,5 +50,5 @@ export default function useConsulta(url, cuerpo, { recordar = false } = {}) {
 export function useAnterior({ datos, error }) {
   const anterior = useRef(null);
   useEffect(() => { if (datos) anterior.current = datos; });
-  return datos ?? (error ? null : anterior.current);
+  return datos || (error ? null : anterior.current);
 }

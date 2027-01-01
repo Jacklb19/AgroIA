@@ -14,7 +14,7 @@ import { Icon } from "./icons";
 import { aniosDePrueba, balance, comparacion, enLista, lecturaEnso, numero, plural, porQueAnio, sobreRepetidas } from "./lecturas";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { Estado, Cabeza, Source } from "./ui";
+import { AvisoEnlace, Cabeza, Estado, Source } from "./ui";
 import useConsulta from "./useConsulta";
 import { buscarEn } from "@/lib/buscar";
 import { cultivoVisual } from "@/lib/cultivos";
@@ -147,7 +147,7 @@ function ExplorarCultivo({ anio, nota }) {
             <div className="chip-row" role="group" aria-label="Cultivo">
               {visibles.map((c) => (
                 <button key={c.id} type="button" aria-pressed={c === cultivo} className={`chip ${c === cultivo ? "active" : ""}`} onClick={() => setElegido(c.id)}>
-                  {cultivoVisual(c.nombre).foto && <img src={cultivoVisual(c.nombre).foto} alt="" width="32" height="32" loading="lazy" />}
+                  {cultivoVisual(c.nombre).mini && <img src={cultivoVisual(c.nombre).mini} alt="" width="32" height="32" loading="lazy" />}
                   {c.nombre}
                 </button>
               ))}
@@ -174,7 +174,7 @@ function ExplorarCultivo({ anio, nota }) {
               <h3 className="mini-title">¿Qué se espera en {anio}?</h3>
               {cambios.total > 0 ? (
                 <>
-                  <BarraPartes partes={[["sube", cambios.sube, "var(--hoja)"], ["estable", cambios.estable, "var(--dato-normal)"], ["baja", cambios.baja, "var(--atencion-viva)"]]} />
+                  <BarraPartes partes={[["sube", cambios.sube, "var(--hoja)"], ["estable", cambios.estable, "var(--estable)"], ["baja", cambios.baja, "var(--atencion-viva)"]]} />
                   <div className="stack-legend">
                     <span><i className="sube" /> Sube <strong>{fmtNum(cambios.sube, 0)}</strong></span>
                     <span><i className="estable" /> Estable <strong>{fmtNum(cambios.estable, 0)}</strong></span>
@@ -218,7 +218,7 @@ function Resumen() {
 /* La pestaña vive en la dirección, para poder enlazarla. */
 export default function PageDatos() {
   const pedida = useSearchParams().get("vista");
-  const activa = TABS.some((t) => t.id === pedida) ? pedida : TABS[0].id;
+  const existe = TABS.some((t) => t.id === pedida), activa = existe ? pedida : TABS[0].id;
   return (
     <section className="section page-top agua">
       <div className="container">
@@ -228,6 +228,7 @@ export default function PageDatos() {
         </Cabeza>
         <Pestanas activa={activa} onCambio={(id) => ponerDireccion({ vista: id === TABS[0].id ? "" : id })}>
           <Tabs etiqueta="Vistas de datos" opciones={TABS} />
+          {pedida && !existe && <AvisoEnlace>El enlace pide una vista que no existe. Este es el resumen.</AvisoEnlace>}
           {TABS.map(({ id, Vista }) => <Panel key={id} id={id}><Vista /></Panel>)}
         </Pestanas>
       </div>

@@ -60,7 +60,11 @@ code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background
 }
 
 /* Movimiento */
-:is(.fade-in, .pagina.entra) { animation: entra var(--tiempo-2) var(--curva) both; }
+/* Mientras llega la respuesta a un filtro, la lista de antes sigue a la vista. Solo se atenúa si tarda, para que no parpadee. */
+[aria-busy=true] { opacity: 0.55; transition: opacity var(--tiempo-1) var(--tiempo-1) !important; }
+/* Al cambiar de página la franja verde está desde el principio; lo que entra es lo escrito en ella y lo que sigue. */
+:is(.fade-in, .pagina.entra .cabeza > *, .pagina.entra .cabeza ~ *) { animation: entra var(--tiempo-2) var(--curva) backwards; }
+.pagina { min-height: calc(100svh - var(--barra)); }      /* mientras llegan los datos, el pie no sube */
 :where(.result-card:not(:has(.result-filled)), .chat-main, .model-grid .table-scroll) { box-shadow: var(--sombra-1); }
 /* Las tarjetas suben un poco al pasar el cursor. La franja de abajo también cuenta como tarjeta: si no, al subir dejaría de
    estar bajo el cursor y temblaría. */

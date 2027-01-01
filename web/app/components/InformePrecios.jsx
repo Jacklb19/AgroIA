@@ -6,7 +6,7 @@ import { Boletin, Cambio, EnlaceSerie, FotoProducto, useRecortada } from "./prec
 import Selector from "./Selector";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Source, TablaDatos } from "./ui";
-import useConsulta from "./useConsulta";
+import useConsulta, { useAnterior } from "./useConsulta";
 import { cop, signed } from "@/lib/format";
 
 const PERIODOS = [["dia", "Frente al dato anterior"], ["semana", "En una semana"]];
@@ -99,14 +99,15 @@ export default function InformePrecios({ filtros }) {
   const pedida = fechaDe(direccion.get("fecha") ?? "") ? direccion.get("fecha") : "";
   const periodo = direccion.get("periodo") === "semana" ? "semana" : "dia";
   const consulta = useConsulta(`/api/precios/informe${pedida && `?fecha=${pedida}`}`, undefined, { recordar: true });
-  if (!consulta.datos) return <Estado consulta={consulta} cargando="Cargando el informe…" fallo="El informe no está disponible." />;
+  const datos = useAnterior(consulta);     // al cambiar de fecha, el informe anterior se queda hasta que llega el nuevo
+  if (!datos) return <Estado consulta={consulta} cargando="Cargando el informe…" fallo="El informe no está disponible." />;
 
-  const { informe, fechas, actualizacion } = consulta.datos;
+  const { informe, fechas, actualizacion } = datos;
   const poner = (cambio) => ponerDireccion({ ...filtros, vista: "informe", fecha: pedida, periodo: periodo === "semana" ? periodo : "", ...cambio });
   if (!fechas.length) return <p className="panel-empty">Todavía no hay informes de precios. El primero aparece cuando se cargan los precios de un día.</p>;
 
   return (
-    <div className="fade-in">
+    <div className="fade-in" aria-busy={!consulta.datos}>
       <Boletin actualizacion={actualizacion} />
       <div className="informe-head">
         <div>
@@ -119,7 +120,7 @@ export default function InformePrecios({ filtros }) {
           )}
         </div>
         <div className="field">
-          <Selector id="inf-fecha" etiqueta="Fecha del informe" guia="Elige una fecha" valor={informe?.fecha} opciones={fechas.map((f) => [f, fechaDe(f)])}
+          <Selector id="inf-fecha" etiqueta="Fecha del informe" guia="Elige una fecha" valor={pedida || fechas[0]} opciones={fechas.map((f) => [f, fechaDe(f)])}
             onCambio={(fecha) => poner({ fecha: fecha === fechas[0] ? "" : fecha })} />
         </div>
       </div>
