@@ -33,15 +33,16 @@ Para cambiar algo en toda la página se cambia su propiedad. Para agregar una, s
 - **Fondos**: ninguna pantalla es de un color plano. La página, las secciones y las fichas de color llevan una malla de degradados y un grano fino encima (`--grano`); las tarjetas blancas, solo una luz verde en una esquina (`--malla-tarjeta`). En lo oscuro la luz naranja va abajo (`--malla-campo`) o arriba (`--malla-noche`), donde no hay texto. La malla de la página está fija y el contenido pasa sobre ella.
 - **Fichas**: en Inicio, «El problema», «Cuánto puedes confiar», los precios, «Con Alpa puedes» y «Para quién» son cuadrículas de fichas de distinto tamaño (`.bento` y `.ficha`). Las hay blancas, verdes, con foto y de los cuatro temas: `maiz`, `agua`, `cafe` y `cacao`. La más grande lleva lo más importante, y cada una muestra algo suyo: una cifra, una gráfica, una fecha o una figura.
 - **Temas**: una página entera también toma el color de lo que trata: maíz en los precios, café en los insumos, agua en «Explorar datos» y cacao en el asistente. Cambian la luz del fondo y de la cabeza, la pestaña elegida y las cifras; el menú, los botones, los enlaces y el pie siguen en verde.
-- **Cabeza de una página**: es baja, para que los datos empiecen en la primera pantalla. La foto va a la derecha y se funde con el verde, así el título siempre queda sobre un color parejo. Si la página es larga, como «Cómo funciona», debajo va un índice de sus partes (`.indice`).
-- **Filtros**: la pieza `Filtros` de `ui.jsx`. En el teléfono se guardan en un botón que dice cuántos hay puestos; la búsqueda queda a la vista.
+- **Cabeza de una página**: es baja, para que los datos empiecen en la primera pantalla. La foto va a la derecha y se funde con el verde, así el título siempre queda sobre un color parejo. Donde hay una figura en vez de una foto, va en su propia columna y nunca queda sobre el texto. Si la página es larga, como «Cómo funciona», debajo va `Indice.jsx`, un índice de sus partes que acompaña al bajar y marca la que se está leyendo.
+- **Filtros**: la pieza `Filtros` de `ui.jsx`. En el teléfono se guardan en un botón que dice cuántos hay puestos; la búsqueda queda a la vista. Al cambiar uno, la lista de antes sigue ahí y se atenúa si la respuesta tarda.
+- **Tablas**: al bajar, los títulos de las columnas siguen a la vista. Hasta 900 px cada fila de precios o insumos pasa a ser una ficha (`.fichas`) que dice qué es cada dato.
 - **Barras**: todas salen de `Barra.jsx`, sobre un canal hundido y con un brillo arriba. Crecen al entrar en la pantalla. Hay cuatro: sencilla, desde el centro, repartida en partes y de rango, con una perilla en el valor esperado.
-- **Listas desplegables**: `Selector.jsx`. Se abren con una lista que aparece desde el campo, con búsqueda cuando hay muchas opciones, y se manejan con el teclado.
-- **Figuras**: cada producto lleva su foto recortada (`web/public/cultivos/`) en Inicio, precios, prioridades, predicción y datos. `web/lib/cultivos.js` dice cuál le toca a cada nombre; de los que no tienen se ve una canasta.
+- **Listas desplegables**: `Selector.jsx`. Se abren con una lista que aparece desde el campo, con búsqueda cuando hay muchas opciones, y se manejan con el teclado. Del mismo archivo sale `Sugerencias`, el campo de los productos: ofrece los que hay, con su foto, mientras se escribe.
+- **Figuras**: cada producto lleva su foto recortada (`web/public/cultivos/`) en Inicio, precios, prioridades, predicción y datos. `web/lib/cultivos.js` dice cuál le toca a cada nombre; del que no tiene se ve una canasta, en precios, o un brote.
 - **Profundidad**: una tarjeta se distingue por su sombra, no por un borde. Con el cursor encima sube 4 px (`--alza`) y la sombra crece. Solo pasa donde hay un cursor de verdad; con «reducir movimiento» cambia la sombra y nada se mueve.
 - **Dentro de una tarjeta** no hay otra con borde. Las tablas solo llevan renglones.
 - **Estados**: ícono, texto y color juntos, en una etiqueta.
-- **Anchos en que cambia la página**: 1100, 900 y 640 px. La portada conserva el mapa al lado desde 1000 px si la pantalla es más ancha que alta. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
+- **Anchos en que cambia la página**: 1100, 900 y 640 px. La portada conserva el mapa al lado desde 1000 px si la pantalla es más ancha que alta, y cabe entera en un portátil pequeño: se aprieta por debajo de 880 y de 740 px de alto. Por debajo de 380, las tres cifras de un precio van una debajo de otra.
 
 ### Bibliotecas
 
@@ -51,10 +52,10 @@ Van dentro de la página al compilar, así que la política de seguridad ya no p
 |---|---|---|
 | [three.js](https://threejs.org) | MIT | El mapa 3D de la portada |
 | [Motion](https://motion.dev) (antes Framer Motion) | MIT | Barras, cifras, listas, pestañas y cambios de página que se mueven |
-| [Base UI](https://base-ui.com) | MIT | Las listas desplegables y la fila de productos de Precios: teclado, foco y lectores de pantalla |
+| [Base UI](https://base-ui.com) | MIT | Las listas desplegables, el campo de productos y la fila de fotos de Precios: teclado, foco y lectores de pantalla |
 | [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono |
 | [Radix Colors](https://www.radix-ui.com/colors) | MIT | Grises, líneas y fondos de los estados: `sage`, `green` y `orange` |
-| [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los 52 que se usan |
+| [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los que se usan |
 | [Archivo](https://github.com/Omnibus-Type/Archivo) | OFL 1.1 | La letra de la lectura y los datos |
 | [Manuale](https://github.com/Omnibus-Type/Manuale) | OFL 1.1 | La letra de los títulos |
 
@@ -76,7 +77,8 @@ El verde manda y va del más hondo al casi blanco. El naranja es la acción. Cua
 | Naranja | `#f58a33` | La acción principal, las flechas y los subrayados |
 | Naranja claro y durazno | `#ffab66`, `#ffe3cc` | Luz cálida en una esquina de las mallas |
 | Maíz, agua, café y cacao | `#e0a211`, `#2b87b3`, `#bd5a31`, `#954c72` | Tema de una ficha o de una página. Cada uno tiene un fondo claro y un tono hondo para su título |
-| Naranjas de los datos | `#9a3a06`, `#e07a1f`, `#d0670a` | Sequía, caídas y El Niño |
+| Naranjas de los datos | `#d0670a`, `#9a4205` | Caídas y El Niño: la marca y su texto |
+| Marcas del mapa | `#ff6a1f`, `#ffcf9e`, `#dcebdd`, `#ffffff` | Sequía extrema, moderada o severa, lluvia normal y más lluvia (`web/lib/maqueta.js`) |
 
 - **Proporción**: cerca de 60 % blanco y verdes claros, 30 % verdes oscuros, fotos y fichas de tema, 10 % naranja. En cada pantalla hay un solo botón naranja: con dos, ninguno se ve.
 - **Subir o bajar de precio** no es bueno ni malo, depende de si se compra o se vende: lleva colores de tema, no verde y rojo.
@@ -115,7 +117,7 @@ Lo mueven CSS y Motion, con los tiempos y la curva de `propiedades.css`.
 - **La mazorca** de los precios es pequeña, se abre una sola vez al llegar a ella y no ocupa la pantalla: son 46 fotogramas.
 - **El vuelo** hasta El Espinal son 31 imágenes de Blender. `web/lib/maqueta.js` ajusta cada una al punto intermedio con la cámara exacta con que se hizo, así no va a saltos. En el teléfono se carga la mitad.
 - Las imágenes se piden al acercarse a ellas.
-- El mapa se mece solo y tiene botón de pausa. En pausa también se detiene la malla de la portada y la página no vuelve a dibujar nada.
+- El mapa se mece solo y tiene botón de pausa, que también detiene la malla de la portada. Nada más se mueve solo en Inicio: los nombres de las fuentes y las figuras de las fichas avanzan con la página.
 - Los tres pasos (reunir, aprender, decidir) comparten una pantalla fija: al bajar se enciende cada uno.
 - Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. El mapa se puede girar con la mano, y al elegir un departamento se pasa a él sin vuelo.
 
@@ -154,7 +156,7 @@ Si cambia la cámara, el tamaño o el relieve, `maqueta.py` vuelve a dibujar los
 **Con inteligencia artificial**, hechas con el generador de imágenes de ChatGPT:
 
 - `web/public/relieve/valle.webp`, el final del vuelo, a partir del último cuadro del relieve. La página lo dice sobre la imagen.
-- `web/public/cultivos/` y `web/public/objetos/`, las figuras de 54 productos y cinco objetos. Salen de las láminas de `arte/cultivos/laminas/`, recortadas con `arte/cultivos/recortar.py`.
+- `web/public/cultivos/` y `web/public/objetos/`, las figuras de 54 productos y cinco objetos. Salen de las láminas de `arte/cultivos/laminas/`, recortadas con `arte/cultivos/recortar.py`; a las que están apoyadas en una mesa (`APOYADAS`) les quita además la sombra. En filas y listas va la misma figura en 128 px, de `mini/`.
 - `web/public/mazorca/`, la mazorca que se abre en los precios. Son dieciséis imágenes de estudio, cada una hecha editando sus vecinas. `arte/mazorca/fotogramas.py` las alinea, recorta el fondo y calcula los pasos de en medio. La página lo dice en «Cómo funciona».
 
 **Fotografías**: todas son de Neil Palmer para el CIAT, tomadas en Colombia, con licencia [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.es). Están recortadas y comprimidas, y esas versiones se comparten con la misma licencia. El crédito está en el pie de todas las páginas, y el enlace a cada original, en «Cómo funciona». Cada una tiene otra de 960 px en `web/public/fotos/chicas/`, que es la que baja el teléfono: una foto nueva necesita las dos.
