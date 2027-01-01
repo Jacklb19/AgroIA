@@ -46,10 +46,13 @@
 .btn-tour-start { margin-top: var(--espacio-3); }
 .hoja { transition: opacity var(--tiempo-2), filter var(--tiempo-2); }
 .hoja[data-vieja] { opacity: 0.46; filter: saturate(0.3); }      /* el resultado de la consulta anterior, mientras llega el nuevo */
-.weather-now { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3); margin-top: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--redondeo-2); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-noche); color: var(--claro); font-size: var(--letra-dato); line-height: var(--renglon-corto); }
-.weather-place { display: flex; flex-direction: column; }
-.weather-vals { display: flex; flex-wrap: wrap; gap: var(--espacio-3); margin-left: auto; }
+.weather-now { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3); margin-top: var(--espacio-3); padding: var(--espacio-3) var(--espacio-4); border-radius: var(--redondeo-2); background-color: var(--campo); background-image: var(--grano-noche), var(--malla-noche); color: var(--claro); font-size: var(--letra-dato); line-height: var(--renglon-corto); }
+.weather-place { display: flex; flex: 1 1 160px; flex-direction: column; }
+/* Sus renglones dependen del ancho de la caja y no de las cifras, que llegan después: la consulta no cambia de alto. Con los valores más
+   largos, las cuatro en fila piden 365 px. */
+.weather-vals { display: grid; flex: 1 1 366px; grid-template-columns: repeat(4, auto); gap: var(--espacio-2) var(--espacio-3); justify-content: space-between; }
 .weather-vals span { display: inline-flex; align-items: center; gap: var(--espacio-1); }
+@container (max-width: 365px) { .weather-vals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .result-card { min-height: 500px; }
 .result-card:has(.result-filled) { padding: 0; background: none; }

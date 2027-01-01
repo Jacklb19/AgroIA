@@ -311,7 +311,16 @@ test("cada consulta queda en el historial: «atrás» vuelve a la anterior", { s
 });
 
 test("un enlace que solo trae el municipio muestra un pronóstico suyo", { skip: omitir }, async () => {
-  const p = await abrir("datos", "/prediccion?municipio=73671");
+  const p = await abrir("datos", "/prediccion");
+  await p.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.vistos = [];
+    new MutationObserver(() => {
+      const dice = document.querySelector(".result-card")?.textContent.slice(0, 27);
+      if (dice && dice !== window.vistos.at(-1)) window.vistos.push(dice);
+    }).observe(document, { subtree: true, childList: true, characterData: true });` });
+  await p.ir(`${web.datos.url}/prediccion?municipio=73671`);
+  const vistos = await p.evaluar(() => window.vistos), desde = vistos.findIndex((t) => t.startsWith("Consultando"));
+  assert.ok(desde >= 0 && !vistos.slice(desde).includes("Tu resultado aparecerá aquí"), `mientras se completa no parece que falte algo por hacer: ${vistos.join(" | ")}`);
   const [municipio, cultivo, anio] = await p.evaluar(() => ["municipio", "cultivo", "anio"].map((k) => new URLSearchParams(location.search).get(k)));
   assert.ok(municipio === "73671" && Number(cultivo) > 0 && Number(anio) > 2025, `quedó en ${await p.evaluar(() => location.search)}`);
   assert.match(await texto(p, ".result-filled .sub"), new RegExp(`^Saldaña, Tolima · cosecha ${anio}$`));
@@ -1952,8 +1961,22 @@ test("las pestañas se recorren con el teclado y muestran su panel", { skip: omi
   await p.cerrar();
 });
 
+test("la consulta mide lo mismo con el clima de hoy que sin él", { skip: omitir }, async () => {
+  const actual = { temperatura_c: -12.4, humedad_pct: 100, precipitacion_mm: 112.4, viento_kmh: 109.3, es_de_dia: false };
+  const p = await abrir("datos", "/prediccion", { ancho: 1366, alto: 900, respuestas: { "/api/clima/actual?*": { actual } } });
+  const q = await abrir("datos", "/prediccion", { ancho: 1366, alto: 900 });
+  assert.match(await texto(p, ".weather-now"), /en vivo[\s\S]*−?-?12,4 °C[\s\S]*100 %[\s\S]*112,4 mm[\s\S]*109,3 km\/h/);
+  assert.match(await texto(q, ".weather-now"), /No está disponible[\s\S]*— °C/);
+  const medir = (pagina) => pagina.evaluar(() => { const c = document.querySelector(".weather-now"); return [document.querySelector("#consulta").offsetHeight, c.scrollWidth - c.clientWidth]; });
+  for (const ancho of [320, 390, 768, 901, 1024, 1101, 1180, 1366]) {
+    for (const pagina of [p, q]) { await pagina.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 900, deviceScaleFactor: 1, mobile: ancho < 700 }); await pagina.reposo(); }
+    const con = await medir(p), sin = await medir(q);
+    assert.deepEqual([con, con[1]], [sin, 0], `a ${ancho} px`);
+  }
+  for (const pagina of [p, q]) await pagina.cerrar();
+});
+
 test("la consulta acompaña al pronóstico si cabe entera, y el menú nunca tapa lo que se enfoca en ella", { skip: omitir }, async () => {
-  /* El clima de hoy llega después y alarga la consulta. */
   const clima = { "/api/clima/actual?*": { actual: { temperatura_c: 27.4, humedad_pct: 61, precipitacion_mm: 0.2, viento_kmh: 9.3, es_de_dia: true } } };
   for (const [ancho, alto, acompana] of [[1280, 585, false], [1366, 641, false], [920, 768, false], [920, 900, true], [1366, 768, true], [1440, 900, true]]) {
     const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true, respuestas: clima });

@@ -258,36 +258,41 @@ function Comparativo({ r, hasta }) {
 }
 
 /* ── Clima en vivo (Open-Meteo) ──────────────────────────────────────── */
+/* Ocupa lo mismo antes de llegar y si no llega: la consulta no cambia de alto mientras se lee. */
 function ClimaActual({ id, municipio }) {
   const { datos, error } = useConsulta(id && `/api/clima/actual?id=${id}`);
-  const a = datos?.actual;
-  if (!a) return <p className="field-hint">{error || datos ? "El clima de hoy no está disponible en este momento." : "Consultando el clima de hoy…"}</p>;
-  const Sky = a.es_de_dia ? Icon.sun : Icon.moon;
+  const a = datos?.actual, Cielo = a && !a.es_de_dia ? Icon.moon : Icon.sun;
   return (
     <div className="weather-now">
-      <Sky size={20} />
+      <Cielo size={20} />
       <div className="weather-place">
         <strong>Clima ahora en {municipio}</strong>
-        <span>Open-Meteo&nbsp;· en vivo</span>
+        <span>{a ? <>Open-Meteo&nbsp;· en vivo</> : error || datos ? "No está disponible" : "Consultando…"}</span>
       </div>
-      <div className="weather-vals">
-        <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)}&nbsp;°C</span>
-        <span><Icon.drop /> <span className="solo-lector">Humedad:</span> {numero(a.humedad_pct)}&nbsp;%</span>
-        <span><Icon.cloudRain /> <span className="solo-lector">Lluvia:</span> {numero(a.precipitacion_mm)}&nbsp;mm</span>
-        <span><Icon.wind /> <span className="solo-lector">Viento:</span> {numero(a.viento_kmh)}&nbsp;km/h</span>
+      <div className="weather-vals" aria-hidden={!a || undefined}>
+        <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a?.temperatura_c)}&nbsp;°C</span>
+        <span><Icon.drop /> <span className="solo-lector">Humedad:</span> {numero(a?.humedad_pct)}&nbsp;%</span>
+        <span><Icon.cloudRain /> <span className="solo-lector">Lluvia:</span> {numero(a?.precipitacion_mm)}&nbsp;mm</span>
+        <span><Icon.wind /> <span className="solo-lector">Viento:</span> {numero(a?.viento_kmh)}&nbsp;km/h</span>
       </div>
     </div>
   );
 }
 
-/* Anota en la consulta (`data-cabe`) si cabe entera debajo del menú. Su alto cambia con el municipio, el clima y el tamaño de la letra:
-   por eso se mide. */
+/* Anota en la consulta (`data-cabe`) si cabe entera debajo del menú: solo entonces acompaña al resultado. Su alto cambia con el municipio y el
+   tamaño de la letra, por eso se mide. Si crece mientras acompaña no se suelta, porque volvería a su sitio y se iría de la vista: sube lo justo
+   para que se vea hasta el final. */
 function anotarSiCabe(consulta) {
-  const medir = () => consulta.toggleAttribute("data-cabe", document.querySelector("header").offsetHeight + consulta.offsetHeight + 2 * AIRE <= window.innerHeight);
-  const cambios = new ResizeObserver(medir);
+  const medir = (crecio) => {
+    const arriba = document.querySelector("header").offsetHeight + AIRE, sobra = window.innerHeight - arriba - consulta.offsetHeight - AIRE;
+    const acompana = consulta.hasAttribute("data-cabe") && consulta.getBoundingClientRect().top > consulta.parentElement.getBoundingClientRect().top + 1;
+    consulta.toggleAttribute("data-cabe", sobra >= 0 || (crecio && acompana));
+    consulta.style.top = sobra < 0 ? `${arriba + sobra}px` : "";
+  };
+  const cambios = new ResizeObserver(() => medir(true)), alCambiarVentana = () => medir(false);
   cambios.observe(consulta);
-  window.addEventListener("resize", medir);
-  return () => { cambios.disconnect(); window.removeEventListener("resize", medir); };
+  window.addEventListener("resize", alCambiarVentana);
+  return () => { cambios.disconnect(); window.removeEventListener("resize", alCambiarVentana); };
 }
 const AIRE = 16;      // lo que la separa del menú y del borde de abajo
 
@@ -378,7 +383,7 @@ export default function PagePrediccion() {
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
   }, []);
-  const esperando = Boolean(enviada || comprobando);
+  const esperando = Boolean(enviada || comprobando || aMedias);
   const viejo = !pronostico.datos && (esperando || cambiada) ? ultimo.current : null, hoja = r ?? viejo;
   const caidas = [lista, modelo].filter((c) => c.error);
 
