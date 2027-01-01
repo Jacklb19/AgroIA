@@ -33,7 +33,7 @@ Nunca se rellena un valor que falte. El detalle de un fallo queda en el registro
 | `historia[]` | `anio`, `real` (producción ÷ área cosechada; `null` si no hubo cosecha) y `backtest` |
 | `ultimo_real` | último rendimiento publicado en la EVA: `{ anio, valor }` o `null`. Si su año es posterior a `referencia_anio`, el modelo no lo usó: el rendimiento o el área parecen un error de reporte |
 | `variabilidad` | cuánto ha variado el rendimiento, sin contar lo publicado después de la referencia; `null` con menos de tres años |
-| `precision_cultivo` | error mediano (un decimal) y cobertura del rango, en %, en pruebas a un año y solo en los casos en que la cifra cambió frente al año anterior; `null` con menos de veinte. Un pronóstico a dos años de la última cifra oficial falla más: lo medido está en `metricas.a_dos_anios` de `/api/modelo` |
+| `precision_cultivo` | error mediano (un decimal) y cobertura del rango, en %, en pruebas a un año y solo en los casos en que la cifra cambió frente al año anterior; `null` con menos de veinte. Un pronóstico a dos años de la última cosecha con que se entrenó el modelo (`metricas.anios_datos`) falla más: lo medido está en `metricas.a_dos_anios` de `/api/modelo` |
 
 ### `evidencia`
 

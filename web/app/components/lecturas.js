@@ -44,6 +44,9 @@ export function porQueAnio({ anio_oficial: oficial, anio_proximo: proximo } = {}
   return proximo > oficial ? `La EVA de ${proximo} aún no se publica: el último año con cifras oficiales es ${oficial}.` : "";
 }
 
+/* La última cosecha que conoció el modelo. No siempre es la última oficial: la EVA puede cargarse antes de volver a entrenar. */
+export const entrenadoHasta = (modelo) => modelo?.metricas?.anios_datos?.[1] ?? modelo?.anio_oficial;
+
 /* Qué municipios faltan en las listas y por qué; vacío si no falta ninguno. */
 export function sinPronostico({ municipios_sin_pronostico: n, departamentos_sin_pronostico: enteros = [] } = {}) {
   if (!n) return "";

@@ -868,8 +868,8 @@ test("el error de cada cultivo dice que se midió a un año, y el pronóstico qu
   const { respuesta } = JSON.parse(readFileSync(path.join(RAIZ_WEB, "../docs/alpa/ejemplos/prediccion-disponible.json"), "utf8"));
   const modelo = await fetch(`${web.datos.url}/api/modelo`).then((r) => r.json()), error = (mae) => ({ n: 200, mae, rmse: 3 * mae, r2: 0.9 });
   modelo.metricas.a_dos_anios = { modelo: error(1.332), anio_anterior: error(1.242), cobertura_rango_90: 0.94 };
-  for (const [anio, aDos] of [[2026, false], [2027, true]]) {
-    const p = await abrir("datos", "/prediccion", { respuestas: { "/api/modelo": modelo, "/api/prediccion": { ...respuesta, anio } } });
+  for (const [anio, aDos, anio_oficial] of [[2026, false, 2025], [2027, true, 2025], [2027, true, 2026]]) {      // la EVA de 2026 puede cargarse antes de volver a entrenar
+    const p = await abrir("datos", "/prediccion", { respuestas: { "/api/modelo": { ...modelo, anio_oficial }, "/api/prediccion": { ...respuesta, anio } } });
     await pulsar(p, "form button[type=submit]");
     const leido = await texto(p, ".metrics-3");
     assert.match(leido, /Error típico en \S+ a un año, cuando la cifra cambió/);
