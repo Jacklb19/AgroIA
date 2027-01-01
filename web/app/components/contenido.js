@@ -36,8 +36,8 @@ export const FOTOS = [
   ["Inicio y Qué revisar primero", "NP Llanos11", "NP_Llanos11_lo_(5853934368).jpg"],
   ["Inicio y Asistente", "Biofortified Rice 15", "Biofortified_Rice_15_lo_(5038154432).jpg"],
   ["Predicción", "QPM harvest7", "QPM_harvest7_(4426465439).jpg"],
-  ["Precios", "NP 2DU colombia 17", "NP_2DU_colombia_17_lo_(5244850992).jpg"],
-  ["Explorar datos", "NP Llanos67", "NP_Llanos67_lo_(5853948240).jpg"],
+  ["Inicio y Precios", "NP 2DU colombia 17", "NP_2DU_colombia_17_lo_(5244850992).jpg"],
+  ["Inicio y Explorar datos", "NP Llanos67", "NP_Llanos67_lo_(5853948240).jpg"],
   ["Cómo funciona", "Rice 18", "Rice_18_lo_(5038157502).jpg"],
 ];
 

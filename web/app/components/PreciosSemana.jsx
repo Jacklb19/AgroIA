@@ -7,7 +7,7 @@ import { useAvance, useQuieto, useSecuencia } from "./secuencia";
 import useConsulta from "./useConsulta";
 import { cop } from "@/lib/format";
 
-const VISIBLES = 4, VUELTA = 36;     // 36 cuadros dan la vuelta completa a la mazorca
+const VISIBLES = 4, CUADROS = 46;     // los fotogramas de la mazorca (arte/mazorca/fotogramas.py): el 0 es abierta y el último, cerrada
 
 /* Un producto que cambia en todo el país llenaría la lista: de cada uno queda el mercado donde más cambió. */
 const unoPorProducto = (cambios) => cambios.filter((c, i) => cambios.findIndex((x) => x.producto.nombre === c.producto.nombre) === i).slice(0, VISIBLES);
@@ -19,7 +19,7 @@ function Filas({ titulo, vacio, cambios }) {
       {!cambios.length && <p>{vacio}</p>}
       <ol className="precios-filas">
         {cambios.map((c) => (
-          <li key={`${c.producto.nombre}-${c.mercado.nombre}`}>
+          <li key={`${c.producto.nombre}-${c.mercado.nombre}`} className="ficha">
             <span><strong><EnlaceSerie {...c} /></strong><small>{c.mercado.nombre}</small></span>
             <span><strong><Cambio cambio={c} /></strong><small>de {cop(c.anterior)} a {cop(c.precio)} por kilo</small></span>
           </li>
@@ -29,12 +29,13 @@ function Filas({ titulo, vacio, cambios }) {
   );
 }
 
-/* La mazorca baja por la lista y gira con la página. */
+/* La mazorca baja por la lista y se abre con la página; en el teléfono se abre mientras cruza la pantalla. La imagen fija es para
+   quien pidió menos movimiento. */
 function Mazorca({ bloque }) {
-  const lienzo = useRef(null), quieto = useQuieto();
-  const ir = useSecuencia(lienzo, { ruta: "/relieve/mazorca", total: VUELTA, fijo: quieto });
-  useAvance(bloque, (avance) => ir(avance * (VUELTA - 1)), quieto);
-  return <div className="mazorca" aria-hidden="true"><img src="/relieve/mazorca/000.webp" alt="" width="420" height="750" loading="lazy" className="maqueta-base" /><canvas ref={lienzo} /></div>;
+  const caja = useRef(null), lienzo = useRef(null), quieto = useQuieto();
+  const ir = useSecuencia(lienzo, { ruta: "/mazorca", total: CUADROS, fijo: quieto });
+  useAvance(bloque, (avance) => ir((1 - avance) * (CUADROS - 1)), quieto, caja);
+  return <div ref={caja} className="mazorca" aria-hidden="true">{quieto !== false && <img src="/mazorca/000.webp" alt="" width="600" height="900" loading="lazy" className="maqueta-base" />}<canvas ref={lienzo} /></div>;
 }
 
 /* Lo que más cambió de precio en la última semana, en Inicio. Es un complemento: si no hay precios o fallan, no aparece. */

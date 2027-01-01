@@ -6,8 +6,8 @@ export const TIPOS = {
   extrema: { color: "#ff6a1f", forma: "abajo", r: 4.2 },
   sequia:  { color: "#ffcf9e", forma: "rombo", r: 3.6 },
   normal:  { color: "#dcebdd", forma: "circulo", r: 1.5, fondo: true },
-  lluvia:  { color: "#7cc8ff", forma: "arriba", r: 4 },
-  sube:    { color: "#d3f58a", forma: "arriba", r: 4.2 },
+  lluvia:  { color: "#ffffff", forma: "arriba", r: 4.2 },
+  sube:    { color: "#ffffff", forma: "arriba", r: 4.2 },
   estable: { color: "#dcebdd", forma: "circulo", r: 1.7, fondo: true },
   baja:    { color: "#ff6a1f", forma: "abajo", r: 4.2 },
 };
@@ -17,6 +17,13 @@ export const TIPOS = {
 export function ubicar(p, { lon0, lat0, alto, alturas, islas }) {
   const [lon, lat] = p.lon < -80 ? islas[p.lat < 13 ? 0 : 1] : [p.lon, p.lat];
   return [lon - lon0, lat - lat0, (alturas[p.id] ?? 0) * alto + 0.015];
+}
+
+/* Qué parte de un bloque se ha recorrido, de 0 a 1. Si es más alto que la pantalla, cuenta mientras la llena; si cabe en ella,
+   desde que asoma la mitad por abajo hasta que llega arriba. */
+export function avanceDe({ top, height }, alto) {
+  const [desde, hasta] = height > alto ? [0, alto - height] : [alto - height / 2, alto * 0.12];
+  return Math.min(1, Math.max(0, (desde - top) / (desde - hasta)));
 }
 
 const llano = (t) => t.normalize("NFD").replace(/\p{M}|\./gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

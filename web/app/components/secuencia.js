@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { TIPOS, ajusteEntre, camaraEn, masCercano, ordenDeCarga } from "@/lib/maqueta";
+import { TIPOS, ajusteEntre, avanceDe, camaraEn, masCercano, ordenDeCarga } from "@/lib/maqueta";
 
 export const nombreDeCuadro = (i) => `${String(i).padStart(3, "0")}.webp`;
 
+const FUNDIDO = 110;     // milisegundos
 const MENOS_MOVIMIENTO = "(prefers-reduced-motion: reduce)";
 const alCambiar = (avisar) => {
   const media = window.matchMedia(MENOS_MOVIMIENTO);
@@ -14,7 +15,8 @@ const alCambiar = (avisar) => {
 /* Verdadero si la persona pidió menos movimiento. En el servidor todavía no se sabe y es `null`: nada se mueve ni se pide. */
 export const useQuieto = () => useSyncExternalStore(alCambiar, () => window.matchMedia(MENOS_MOVIMIENTO).matches, () => null);
 
-/* Una imagen 3D hecha de cuadros sobre un <canvas>. Con las cámaras `m`, la imagen se ajusta a los puntos intermedios.
+/* Una imagen 3D hecha de cuadros sobre un <canvas>. Con las cámaras `m`, la imagen se ajusta a los puntos intermedios; sin ellas, al
+   cambiar de cuadro el anterior se funde con el nuevo.
    `pintar(ctx, camara, caja)` dibuja encima; `caja` dice dónde quedó la imagen. Los cuadros se piden al acercarse a la
    pantalla: primero los de `rango` y el resto si hace falta; con `fijo`, solo el primero. Devuelve `ir(cuadro)`, que acepta
    decimales. */
@@ -28,7 +30,7 @@ export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", desde
     const canvas = lienzo.current;
     const ctx = canvas.getContext("2d");
     const cargados = new Array(total);
-    let pendiente = 0, cerrado = false, cargando = 0;
+    let pendiente = 0, cerrado = false, cargando = 0, visto = -1, previo = -1, cambio = 0;
 
     /* En el teléfono, o con ahorro de datos, basta la mitad de los cuadros: el ajuste cubre los de en medio. */
     const ligera = window.innerWidth < 700 || navigator.connection?.saveData;
@@ -62,7 +64,18 @@ export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", desde
       const camara = m && camaraEn(m, pedido), t = m && k !== pedido && ajusteEntre(m[k], camara);
       if (t) ctx.setTransform(t[0] * caja.ancho, t[1] * caja.alto, t[2] * caja.ancho, t[3] * caja.alto, caja.x + t[4] * caja.ancho, caja.y + t[5] * caja.alto);
       else ctx.setTransform(caja.ancho, 0, 0, caja.alto, caja.x, caja.y);
+      if (k !== visto) { previo = visto; visto = k; cambio = performance.now(); }
+      const parte = m || previo < 0 ? 1 : Math.min(1, (performance.now() - cambio) / FUNDIDO);
+      if (parte < 1) {
+        ctx.globalAlpha = 1 - parte;
+        ctx.drawImage(cargados[previo], 0, 0, 1, 1);
+        ctx.globalCompositeOperation = "lighter";
+        pedirDibujo();
+      }
+      ctx.globalAlpha = parte;
       ctx.drawImage(cargados[k], 0, 0, 1, 1);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       encima.current?.(ctx, camara, caja);
       canvas.dataset.listo = "si";
@@ -99,9 +112,9 @@ export function useSecuencia(lienzo, { ruta, total, m, encaje = "contain", desde
   return ir.current;
 }
 
-/* Llama a `alAvanzar(0..1)` con la parte recorrida de un bloque alto cuyo contenido queda fijo en la pantalla. Si la persona
-   pidió menos movimiento, no sigue la página. */
-export function useAvance(bloque, alAvanzar, quieto) {
+/* Llama a `alAvanzar(0..1)` con la parte recorrida de un bloque alto cuyo contenido queda fijo en la pantalla. Si `pieza`, lo que
+   acompaña al bloque, no va fija (en el teléfono), cuenta ella. Si la persona pidió menos movimiento, no sigue la página. */
+export function useAvance(bloque, alAvanzar, quieto, pieza) {
   const llamar = useRef(alAvanzar);
   llamar.current = alAvanzar;
   useEffect(() => {
@@ -109,15 +122,15 @@ export function useAvance(bloque, alAvanzar, quieto) {
     let pendiente = 0;
     const medir = () => {
       pendiente = 0;
-      const { top, height } = bloque.current.getBoundingClientRect();
-      llamar.current(Math.min(1, Math.max(0, -top / Math.max(1, height - window.innerHeight))));
+      const suelta = pieza && getComputedStyle(pieza.current).position !== "sticky";
+      llamar.current(avanceDe((suelta ? pieza : bloque).current.getBoundingClientRect(), window.innerHeight));
     };
     const pedir = () => { pendiente ||= requestAnimationFrame(medir); };
     medir();
     window.addEventListener("scroll", pedir, { passive: true });
     window.addEventListener("resize", pedir);
     return () => { cancelAnimationFrame(pendiente); window.removeEventListener("scroll", pedir); window.removeEventListener("resize", pedir); };
-  }, [bloque, quieto]);
+  }, [bloque, quieto, pieza]);
 }
 
 const TRAZOS = {
