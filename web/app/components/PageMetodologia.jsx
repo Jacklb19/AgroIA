@@ -2,7 +2,7 @@
 import LluviaEnso from "./charts/LluviaEnso";
 import { CITA, DOCS_URL, FOTOS, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
 import { Icon } from "./icons";
-import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, entrenadoHasta, fechaDe, lecturaLluvia, numero, periodoLegible, plural, sobreRepetidas } from "./lecturas";
+import { aniosDePrueba, balance, cifrasEnteras, coberturaPorAnio, comparacion, enLista, entrenadoHasta, fechaDe, lecturaLluvia, numero, periodoLegible, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
 import Indice from "./Indice";
 import { Estado, Cabeza, SectionHead } from "./ui";
@@ -252,7 +252,7 @@ export default function PageMetodologia() {
                   <tbody role="rowgroup">
                     {fuentes.map((f) => (
                       <tr key={f.id} role="row">
-                        <th role="rowheader" scope="row">{f.titulo}</th>
+                        <th role="rowheader" scope="row">{cifrasEnteras(f.titulo)}</th>
                         <td role="cell" className="ancha">{f.entidad}</td>
                         <td role="cell" className="doble"><Carga fuente={f} /></td>
                         <td role="cell">
@@ -323,12 +323,12 @@ export default function PageMetodologia() {
             <div>
               <h3 className="sub-title">Qué es exacto y qué no</h3>
               <p className="body-text">
-                La altura está exagerada para que se vea: 15 veces en el país y entre 4 y 15 en cada departamento. En tierra baja, el color del suelo
+                La altura está exagerada para que se vea: 15&nbsp;veces en el país y entre 4 y 15 en cada departamento. En tierra baja, el color del suelo
                 sale de la lluvia habitual; con la altura pasa a páramo, roca y nieve. Los municipios van en su sitio y con el último dato disponible.
               </p>
               <h3 className="sub-title spaced">Las islas</h3>
               <p className="body-text">
-                San Andrés y Providencia están a unos 700 km de la costa. En el mapa van cerca y seis veces más grandes que el resto, con su
+                San Andrés y Providencia están a unos 700&nbsp;km de la costa. En el mapa van cerca y seis veces más grandes que el resto, con su
                 contorno y su relieve reales.
               </p>
               <h3 className="sub-title spaced">Las imágenes hechas con inteligencia artificial</h3>

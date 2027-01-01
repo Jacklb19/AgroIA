@@ -35,7 +35,7 @@ function Evidence({ evidence, priority }) {
       <dl className="forecast-review-details">
         <div>
           <dt><Termino id="referencia" /></dt>
-          <dd>{tHa(priority.referencia_t_ha)} {evidence.unidad} en {priority.referencia_anio}</dd>
+          <dd>{tHa(priority.referencia_t_ha)}&nbsp;{evidence.unidad} en {priority.referencia_anio}</dd>
         </div>
         <div>
           <dt><Termino id="corte" /></dt>
@@ -48,7 +48,7 @@ function Evidence({ evidence, priority }) {
       </dl>
       <p className="forecast-review-note">
         La referencia es el último rendimiento observado que el modelo aceptó, y {priority.referencia_anio} es el año de esa cosecha.
-        {years > 2 && ` Es ${years} años anterior al corte de los datos: compárala con cuidado, porque no hay cifras más recientes que el modelo haya podido usar.`}
+        {years > 2 && ` Es ${years}\u00a0años anterior al corte de los datos: compárala con cuidado, porque no hay cifras más recientes que el modelo haya podido usar.`}
       </p>
 
       <h4>Fuentes de evidencia</h4>
@@ -56,8 +56,8 @@ function Evidence({ evidence, priority }) {
         {evidence.fuentes.map((source, index) => (
           <li key={`${source.referencia}-${index}`}>
             {/^https?:\/\//.test(source.referencia)
-              ? <a href={source.referencia} target="_blank" rel="noopener noreferrer">{source.nombre}</a>
-              : <><strong>{source.nombre}</strong> ({source.referencia})</>}
+              ? <a href={source.referencia} target="_blank" rel="noopener noreferrer">{cifrasEnteras(source.nombre)}</a>
+              : <><strong>{cifrasEnteras(source.nombre)}</strong> ({source.referencia})</>}
             {source.fecha_es_consulta ? ", consultada el " : ", disponible el "}
             <time dateTime={source.fecha_disponible}>{fechaDe(source.fecha_disponible)}</time>
           </li>

@@ -108,7 +108,7 @@ Las sirve la propia página (`next/font`) y no se pide nada a Google. Los signos
 
 Son nueve tamaños. Los títulos caben en dos líneas y nada que se lea baja de 13 px, desde 320 px de ancho. El nombre de un departamento largo se achica lo justo para caber en su columna.
 
-Una fecha, un precio o una cifra con su unidad nunca queda en dos renglones: sus espacios son fijos (`&nbsp;`). Las fechas ya salen así de `lecturas.js`, y `tests/diseno.test.mjs` falla si una cifra queda suelta de su unidad.
+Una fecha, un precio o una cifra con lo que cuenta («7 años», «400 metros») nunca queda en dos renglones: sus espacios son fijos (`&nbsp;`). Las fechas y los plurales ya salen así de `lecturas.js`, y un texto que llega hecho de la API pasa por `cifrasEnteras`. `tests/diseno.test.mjs` falla si una cifra queda suelta.
 
 ## Movimiento
 

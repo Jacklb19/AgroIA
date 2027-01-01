@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useAncho from "./charts/useAncho";
 import { Icon } from "./icons";
-import { mesDe, plural } from "./lecturas";
+import { cifrasEnteras, mesDe, plural } from "./lecturas";
 import { Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
 import { buscarEn } from "@/lib/buscar";
@@ -190,12 +190,12 @@ export default function PreciosInsumos() {
           </div>
           <div className="table-scroll" tabIndex={0} role="group" aria-label="Tabla de insumos">
             <table className="data-table compact tabla-justa de-nombres">
-              <thead><tr><th scope="col">Insumo</th><th scope="col">Último índice</th><th scope="col">Cambio en 12 meses</th><th scope="col">Frente a su máximo</th></tr></thead>
+              <thead><tr><th scope="col">Insumo</th><th scope="col">Último índice</th><th scope="col">Cambio en 12&nbsp;meses</th><th scope="col">Frente a su máximo</th></tr></thead>
               <tbody>
                 {!delGrupo.length && <tr><td colSpan={4} className="vacia">No hay {grupo.toLowerCase()} con datos cargados.</td></tr>}
                 {delGrupo.map((i) => (
                   <tr key={i.clave}>
-                    <th scope="row">{i.nombre}</th>
+                    <th scope="row">{cifrasEnteras(i.nombre)}</th>
                     <td className="num">{fmtNum(i.actual)}</td>
                     <td className={`num ${i.cambio_12m > 0 ? "neg" : i.cambio_12m < 0 ? "pos" : ""}`}>
                       {i.cambio_12m == null ? "—" : `${signed(i.cambio_12m)}\u00a0%`}

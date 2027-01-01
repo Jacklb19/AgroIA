@@ -33,7 +33,7 @@ export default function ProductosDepartamento({ departamento, medida, productos,
                 <span className="producto-foto">{foto ? <img src={foto} alt="" width="104" height="104" onLoad={(e) => { e.currentTarget.dataset.lista = "si"; }} /> : <Icon.sprout size={40} />}</span>
                 <span className="producto-datos">
                   <strong>{c.nombre}</strong>
-                  <span className="producto-cifra"><Cifra valor={c[campo]} formato={entera} /> {unidad}</span>
+                  <span className="producto-cifra"><Cifra valor={c[campo]} formato={entera} />&nbsp;{unidad}</span>
                   <Barra parte={c[campo] / mayor} color={color ?? undefined} turno={i} />
                   <small>{plural(c.municipios, "municipio", "municipios")} {c.con_pronostico > 0 && <Icon.arrow className="arrow" size={14} />}</small>
                   {c.con_pronostico > 0 && <span className="solo-lector">Ver sus pronósticos en {departamento.nombre}</span>}

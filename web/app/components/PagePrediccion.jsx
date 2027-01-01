@@ -78,7 +78,7 @@ function ResultPanel({ r, modelo, alCambiar }) {
       </div>
 
       <p className="result-summary">
-        Para {r.anio} se esperan unas <strong>{tHa(r.yhat)} toneladas por hectárea</strong> cosechada.
+        Para {r.anio} se esperan unas <strong>{tHa(r.yhat)}&nbsp;toneladas por hectárea</strong> cosechada.
         {cambio != null && (
           <> En {anioReferencia} se registraron {tHa(referencia)}&nbsp;t/ha
             {Math.abs(cambio) <= CAMBIO_ESTABLE_PCT ? ", así que se espera un rendimiento similar." :
@@ -224,7 +224,7 @@ function Comparativo({ r, hasta }) {
     <>
       <p className="panel-lead">
         {data.posicion
-          ? <>En {data.departamento}, <strong>{r.municipio.nombre}</strong> ocupa el puesto <strong>{data.posicion} de {data.total}</strong> municipios
+          ? <>En {data.departamento}, <strong>{r.municipio.nombre}</strong> ocupa el puesto <strong>{data.posicion} de {data.total}</strong>&nbsp;municipios
             por rendimiento esperado de {cultivo} en {r.anio}.</>
           : <>Rendimiento esperado de {cultivo} en {r.anio} en municipios de {data.departamento}.</>}
       </p>
@@ -481,7 +481,7 @@ export default function PagePrediccion() {
 
             <div className="result-card" ref={tourRefs.result}>
               <p className="solo-lector" role="status">
-                {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${tHa(r.yhat)} toneladas por hectárea en ${r.anio}.`}
+                {r && `Pronóstico listo: ${r.cultivo.nombre} en ${r.municipio.nombre}, ${tHa(r.yhat)}\u00a0toneladas por hectárea en ${r.anio}.`}
               </p>
               {viejo && (
                 <div className="result-aviso">

@@ -115,7 +115,7 @@ function Buscador() {
           )}
           <p className="fine-print">
             «Dato anterior» es el último precio que ese mercado reportó antes; si pasaron más de siete días, no se compara. Salen los
-            productos reportados en los últimos 30 días.
+            productos reportados en los últimos 30&nbsp;días.
           </p>
         </>
       )}

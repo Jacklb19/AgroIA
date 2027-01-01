@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ponerDireccion } from "./direccion";
-import { mesCorto, mesDeIso, plural } from "./lecturas";
+import { cifrasEnteras, mesCorto, mesDeIso, plural } from "./lecturas";
 import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
 import { Filtro } from "./Selector";
 import { AvisoEnlace, Cabeza, Descarga, Estado, Filtros, Source } from "./ui";
@@ -18,10 +18,10 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
   return (
     <tr role="row">
       <th role="rowheader" scope="row">
-        <Link href={rutaInsumo(insumo.id, departamento)} className="enlace-serie">{insumo.nombre}</Link>
+        <Link href={rutaInsumo(insumo.id, departamento)} className="enlace-serie">{cifrasEnteras(insumo.nombre)}</Link>
         <small>{insumo.tipo}</small>
       </th>
-      <td role="cell" className="ancha" data-th="Presentación">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
+      <td role="cell" className="ancha" data-th="Presentación">{insumo.presentacion ? cifrasEnteras(insumo.presentacion) : <span className="muted">No aplica</span>}</td>
       <td role="cell" className="doble" data-th="Precio">
         <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small className="junto">hasta {cop(maximo)}</small>}
       </td>

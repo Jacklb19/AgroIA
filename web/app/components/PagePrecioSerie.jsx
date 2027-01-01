@@ -13,7 +13,7 @@ import useTitulo from "./useTitulo";
 import { fotoDeProducto } from "@/lib/cultivos";
 import { cop } from "@/lib/format";
 
-const PERIODOS = [[30, "1 mes"], [90, "3 meses"], [365, "1 año"], [4000, "Toda la historia"]];
+const PERIODOS = [[30, "1\u00a0mes"], [90, "3\u00a0meses"], [365, "1\u00a0año"], [4000, "Toda la historia"]];
 const DE_ENTRADA = 90;
 const RECORDAR = { recordar: true };
 const SIN_REPORTAR = 7;     // días: hay mercados que reportan una vez por semana
@@ -71,7 +71,7 @@ function OtrosMercados({ ultimo }) {
         </div>
       </div>
       {consulta.datos
-        ? <Comparacion aqui={{ id: ultimo.mercado.id, precio: ultimo.precio }} cosas="mercados" vacio="Ningún otro mercado reportó este producto en los últimos 30 días."
+        ? <Comparacion aqui={{ id: ultimo.mercado.id, precio: ultimo.precio }} cosas="mercados" vacio="Ningún otro mercado reportó este producto en los últimos 30&nbsp;días."
             lugares={consulta.datos.filas.map(({ mercado: m, precio, fecha }) => (
               { id: m.id, nombre: m.nombre, href: rutaSerie(ultimo.producto.id, m.id), detalle: `${m.departamento}\u00a0· ${fechaCorta(fecha)}`, precio }))} />
         : <div className="card-body"><Estado consulta={consulta} cargando="Buscando otros mercados…" fallo="No pudimos cargar los otros mercados." /></div>}
@@ -87,7 +87,7 @@ function SinSerie({ children }) {
   return (
     <>
       <Cabeza title="Precio de un producto">
-        {children} En la lista puedes buscar cualquier producto, ver qué precio reportó cada central mayorista en los últimos 30 días y abrir su historia.
+        {children} En la lista puedes buscar cualquier producto, ver qué precio reportó cada central mayorista en los últimos 30&nbsp;días y abrir su historia.
       </Cabeza>
       <Link href="/precios" className="btn-primary">Buscar un precio <Icon.arrow className="arrow" /></Link>
     </>

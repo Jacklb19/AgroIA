@@ -9,7 +9,7 @@ const diaLargo = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeZone:
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 export const enLista = (elementos) => lista.format(elementos.map(String));
-export const plural = (n, uno, varios) => `${fmtNum(n, 0)} ${n === 1 ? uno : varios}`;
+export const plural = (n, uno, varios) => `${fmtNum(n, 0)}\u00a0${n === 1 ? uno : varios}`;
 
 /* Hasta un decimal, sin ceros de relleno: 24,3 · 12 */
 export const numero = (v) => (v == null ? "—" : Number(v).toLocaleString("es-CO", { maximumFractionDigits: 1 }));
@@ -17,8 +17,8 @@ export const numero = (v) => (v == null ? "—" : Number(v).toLocaleString("es-C
 /* Los espacios de una fecha son fijos: no se parte en dos renglones. */
 const unida = (fecha) => fecha.replaceAll(" ", "\u00a0");
 
-/* Lo mismo en un texto que llega hecho de la API: cada cifra va con su unidad. */
-export const cifrasEnteras = (texto) => texto.replace(/(\d) (?=%|t\/ha)/g, "$1\u00a0");
+/* Lo mismo en un texto que llega hecho de la API: cada cifra va con la palabra que la sigue, y «1991-2020» no se parte en el guion. */
+export const cifrasEnteras = (texto) => texto.replace(/(\d) (?=[\p{L}%°])/gu, "$1\u00a0").replace(/(\d{4}-)(?=\d{4})/g, "$1\u2060");
 
 /* (2026, 10) → "octubre de 2026" */
 export const mesDe = (anio, mes) => unida(mesLargo.format(new Date(Date.UTC(anio, mes - 1))));
@@ -193,7 +193,7 @@ export function lecturaPrueba(prueba) {
   const veces = dentro == null ? null : Math.round(dentro / 10);
   const balance = mejora > 5 ? `mejora un ${numero(mejora)}\u00a0%` : mejora > 0 ? `la mejora es pequeña, del ${numero(mejora)}\u00a0%` : "no lo mejora";
   return [
-    veces != null && `El rango busca contener el precio 8 de cada 10 veces; en las pruebas lo logró ${veces === 8 ? "" : `${veces} de cada 10 `}(${numero(dentro)}\u00a0%).`,
+    veces != null && `El rango busca contener el precio 8 de cada 10\u00a0veces; en las pruebas lo logró ${veces === 8 ? "" : `${veces} de cada 10 `}(${numero(dentro)}\u00a0%).`,
     `En las pruebas con todos los productos, lo que publicamos se equivocó en promedio ${fmtNum(error, 2)}\u00a0% y repetir siempre el último precio, ${fmtNum(repetir, 2)}\u00a0%: ${balance}.`,
   ].filter(Boolean);
 }

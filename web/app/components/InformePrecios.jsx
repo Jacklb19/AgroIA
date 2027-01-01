@@ -69,7 +69,7 @@ function PorConfirmar({ filas }) {
         <div>
           <h2>Precios por confirmar</h2>
           <p className="panel-sub">
-            Ese día estaban mucho más altos o más bajos que su promedio de los 45 días anteriores, y esos precios no suelen moverse tanto. Puede ser un cambio real o un error de reporte.{" "}
+            Ese día estaban mucho más altos o más bajos que su promedio de los 45&nbsp;días anteriores, y esos precios no suelen moverse tanto. Puede ser un cambio real o un error de reporte.{" "}
             {aLaVista.length < filas.length && `Son ${filas.length}: aquí están los ${aLaVista.length} más inusuales.`}
           </p>
         </div>

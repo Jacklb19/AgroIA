@@ -81,7 +81,7 @@ async function abrir(caso, ruta, { respuestas, desde = navegador, ...medidas } =
 const texto = (p, selector) => p.evaluar((s) => document.querySelector(s)?.innerText.trim() ?? null, selector);
 const pulsar = async (p, selector, contenido = "") => {
   await p.evaluar((s, t) => {
-    const el = [...document.querySelectorAll(s)].find((x) => x.textContent.includes(t));
+    const el = [...document.querySelectorAll(s)].find((x) => x.textContent.replaceAll("\u00a0", " ").includes(t));
     el.focus();
     el.click();
   }, selector, contenido);
@@ -100,7 +100,7 @@ const escribir = async (p, selector, valor) => {
 const tocar = async (p, selector, nombre = "") => {
   const { x, y } = await p.evaluar(async (s, n) => {
     const cuadro = () => new Promise((r) => requestAnimationFrame(r));
-    const halla = () => [...document.querySelectorAll(s)].find((e) => e.checkVisibility() && e.innerText.startsWith(n));
+    const halla = () => [...document.querySelectorAll(s)].find((e) => e.checkVisibility() && e.innerText.replaceAll("\u00a0", " ").startsWith(n));
     for (let i = 0; !halla() && i < 200; i++) await cuadro();
     halla().scrollIntoView({ block: s === "[role=option]" ? "nearest" : "center", behavior: "instant" });
     for (let antes; ;) {
@@ -676,7 +676,7 @@ test("en ningún ancho se corta una tabla, ni con los nombres más largos", { sk
         const textos = document.createTreeWalker(document.querySelector("main .fichas tbody"), NodeFilter.SHOW_TEXT), dato = document.createRange(), mal = [];
         while (textos.nextNode()) {
           const { currentNode: texto } = textos, ficha = texto.parentElement.closest("tr").getBoundingClientRect();
-          for (const { 0: escrito, index } of texto.data.matchAll(/\$[\d.]+|(\d{1,2}\s)?[a-z]{3}\s\d{4}/g)) {
+          for (const { 0: escrito, index } of texto.data.matchAll(/\$[\d.]+|(\d{1,2}\s)?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\s\d{4}/g)) {
             dato.setStart(texto, index);
             dato.setEnd(texto, index + escrito.length);
             const renglones = [...dato.getClientRects()].filter((r) => r.width > 1);

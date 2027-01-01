@@ -88,7 +88,7 @@ function Ficha({ codigo, cosechas, hayPronosticos, elegido, anio, onQuitar }) {
           <motion.div key={codigo} {...CAMBIO}>
             {!datos ? <Estado consulta={cosechas} cargando="Cargando lo que se cosecha…" fallo="No pudimos cargar lo que se cosecha." /> : d?.cultivos ? (
               <p>
-                <strong>{fmtNum(d.area_ha, 0)} hectáreas</strong> cosechadas en {datos.anio}, de {plural(d.cultivos, "cultivo", "cultivos")} en {plural(d.municipios, "municipio", "municipios")}.
+                <strong>{fmtNum(d.area_ha, 0)}&nbsp;hectáreas</strong> cosechadas en {datos.anio}, de {plural(d.cultivos, "cultivo", "cultivos")} en {plural(d.municipios, "municipio", "municipios")}.
               </p>
             ) : <p>La EVA de {datos.anio} no trae cosechas de {sinPunto(nombre)}.</p>}
             {hayPronosticos && <p><Link href={`/prioridades?departamento=${codigo}`}>Qué revisar primero en {nombre}</Link></p>}
@@ -299,7 +299,7 @@ function Portada({ consulta, consultaCosechas, nota, direccion, setDireccion, ch
           </div>
           <Fundido clave={donde}><p>
             {!codigo ? <span className="solo-3d">Toca un departamento para verlo de cerca. </span> : cosecha?.cultivos > 0 && `Producción: EVA ${consultaCosechas.datos.anio}, de la UPRA. `}
-            Altura exagerada {veces} {veces === 1 ? "vez" : "veces"}. <Link href="/metodologia#relieve">Cómo se hizo</Link>
+            Altura exagerada {veces}&nbsp;{veces === 1 ? "vez" : "veces"}. <Link href="/metodologia#relieve">Cómo se hizo</Link>
           </p></Fundido>
         </div>
       </div>

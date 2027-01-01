@@ -21,7 +21,7 @@ test("el punto que separa dos datos se queda con el primero: ningún renglón em
 });
 
 test("una cifra va pegada a su unidad: no quedan en renglones distintos", () => {
-  const suelta = /(?:\}|\d)(?:<\/\w+>)? (?:<\w+[^>]*>)?(?:%|t\/ha|ha|mm|km\/h|°C)(?![\wáéíóúñ])/;
+  const suelta = /(?:\}|\d|\/>)(?:<\/\w+>)? (?:<\w+[^>]*>)?(?:(?:%|t\/ha|ha|mm|km\/h|°C|m|km|metros|toneladas|hectáreas|municipios|vez|veces|años?|mes|meses|días?|horas?|minutos?)(?![\wáéíóúñ])|\$?\{[\w.]*unidad\})/;
   const textos = codigo.filter(([f]) => f.startsWith("app/components/"));
   assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (suelta.test(l) ? [`${f}:${i + 1}`] : []))), []);
 });

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import PrecioChart from "./charts/PrecioChart";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { mesDeIso, plural } from "./lecturas";
+import { cifrasEnteras, mesDeIso, plural } from "./lecturas";
 import { Cambio, Comparacion, Recorte, rutaInsumo } from "./precios";
 import { Filtro } from "./Selector";
 import { Cabeza, Descarga, Estado, Source } from "./ui";
@@ -81,8 +81,8 @@ function Serie({ insumo, departamento }) {
   const mesReciente = comparacion.map((c) => c.mes).sort().at(-1), deEseMes = comparacion.filter((c) => c.mes === mesReciente), viejos = comparacion.filter((c) => c.mes !== mesReciente);
   return (
     <>
-      <Cabeza objeto="/objetos/insumos.webp" title={nombre} volver={VOLVER}>
-        Precio promedio{presentacion && <> al por menor de la presentación de <strong>{presentacion}</strong></>}, en pesos, según lo que se reporta en cada departamento.
+      <Cabeza objeto="/objetos/insumos.webp" title={cifrasEnteras(nombre)} volver={VOLVER}>
+        Precio promedio{presentacion && <> al por menor de la presentación de <strong>{cifrasEnteras(presentacion)}</strong></>}, en pesos, según lo que se reporta en cada departamento.
       </Cabeza>
 
       <div className="card prior-filtros insumo-depto">

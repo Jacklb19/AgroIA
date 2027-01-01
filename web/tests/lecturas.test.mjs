@@ -39,6 +39,8 @@ test("una fecha, o una cifra con su unidad, no se parte en dos renglones", () =>
     ["1\u00a0feb\u00a02020 a 31\u00a0dic\u00a02026", "ene\u00a01991 a nov\u00a02026", "2019-2025", "2014", "Mapas vigentes"]);
   assert.match(lecturas.cifraDescartada({ anio: 2025, valor: 37 }, 2024, 2025), /37,00\u00a0t\/ha en 2025/);
   assert.equal(lecturas.cifrasEnteras("El límite (5,99 t/ha) y el 8 % en 2025."), "El límite (5,99\u00a0t/ha) y el 8\u00a0% en 2025.");
+  assert.equal(lecturas.cifrasEnteras("Normales de 1991-2020, a 90 m; rollo por 400 metros"), "Normales de 1991-\u20602020, a 90\u00a0m; rollo por 400\u00a0metros");
+  assert.deepEqual([lecturas.plural(1, "año", "años"), lecturas.plural(32538, "pronóstico", "pronósticos")], ["1\u00a0año", "32.538\u00a0pronósticos"]);
 });
 
 test("el pronóstico del precio no promete más de lo que sabe el modelo", () => {

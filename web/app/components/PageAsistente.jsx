@@ -29,7 +29,7 @@ const IDEAS = [
 
 const CAPACIDADES = [
   "Consultar el rendimiento esperado por municipio y cultivo",
-  "Comparar de 2 a 5 municipios",
+  "Comparar de 2 a 5\u00a0municipios",
   "Mostrar el pronóstico con El Niño, con La Niña o en un año normal",
   "Decir qué municipios rinden más o menos en un cultivo",
   "Mostrar los cultivos principales de un municipio, con su pronóstico y la aptitud del suelo",

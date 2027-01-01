@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./icons";
-import { enLista, fechaCorta, mesCorto, plural } from "./lecturas";
+import { cifrasEnteras, enLista, fechaCorta, mesCorto, plural } from "./lecturas";
 import { Estado } from "./ui";
 import useConsulta from "./useConsulta";
 
@@ -60,7 +60,7 @@ export default function EstadoDatos() {
           <tbody role="rowgroup">
             {fuentes.map((f) => (
               <tr key={f.id} role="row">
-                <th role="rowheader" scope="row">{f.titulo}<small>{f.entidad}</small></th>
+                <th role="rowheader" scope="row">{cifrasEnteras(f.titulo)}<small>{f.entidad}</small></th>
                 <td role="cell" data-th="Último dato">{ultimoDato(f)}</td>
                 <td role="cell" data-th="Se actualiza">{CADA[f.frecuencia] ?? "Sin fecha fija"}</td>
                 <td role="cell" data-th="La consultamos">{f.consultada ? fechaCorta(f.consultada) : "Sin registro"}</td>

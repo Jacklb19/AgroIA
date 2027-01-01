@@ -88,7 +88,7 @@ export function Comparacion({ lugares, aqui, cosas, vacio }) {
 
 /* La demo sin servidor de base de datos lleva una historia más corta: se dice, para que no parezca que no hay más. */
 export function Recorte({ meses }) {
-  return meses ? <>Esta versión de la página solo guarda los últimos {meses} meses.</> : null;
+  return meses ? <>Esta versión de la página solo guarda los últimos {meses}&nbsp;meses.</> : null;
 }
 
 export function Aviso({ children }) {
@@ -98,5 +98,5 @@ export function Aviso({ children }) {
 /* De cuándo son los precios; si el boletín está atrasado, también qué hacer. */
 export function Boletin({ actualizacion }) {
   if (!actualizacion?.atrasado) return null;
-  return <Aviso>El último boletín cargado es del {fechaDe(actualizacion.fecha)} y ya pasaron {actualizacion.dias_habiles} días hábiles. Confirma el precio antes de decidir.</Aviso>;
+  return <Aviso>El último boletín cargado es del {fechaDe(actualizacion.fecha)} y ya pasaron {actualizacion.dias_habiles}&nbsp;días hábiles. Confirma el precio antes de decidir.</Aviso>;
 }

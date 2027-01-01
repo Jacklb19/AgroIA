@@ -68,11 +68,11 @@ export default function SerieChart({ titulo, rows, height, unidad = "t/ha" }) {
         <path d={linea("real")} stroke="var(--hoja)" strokeWidth="2.5" fill="none" strokeLinejoin="round" />
         {data.map((r, i) => (
           <g key={i}>
-            {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="var(--hoja)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)} ${unidad}`}</title></circle>}
-            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="var(--tarjeta)" stroke="var(--tinta-suave)" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)} ${unidad}, cifra que el modelo no usó`}</title></circle>}
-            {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="var(--tarjeta)" stroke="var(--atencion-viva)" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)} ${unidad}`}</title></circle>}
+            {r.real != null && <circle cx={x(i)} cy={y(r.real)} r="3.6" fill="var(--hoja)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: real ${tHa(r.real)}\u00a0${unidad}`}</title></circle>}
+            {r.descartado != null && <circle cx={x(i)} cy={y(r.descartado)} r="4.2" fill="var(--tarjeta)" stroke="var(--tinta-suave)" strokeWidth="2" strokeDasharray="2 2"><title>{`${r.anio}: ${tHa(r.descartado)}\u00a0${unidad}, cifra que el modelo no usó`}</title></circle>}
+            {r.backtest != null && <circle cx={x(i)} cy={y(r.backtest)} r="4.2" fill="var(--tarjeta)" stroke="var(--atencion-viva)" strokeWidth="2"><title>{`${r.anio}: el modelo habría predicho ${tHa(r.backtest)}\u00a0${unidad}`}</title></circle>}
             {r.pronostico != null && <line x1={x(i)} x2={x(i)} y1={y(r.low)} y2={y(r.high)} stroke="var(--aviso-vivo)" strokeWidth="6" strokeLinecap="round" opacity="0.18" />}
-            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="var(--aviso-vivo)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)} ${unidad} (entre ${tHa(r.low)} y\u00a0${tHa(r.high)})`}</title></circle>}
+            {r.pronostico != null && <circle cx={x(i)} cy={y(r.pronostico)} r="4" fill="var(--aviso-vivo)" stroke="var(--tarjeta)" strokeWidth="1.2"><title>{`${r.anio}: pronóstico ${tHa(r.pronostico)}\u00a0${unidad} (entre ${tHa(r.low)} y\u00a0${tHa(r.high)})`}</title></circle>}
           </g>
         ))}
       </svg>

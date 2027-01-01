@@ -83,7 +83,7 @@ export default function Vuelo({ mapa, piloto: { cultivo, pronostico } }) {
         <ol className="vuelo-paradas">
           <li>
             <strong>Colombia</strong>
-            {sequia ? `${fmtNum(puntos.length, 0)} municipios. ${plural(secos(puntos), "tiene", "tienen")} sequía en ${mesDe(sequia.anio, sequia.mes)}.` : "Cada municipio, con su clima y su suelo."}
+            {sequia ? `${fmtNum(puntos.length, 0)}\u00a0municipios. ${plural(secos(puntos), "tiene", "tienen")} sequía en ${mesDe(sequia.anio, sequia.mes)}.` : "Cada municipio, con su clima y su suelo."}
           </li>
           <li>
             <strong>Tolima</strong>
@@ -92,7 +92,7 @@ export default function Vuelo({ mapa, piloto: { cultivo, pronostico } }) {
           <li>
             <strong>Maíz en {grupos.piloto[0]?.municipio ?? "Espinal"}</strong>
             {pronostico?.yhat != null
-              ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y\u00a0${tHa(pronostico.high)}. `
+              ? `Se esperan ${tHa(pronostico.yhat)}\u00a0toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y\u00a0${tHa(pronostico.high)}. `
               : "Aquí empezó Alpa. "}
             {cultivo && anio && <Link href={`/prediccion?municipio=${PILOTO.municipio}&cultivo=${cultivo.id}&anio=${anio}`} onFocus={bajar}>Ver este pronóstico</Link>}
           </li>

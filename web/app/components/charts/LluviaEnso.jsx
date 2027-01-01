@@ -20,7 +20,7 @@ export default function LluviaEnso() {
       <figcaption>
         <h3>Lluvia de cada región frente a lo normal</h3>
         <div className="chart-legend">
-          {FASES.map(([k, nombre]) => <span key={k}><i className={k} /> {nombre} ({meses[k]} meses)</span>)}
+          {FASES.map(([k, nombre]) => <span key={k}><i className={k} /> {nombre} ({meses[k]}&nbsp;meses)</span>)}
         </div>
       </figcaption>
       <div role="img" aria-label={regiones.map((r) => `${r.region}: ${FASES.map(([k, nombre]) => `${pct(r[`${k}_pct`])} con ${nombre}`).join(" y ")}`).join("; ")}>
@@ -33,7 +33,7 @@ export default function LluviaEnso() {
                 const v = r[`${k}_pct`];
                 return (
                   <div key={k} className={`lluvia-barra ${v < 0 ? "menos" : "mas"}`} style={{ "--parte": Math.abs(v) / tope }}
-                    title={`${r.region} con ${nombre}: ${pct(v)} frente a lo normal, en ${meses[k]} meses`}>
+                    title={`${r.region} con ${nombre}: ${pct(v)} frente a lo normal, en ${meses[k]}\u00a0meses`}>
                     <motion.i className={k} initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, amount: 0.4 }} transition={{ type: "spring", stiffness: 70, damping: 16, delay: i * 0.09 }} /><span>{pct(v)}</span>
                   </div>
                 );

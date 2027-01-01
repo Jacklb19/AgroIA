@@ -187,9 +187,9 @@ function ExplorarCultivo({ anio, nota }) {
               {top.length > 0 ? (
                 <>
                   <HBars items={top.map((t) => ({ l: t.municipio, v: t.rendimiento }))} />
-                  <p className="panel-foot">Municipios con al menos 3 años de datos. Se excluyen cifras muy por encima de lo registrado para el cultivo, que suelen ser errores de reporte.</p>
+                  <p className="panel-foot">Municipios con al menos 3&nbsp;años de datos. Se excluyen cifras muy por encima de lo registrado para el cultivo, que suelen ser errores de reporte.</p>
                 </>
-              ) : <p className="panel-foot">Ningún municipio tiene al menos 3 años de datos de este cultivo.</p>}
+              ) : <p className="panel-foot">Ningún municipio tiene al menos 3&nbsp;años de datos de este cultivo.</p>}
             </div>
           </div>
         )}
