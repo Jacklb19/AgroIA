@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
-  lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
+  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, entrenadoHasta, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
+  lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios, ultimaCosecha,
 } from "../app/components/lecturas.js";
 import { signed } from "../lib/format.js";
 import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
@@ -97,6 +97,10 @@ test("solo se avisa de una cifra que el modelo no usó si es posterior a la refe
   /* Chontaduro en Orito: el rendimiento no cambió; lo que cayó fue el área. */
   assert.match(cifraDescartada({ anio: 2025, valor: 1.75 }, 2024), /1,75 t\/ha/, "con los decimales de la API");
   assert.doesNotMatch(cifraDescartada({ anio: 2025, valor: 10 }, 2024, 2025), /descart|por parecer/);
+  /* Si la versión no guardó con qué cosechas se entrenó, no se da un motivo. */
+  const sinGuardar = { metricas: {}, anio_oficial: 2026 };
+  assert.deepEqual([ultimaCosecha(sinGuardar), entrenadoHasta(sinGuardar)], [undefined, 2026]);
+  assert.match(cifraDescartada({ anio: 2026, valor: 6 }, 2024, ultimaCosecha(sinGuardar)), /en 2026, que el modelo no usó\.$/);
   for (const [ultimo, anio] of [[{ anio: 2025, valor: 5 }, 2025], [null, 2025], [{ anio: 2025, valor: 5 }, null]]) assert.equal(cifraDescartada(ultimo, anio), "");
 });
 

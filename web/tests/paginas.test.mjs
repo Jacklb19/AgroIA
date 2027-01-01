@@ -1050,16 +1050,20 @@ test("sin la clave de un modelo, el asistente lo dice antes de recibir preguntas
 test("en el teléfono, la comparación con la región muestra todas sus columnas", { skip: omitir }, async () => {
   const fila = (id, municipio, rendimiento, resto) => ({ id, municipio, rendimiento, cambio_pct: -4.1, referencia_t_ha: 187.04, referencia_anio: 2024,
     ultimo_real: { anio: 2024, valor: 187.04 }, actual: false, ...resto });
-  const filas = [fila("73268", "Espinal", 179.28, { actual: true }), fila("73671", "San Sebastián de Mariquita", 5.09, { ultimo_real: { anio: 2025, valor: 1.75 } })];
+  const filas = [fila("73268", "Espinal", 179.28, { actual: true }), fila("73671", "San Sebastián de Mariquita", 5.09, { ultimo_real: { anio: 2025, valor: 1.75 } }),
+    fila("73001", "Ibagué", 180.2, { ultimo_real: { anio: 2026, valor: 181 } })];      // la EVA de 2026 puede cargarse antes de volver a entrenar
   const p = await abrir("datos", "/prediccion", { ancho: 375, alto: 812,
-    respuestas: { "/api/comparativo?muni=73268&cultivo=1&anio=2026": { fromDB: true, departamento: "Tolima", posicion: 1, total: 2, filas } } });
+    respuestas: { "/api/comparativo?muni=73268&cultivo=1&anio=2026": { fromDB: true, departamento: "Tolima", posicion: 1, total: 3, filas } } });
   await pulsar(p, "form button[type=submit]");
   await pulsar(p, "[role=tab]", "Comparar con la región");
   const tabla = await p.evaluar(() => {
     const marco = document.querySelector("[aria-label='Tabla comparativa']");
-    return { sobra: marco.scrollWidth - marco.clientWidth, celdas: [...marco.querySelectorAll("tbody tr:last-child td")].map((c) => [c.dataset.th, c.innerText.replace(/\s+/g, " ")]) };
+    return { sobra: marco.scrollWidth - marco.clientWidth, celdas: [...marco.querySelectorAll("tbody tr:nth-child(2) td")].map((c) => [c.dataset.th, c.innerText.replace(/\s+/g, " ")]) };
   });
   assert.deepEqual(tabla, { sobra: 0, celdas: [["Esperado", "5,09 t/ha"], ["Frente a su referencia", "−4,1 % 187,04 t/ha en 2024*"]] });
+  /* Cada cifra que el modelo no usó lleva la marca de su motivo. */
+  assert.match(await texto(p, "[aria-label='Tabla comparativa'] tbody tr:nth-child(3)"), /en 2024\*\*$/);
+  assert.match(await texto(p, ".followup .panel-foot"), / \* La EVA trae una cifra más reciente que el modelo no usó: el rendimiento o el área parecen un error de reporte\. \*\* La EVA trae una cifra más reciente que el modelo no usó: se entrenó con cosechas hasta 2025\./);
   await revisar(p, "comparación en el teléfono");
   await p.cerrar();
 });

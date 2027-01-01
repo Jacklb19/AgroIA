@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { cifraDescartada, entrenadoHasta, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico, ultimaCosecha } from "./lecturas";
 import { Panel, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, SectionHead, Source } from "./ui";
@@ -156,7 +156,7 @@ export default function PagePrioridades() {
       {filas?.length > 0 && (
         <>
           <ol className="prior-lista">
-            {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} hasta={entrenadoHasta(modelo.datos)} />)}
+            {filas.map((f) => <Fila key={`${f.municipio.id}-${f.cultivo.id}-${f.anio}`} f={f} hasta={ultimaCosecha(modelo.datos)} />)}
           </ol>
           {faltanFilas && (limite < MAXIMO
             ? <button type="button" className="btn-outline" onClick={() => ponerDireccion({ ...filtros, limite: MAXIMO })}>Ver hasta {MAXIMO}</button>
