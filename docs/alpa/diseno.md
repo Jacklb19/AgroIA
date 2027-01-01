@@ -4,15 +4,17 @@ Propuesta de rediseño en la rama `alpa/rediseno`. La página publicada no cambi
 
 ## La idea
 
-La portada es el relieve real de Colombia, hecho en Blender, con la sequía medida en cada municipio encima. Se gira con la mano y se busca el municipio propio. Al bajar, la cámara vuela del país al Tolima y de ahí a El Espinal, el municipio piloto, y termina en su pronóstico de maíz.
+La portada es Colombia en 3D, con su relieve real y la sequía medida en cada municipio encima. Se gira con la mano. Al elegir un departamento, en la lista o tocándolo, los demás se hunden y se desvanecen mientras la cámara vuela hasta él; queda solo, modelado con más detalle, y a los lados aparece lo que más se cosecha. Al bajar, otra cámara vuela del país al Tolima y de ahí a El Espinal, el municipio piloto, y termina en su pronóstico de maíz.
 
-La forma del continente sale de altitudes medidas y los puntos son el último dato que responde `/api/mapa`, a la altitud de su propio lugar. El color del suelo sale de la lluvia habitual en tierra baja; desde los 700 m pasa poco a poco a depender de la altitud: páramo, roca y nieve.
+Lo elegido queda en la dirección y se puede compartir: `/?departamento=73` abre en Tolima y `/?municipio=73268`, en El Espinal. «Atrás» vuelve a lo anterior; Escape, del municipio a su departamento y de ahí al país.
 
-No todo es exacto, y la página lo dice junto a la maqueta y en «Cómo funciona»:
+Todo sale de datos: la forma del terreno, de altitudes medidas; los puntos, del último dato que responde `/api/mapa`; los productos, de las cosechas que responde `/api/departamentos` (EVA). El color del suelo sale de la lluvia habitual en tierra baja; desde los 700 m pasa poco a poco a depender de la altitud: páramo, roca y nieve.
 
-- La altura está exagerada 22 veces (13 en el cierre; en el vuelo baja de 22 a 6).
-- San Andrés y Providencia van cerca de la costa y ampliadas. Su contorno es real; su relieve y su color son aproximados.
-- El valle del final del vuelo es una imagen hecha con inteligencia artificial.
+No todo es exacto, y la página lo dice junto al mapa y en «Cómo funciona»:
+
+- La altura está exagerada para que se vea: 15 veces en el país y entre 4 y 15 en cada departamento, según qué tan alto y qué tan grande es. En el vuelo baja de 12 a 6 y en el cierre es de 7.
+- San Andrés y Providencia van cerca de la costa y seis veces más grandes que el resto, con su contorno y su relieve reales.
+- El valle del final del vuelo y las figuras de productos y objetos son imágenes hechas con inteligencia artificial.
 
 ## Sistema de diseño
 
@@ -29,7 +31,10 @@ Para cambiar algo en toda la página se cambia su propiedad. Para agregar una, s
 
 - **Espacio**: nueve pasos, de 4 a 96 px. Lo que va junto se separa con los pequeños y lo que cambia de tema, con los grandes.
 - **Fondos**: ninguna pantalla es de un color plano. La página, las secciones y las fichas de color llevan una malla de degradados y un grano fino encima (`--grano`); las tarjetas blancas, solo una luz verde en una esquina (`--malla-tarjeta`). En lo oscuro la luz naranja va abajo (`--malla-campo`) o arriba (`--malla-noche`), donde no hay texto. La malla de la página está fija y el contenido pasa sobre ella.
-- **Fichas**: en Inicio, «El problema», «Cuánto puedes confiar», «Con Alpa puedes» y «Para quién» son cuadrículas de fichas de distinto tamaño (`.bento` y `.ficha`). Hay cuatro: blanca, verde suave, verde noche y con foto. La más grande lleva lo más importante.
+- **Fichas**: en Inicio, «El problema», «Cuánto puedes confiar», los precios, «Con Alpa puedes» y «Para quién» son cuadrículas de fichas de distinto tamaño (`.bento` y `.ficha`). Las hay blancas, verdes, con foto y de los cuatro temas: `maiz`, `agua`, `cafe` y `cacao`. La más grande lleva lo más importante, y cada una muestra algo suyo: una cifra, una gráfica, una fecha o una figura.
+- **Barras**: todas salen de `Barra.jsx`, sobre un canal hundido y con un brillo arriba. Crecen al entrar en la pantalla. Hay cuatro: sencilla, desde el centro, repartida en partes y de rango, con una perilla en el valor esperado.
+- **Listas desplegables**: `Selector.jsx`. Se abren con una lista que aparece desde el campo, con búsqueda cuando hay muchas opciones, y se manejan con el teclado.
+- **Figuras**: cada producto lleva su foto recortada (`web/public/cultivos/`) en Inicio, precios, prioridades, predicción y datos. `web/lib/cultivos.js` dice cuál le toca a cada nombre; de los que no tienen se ve una canasta.
 - **Profundidad**: una tarjeta se distingue por su sombra, no por un borde. Con el cursor encima sube 4 px (`--alza`) y la sombra crece. Solo pasa donde hay un cursor de verdad; con «reducir movimiento» cambia la sombra y nada se mueve.
 - **Dentro de una tarjeta** no hay otra con borde. Las tablas solo llevan renglones.
 - **Estados**: ícono, texto y color juntos, en una etiqueta.
@@ -41,17 +46,20 @@ Van dentro de la página al compilar, así que la política de seguridad ya no p
 
 | Biblioteca | Licencia | Qué hace |
 |---|---|---|
-| [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono: teclado, foco y lectores de pantalla |
+| [three.js](https://threejs.org) | MIT | El mapa 3D de la portada |
+| [Motion](https://motion.dev) (antes Framer Motion) | MIT | Barras, cifras, listas, pestañas y cambios de página que se mueven |
+| [Base UI](https://base-ui.com) | MIT | Las listas desplegables: teclado, foco y lectores de pantalla |
+| [Radix Primitives](https://www.radix-ui.com/primitives) | MIT | Las pestañas y el menú del teléfono |
 | [Radix Colors](https://www.radix-ui.com/colors) | MIT | Grises, líneas y fondos de los estados: `sage`, `green` y `orange` |
-| [Lucide](https://lucide.dev) | ISC | Los íconos, en `web/app/components/icons.js` |
+| [Phosphor](https://phosphoricons.com) | MIT | Los íconos, en dos tonos. `web/scripts/iconos.mjs` saca del paquete solo los 51 que se usan |
 | [Archivo](https://github.com/Omnibus-Type/Archivo) | OFL 1.1 | La letra de la lectura y los datos |
 | [Manuale](https://github.com/Omnibus-Type/Manuale) | OFL 1.1 | La letra de los títulos |
 
-Se dejaron las del navegador donde ya eran mejores: las listas desplegables (en el teléfono abren el selector del sistema), el control de giro, los bloques que se despliegan y la guía paso a paso.
+Se dejaron las del navegador en los bloques que se despliegan y en la guía paso a paso.
 
 ## Color
 
-La paleta es monocromática: un solo verde, del más hondo al casi blanco. El naranja es el único color distinto, y por eso se ve.
+El verde manda y va del más hondo al casi blanco. El naranja es la acción. Cuatro colores del campo dicen de qué trata una ficha: maíz, para precios y producción; agua, para el clima y los datos; café, para insumos y experiencia, y cacao, para el asistente y la investigación.
 
 | Color | Valor | Para qué |
 |---|---|---|
@@ -64,9 +72,12 @@ La paleta es monocromática: un solo verde, del más hondo al casi blanco. El na
 | Fondo y tarjeta | `#f6fbf8`, `#ffffff` | Página y fichas blancas |
 | Naranja | `#f58a33` | La acción principal, las flechas y los subrayados |
 | Naranja claro y durazno | `#ffab66`, `#ffe3cc` | Luz cálida en una esquina de las mallas |
+| Maíz, agua, café y cacao | `#e0a211`, `#2b87b3`, `#bd5a31`, `#954c72` | Tema de una ficha. Cada uno tiene un fondo claro y un tono hondo para su título |
 | Naranjas de los datos | `#9a3a06`, `#e07a1f`, `#d0670a` | Sequía, caídas y El Niño |
 
-- **Proporción**: cerca de 60 % blanco y verdes claros, 30 % verdes oscuros y fotos, 10 % naranja. En cada pantalla hay un solo botón naranja: con dos, ninguno se ve.
+- **Proporción**: cerca de 60 % blanco y verdes claros, 30 % verdes oscuros, fotos y fichas de tema, 10 % naranja. En cada pantalla hay un solo botón naranja: con dos, ninguno se ve.
+- **Subir o bajar de precio** no es bueno ni malo, depende de si se compra o se vende: lleva colores de tema, no verde y rojo.
+- **El color de cada producto** sale de su foto (`arte/cultivos/colores.py`), aclarado lo justo para que su barra se vea sobre el verde oscuro.
 - **Mapas y gráficas**: el naranja es lo que hay que mirar y el verde, lo observado o estable. Los cuatro niveles de sequía y las tres series de las gráficas se distinguen también con daltonismo; se comprobó con un simulador.
 - **Nada depende solo del color**: cada nivel de sequía tiene también su forma (triángulo hacia abajo, rombo, círculo, triángulo hacia arriba).
 
@@ -90,38 +101,53 @@ Dos familias de Omnibus-Type, de Buenos Aires, con el mismo origen y proporcione
 
 Las sirve la propia página (`next/font`) y no se pide nada a Google. Los signos que Archivo no trae (▲, ▼, ≥, ≤, →, ₂) salen con la letra del sistema.
 
-Son nueve tamaños. Los títulos caben en dos líneas y nada que se lea baja de 13 px, desde 320 px de ancho.
+Son nueve tamaños. Los títulos caben en dos líneas y nada que se lea baja de 13 px, desde 320 px de ancho. El nombre de un departamento largo se achica lo justo para caber en su columna.
 
 ## Movimiento
 
-Está escrito a mano en CSS y JavaScript. Los tiempos y la curva son propiedades; los de las piezas de Radix también.
+Lo mueven CSS y Motion, con los tiempos y la curva de `propiedades.css`.
 
-- La maqueta tiene 41 imágenes; el vuelo, 31. `web/lib/maqueta.js` ajusta cada una al punto intermedio con la cámara exacta que usó Blender, así el giro no va a saltos. En el teléfono se carga la mitad.
-- La mazorca de los precios se abre al bajar: son 46 fotogramas de 900 px (2 MB en total), con un fundido corto de uno a otro. El teléfono baja la mitad, y ahí se abre mientras cruza la pantalla.
-- Las imágenes se piden al acercarse a ellas. De la maqueta se cargan primero las del vaivén y el resto solo si alguien la gira más.
-- El giro automático tiene botón de pausa. En pausa también se detiene la malla de la portada y la página no vuelve a dibujar nada.
+- **El mapa** se dibuja en el equipo de quien mira (`escena3d.js`; el cálculo de la cámara está en `web/lib/mapa3d.js`). Solo trabaja cuando algo se mueve, a 30 cuadros por segundo en reposo, y baja la resolución si el equipo no alcanza. Al abrir se descargan unos 800 KB, 500 en el teléfono; el detalle de un departamento, unos 180 KB más, se pide cuando el cursor, o la flecha en la lista, se detiene en él. En memoria quedan los últimos ocho.
+- **Mientras carga**, o si el equipo no puede dibujar en 3D, se ve una imagen del mismo mapa (`web/public/mapa3d/portadas/`). La lista y los productos funcionan igual, y los nombres de los departamentos no dependen de la base (`web/lib/departamentos.js`).
+- **La mazorca** de los precios es pequeña, se abre una sola vez al llegar a ella y no ocupa la pantalla: son 46 fotogramas.
+- **El vuelo** hasta El Espinal son 31 imágenes de Blender. `web/lib/maqueta.js` ajusta cada una al punto intermedio con la cámara exacta con que se hizo, así no va a saltos. En el teléfono se carga la mitad.
+- Las imágenes se piden al acercarse a ellas.
+- El mapa se mece solo y tiene botón de pausa. En pausa también se detiene la malla de la portada y la página no vuelve a dibujar nada.
 - Los tres pasos (reunir, aprender, decidir) comparten una pantalla fija: al bajar se enciende cada uno.
-- Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. La maqueta se puede girar con la mano, y solo entonces se descargan sus otros cuadros.
+- Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. El mapa se puede girar con la mano, y al elegir un departamento se pasa a él sin vuelo.
 
 ## Cómo se rehace el relieve
 
+El mapa de la portada:
+
 ```bash
+python arte/relieve/limites.py <límites del DANE en humdata.org>
 python arte/relieve/altitudes.py            # altitudes del país (SRTM de la NASA, por opentopodata.org)
 python arte/relieve/altitudes.py valle      # más detalle entre Ibagué y Bogotá
-python arte/relieve/preparar.py <carpeta con los CHIRPS mensuales>
-blender -b --factory-startup -P arte/relieve/maqueta.py -- giro <carpeta> 41 1240 48
-python -m arte.relieve.empacar <carpeta> giro 960 74      # necesita la base local: de ahí salen las coordenadas
+python arte/relieve/altitudes.py montana    # y en la montaña y los departamentos pequeños
+python arte/relieve/altitudes.py islas      # y en San Andrés y Providencia
+python arte/relieve/lluvia.py <carpeta con los CHIRPS mensuales>      # la lluvia habitual, que da el color de la tierra baja
+python arte/relieve/mapa3d.py               # el país y los 33 departamentos; o solo algunos: mapa3d.py pais 73
+cd web && npm run build && npm start        # y en otra ventana:
+node scripts/portadas.mjs http://127.0.0.1:3000
 ```
 
-Las otras tomas son `vuelo` (31 imágenes, 1600), `vuelo-alto` (31, 720) y `cierre` (1, 2000).
+El vuelo y el cierre se dibujan en Blender con ese mismo mapa. Son tres tomas: `vuelo` (31 imágenes de 1600 px), `vuelo-alto` (lo mismo de pie y de 720 px, para el teléfono) y `cierre` (1, de 2000).
 
-Si cambia la cámara, el tamaño o el relieve, `maqueta.py` vuelve a dibujar los cuadros aunque ya existan. Si solo cambian las coordenadas de los municipios, basta `python -m arte.relieve.empacar alturas`.
+```bash
+python arte/relieve/preparar.py
+blender -b --factory-startup -P arte/relieve/maqueta.py -- vuelo <carpeta> 31 1600 64
+python arte/relieve/empacar.py <carpeta> vuelo 1600 72
+```
+
+Si cambia la cámara, el tamaño o el relieve, `maqueta.py` vuelve a dibujar los cuadros aunque ya existan. Si solo cambian las coordenadas de los municipios, basta `python arte/relieve/empacar.py alturas`.
 
 ## Imágenes
 
 **Con inteligencia artificial**, hechas con el generador de imágenes de ChatGPT:
 
 - `web/public/relieve/valle.webp`, el final del vuelo, a partir del último cuadro del relieve. La página lo dice sobre la imagen.
+- `web/public/cultivos/` y `web/public/objetos/`, las figuras de 54 productos y cinco objetos. Salen de las láminas de `arte/cultivos/laminas/`, recortadas con `arte/cultivos/recortar.py`.
 - `web/public/mazorca/`, la mazorca que se abre en los precios. Son dieciséis imágenes de estudio, cada una hecha editando sus vecinas. `arte/mazorca/fotogramas.py` las alinea, recorta el fondo y calcula los pasos de en medio. La página lo dice en «Cómo funciona».
 
 **Fotografías**: todas son de Neil Palmer para el CIAT, tomadas en Colombia, con licencia [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/deed.es). Están recortadas y comprimidas, y esas versiones se comparten con la misma licencia. El crédito está en el pie de todas las páginas, y el enlace a cada original, en «Cómo funciona». Cada una tiene otra de 960 px en `web/public/fotos/chicas/`, que es la que baja el teléfono: una foto nueva necesita las dos.
@@ -132,7 +158,7 @@ Si cambia la cámara, el tamaño o el relieve, `maqueta.py` vuelve a dibujar los
 | `apuntes` | [Biofortified Rice 12](https://commons.wikimedia.org/wiki/File:Biofortified_Rice_12_lo_(5038151860).jpg) | Inicio, Insumos |
 | `espigas` | [NP Llanos5](https://commons.wikimedia.org/wiki/File:NP_Llanos5_lo_(5853381845).jpg) | Inicio |
 | `caminante` | [NP Llanos11](https://commons.wikimedia.org/wiki/File:NP_Llanos11_lo_(5853934368).jpg) | Inicio, Qué revisar primero |
-| `mazorcas` | [NP 2DU colombia 17](https://commons.wikimedia.org/wiki/File:NP_2DU_colombia_17_lo_(5244850992).jpg) | Inicio, Precios |
+| `mazorcas` | [NP 2DU colombia 17](https://commons.wikimedia.org/wiki/File:NP_2DU_colombia_17_lo_(5244850992).jpg) | Precios |
 | `manos` | [QPM harvest7](https://commons.wikimedia.org/wiki/File:QPM_harvest7_(4426465439).jpg) | Predicción |
 | `maizal` | [NP Llanos67](https://commons.wikimedia.org/wiki/File:NP_Llanos67_lo_(5853948240).jpg) | Inicio, Explorar datos |
 | `dos` | [Biofortified Rice 15](https://commons.wikimedia.org/wiki/File:Biofortified_Rice_15_lo_(5038154432).jpg) | Inicio, Asistente |

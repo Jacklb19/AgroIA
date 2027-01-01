@@ -52,6 +52,8 @@ Si publicas una rama que todavía no está en `main`, agrega `--build-env NEXT_P
 
 Para actualizar los datos se crea otra copia y se vuelve a publicar.
 
+Con la copia, cada consulta tarda varios segundos. La red de Vercel guarda un día las respuestas, así que solo espera quien entra primero: después de publicar, abre Inicio una vez.
+
 ## Con una base en Neon o Supabase
 
 Los pasos son los mismos en los dos: la página y el ETL solo necesitan un PostgreSQL. La base ocupa unos 200 MB sin los precios diarios; revisa que quepa en el plan.
