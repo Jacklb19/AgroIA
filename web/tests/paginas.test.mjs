@@ -139,6 +139,19 @@ async function accesibilidad(p) {
 
 /* Una tabla más ancha que su caja, si la caja no se desplaza. `main` recorta lo que se sale, así que el documento no se ensancha. */
 const mirarTablas = () => {
+  /* Un texto que se sale de la pantalla sin que nada lo recorte ni lo desplace antes que `main`. */
+  window.salidos = () => {
+    const main = document.querySelector("main"), textos = document.createTreeWalker(main, NodeFilter.SHOW_TEXT), mal = new Set(), renglones = document.createRange();
+    while (textos.nextNode()) {
+      const { currentNode: texto } = textos;
+      renglones.selectNodeContents(texto);
+      if (!texto.data.trim() || ![...renglones.getClientRects()].some((r) => r.width && (r.right > innerWidth + 1 || r.left < -1)) || !texto.parentElement.checkVisibility()) continue;
+      let caja = texto.parentElement;
+      while (caja !== main && getComputedStyle(caja).overflowX === "visible") caja = caja.parentElement;
+      if (caja === main) mal.add(texto.data.trim().slice(0, 40));
+    }
+    return [...mal];
+  };
   window.cortada = (t) => t.checkVisibility() && !t.closest(".solo-lector") && getComputedStyle(t.parentElement).overflowX === "visible"
     && t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1;
 };
@@ -161,6 +174,7 @@ async function revisar(p, nombre) {
       sinAlt: document.querySelectorAll("img:not([alt])").length,
       desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       cortadas: [...document.querySelectorAll("main table")].filter(window.cortada).map((t) => t.innerText.slice(0, 60)),
+      salidos: window.salidos(),
       iconosSolos: [...document.querySelectorAll(":is(.notice-bar, .callout) > svg")].filter((i) => {
         const texto = document.createRange();
         texto.setStartAfter(i);
@@ -172,8 +186,8 @@ async function revisar(p, nombre) {
   assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
   assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco: ${r.cuerpo.slice(0, 400)}`);
   assert.deepEqual(
-    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, iconosSolos: r.iconosSolos },
-    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], iconosSolos: 0 }, nombre);
+    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, salidos: r.salidos, iconosSolos: r.iconosSolos },
+    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], salidos: [], iconosSolos: 0 }, nombre);
   assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }
@@ -462,7 +476,7 @@ test("«Qué revisar primero» filtra por área y tiene la lista de municipios c
   };
   for (const medidas of [{ ancho: 1280, alto: 900 }, { ancho: 375, alto: 812 }]) {
     const q = await abrir("datos", "/prioridades?lista=sequia", { ...medidas, respuestas: { "/api/prioridades?lista=sequia&limite=20": respuesta } });
-    assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en noviembre de 2026/);
+    assert.match(await texto(q, PANEL), /^1 pronóstico es de municipios con sequía en noviembre de 2026[\s\S]*no un pronóstico de pérdida[\s\S]*3\.000 ha[\s\S]*en 2025[\s\S]*Sequía extrema[\s\S]*−2,40 en nov\s2026/);
     if (medidas.ancho < 700) await tocar(q, ".filtrar");
     assert.ok((await opcionesDe(q, "#p-anio")).includes(`El más cercano (${ANIO})`));
     await revisar(q, `sequía a ${medidas.ancho} px`);
@@ -594,19 +608,33 @@ test("en ningún ancho se corta una tabla, ni con los nombres más largos", { sk
     Object.assign(f.mercado, { nombre: "Popayán, Plaza de mercado del barrio Bolívar", departamento: "Norte de Santander" });
   }
   for (const f of insumos.filas) {
-    Object.assign(f, { mes: "2026-09", minimo: 1040000, maximo: 1383033 });
+    Object.assign(f, { mes: "2026-09", precio: 12266667, minimo: 10400000, maximo: 13830330 });
     Object.assign(f.insumo, { nombre: "Cabeza de ganado mensual para pastoreo, terreno inclinado/ondulado con agua", presentacion: "paquete por 1000 unidades", tipo: "Material de propagación" });
   }
   for (const [ruta, respuestas] of [["/precios", { "/api/precios?*": precios }], ["/precios/insumos", { "/api/insumos?*": insumos }]]) {
     const p = await abrir("datos", ruta, { respuestas });
     await p.evaluar(mirarTablas);
-    for (const ancho of [641, 768, 900, 901, 911, 960, 1024, 1040, 1100, 1101, 1180, 1280]) {
-      await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 800, deviceScaleFactor: 1, mobile: false });
+    for (const ancho of [320, 375, 641, 768, 900, 901, 911, 960, 1024, 1040, 1100, 1101, 1180, 1280]) {
+      await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: 800, deviceScaleFactor: 1, mobile: ancho < 641 });
       await p.reposo();
       assert.deepEqual(await p.evaluar(() => {
         const t = document.querySelector("main table.fichas");
         return [window.cortada(t), document.documentElement.scrollWidth > innerWidth, t.innerText.includes(location.pathname === "/precios" ? "Popayán" : "paquete por 1000")];
       }), [false, false, true], `${ruta} a ${ancho} px`);
+      const partidos = await p.evaluar(() => {
+        const textos = document.createTreeWalker(document.querySelector("main .fichas tbody"), NodeFilter.SHOW_TEXT), dato = document.createRange(), mal = [];
+        while (textos.nextNode()) {
+          const { currentNode: texto } = textos, ficha = texto.parentElement.closest("tr").getBoundingClientRect();
+          for (const { 0: escrito, index } of texto.data.matchAll(/\$[\d.]+|(\d{1,2}\s)?[a-z]{3}\s\d{4}/g)) {
+            dato.setStart(texto, index);
+            dato.setEnd(texto, index + escrito.length);
+            const renglones = [...dato.getClientRects()].filter((r) => r.width > 1);
+            if (new Set(renglones.map((r) => Math.round(r.top))).size !== 1 || renglones.some((r) => r.right > ficha.right - 8)) mal.push(escrito);
+          }
+        }
+        return mal;
+      });
+      assert.deepEqual(partidos, [], `${ruta} a ${ancho} px: cada precio y cada fecha van en un renglón, dentro de su ficha`);
     }
     await p.cerrar();
   }
@@ -729,14 +757,14 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
   await conDireccion(p, "/precios/insumos");
   const filas = () => p.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
   assert.match(await texto(p, ".precios-resumen"), /^3 insumos con precio en el último año\. El dato más reciente es de noviembre de 2026\./);
-  assert.equal((await filas())[0], "Urea sintética Fertilizante bulto por 50 kilogramos $128.000 hasta $134.000 noviembre de 2026 2");
+  assert.equal((await filas())[0], "Urea sintética Fertilizante bulto por 50 kilogramos $128.000 hasta $134.000 nov 2026 2");
   assert.match(await texto(p, "main"), /sin descontar la inflación/);
   await revisar(p, "insumos");
 
   await elegir(p, "#in-depto", "Tolima");
   await escribir(p, "#in-buscar", "sintetica");
   await conDireccion(p, "/precios/insumos?buscar=sintetica&departamento=73");
-  assert.deepEqual(await filas(), ["Urea sintética Fertilizante bulto por 50 kilogramos $134.000 noviembre de 2026 ▲ Subió 9,8 %"]);
+  assert.deepEqual(await filas(), ["Urea sintética Fertilizante bulto por 50 kilogramos $134.000 nov 2026 ▲ Subió 9,8 %"]);
   assert.equal(await p.evaluar(() => document.querySelector(".descarga").getAttribute("href")), "/api/insumos?buscar=sintetica&departamento=73&formato=csv");
 
   await pulsar(p, ".enlace-serie", "Urea sintética");
@@ -768,7 +796,7 @@ test("Insumos busca, filtra por departamento y abre la historia de cada uno", { 
 test("en el teléfono, cada dato de un insumo dice qué es", { skip: omitir }, async () => {
   const p = await abrir("datos", "/precios/insumos?buscar=jornal", { ancho: 375, alto: 812 });
   assert.deepEqual(await p.evaluar(() => [...document.querySelectorAll(".fichas tbody td")].map((c) => [getComputedStyle(c, "::before").content.replaceAll('"', ""), c.innerText])), [
-    ["Presentación", "No aplica"], ["Precio según el departamento", "$60.000"], ["Mes", "septiembre de 2026"], ["Departamentos ese mes", "1"],
+    ["Presentación", "No aplica"], ["Precio", "$60.000"], ["Mes", "sep\u00a02026"], ["Departamentos ese mes", "1"],
   ]);
   await p.cerrar();
 });
@@ -943,7 +971,7 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
   assert.match(await texto(q, "[role=tabpanel]:not([hidden])"), /^1 fuente está atrasada: Lluvia\./);
   const filas = await q.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
   assert.deepEqual(filas, [
-    "Lluvia Entidad agosto de 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
+    "Lluvia Entidad ago 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
     "Censo Entidad 2014 No se repite 30 dic 2026 No aplica", "Mapas de suelo Entidad Mapas vigentes Sin fecha fija 30 dic 2026 No aplica",
   ]);
   await revisar(q, "una fuente atrasada");

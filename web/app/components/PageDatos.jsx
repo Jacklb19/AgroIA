@@ -102,7 +102,7 @@ function Enso({ enso }) {
           <>
             <div className={`enso-phase ${e.clase}`}>
               {e.clase === "nina" ? <Icon.cloudRain size={22} /> : <Icon.sun size={22} />}
-              <div><strong>{e.nombre}</strong><span>ONI {fmtNum(e.oni, 2)} · {e.periodo}</span></div>
+              <div><strong>{e.nombre}</strong><span>ONI {fmtNum(e.oni, 2)}&nbsp;· {e.periodo}</span></div>
             </div>
             <p className="body-text">{e.texto}</p>
             <EscalaOni oni={e.oni} />
@@ -193,7 +193,7 @@ function ExplorarCultivo({ anio, nota }) {
             </div>
           </div>
         )}
-        <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · pronósticos de Alpa</Source>
+        <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA&nbsp;· pronósticos de Alpa</Source>
       </div>
     </div>
   );

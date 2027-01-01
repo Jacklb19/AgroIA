@@ -107,7 +107,7 @@ export default function PrecioChart({ titulo, serie, pronostico = [], mensual = 
         {p && (
           <div className={`precio-lectura ${x(p.t) > w / 2 ? "izquierda" : ""}`} style={{ left: x(p.t) }} aria-hidden="true">
             <strong>{cop(p.precio)}</strong>
-            <span>{cuando(p.fecha)}{p.pronostico && (p.sin_cambio ? " · si no cambia" : " · pronóstico")}</span>
+            <span>{cuando(p.fecha)}{p.pronostico && (p.sin_cambio ? "\u00a0· si no cambia" : "\u00a0· pronóstico")}</span>
             {p.rango && <span>entre {cop(p.rango[0])} y {cop(p.rango[1])}</span>}
           </div>
         )}

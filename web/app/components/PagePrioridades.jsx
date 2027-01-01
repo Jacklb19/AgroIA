@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { STATES } from "./ForecastReview";
 import { ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
+import { cifraDescartada, mesCorto, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
 import { Filtro } from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
@@ -94,7 +94,7 @@ function Fila({ f }) {
       <div className="prior-quien">
         {foto ? <img src={foto} alt="" width="76" height="76" loading="lazy" /> : <Icon.sprout size={76} className="sin-foto" />}
         <h2>{f.cultivo.nombre} en {f.municipio.nombre}</h2>
-        <p>{f.municipio.departamento} <span className="junto">· cosecha {f.anio}</span></p>
+        <p>{f.municipio.departamento}, <span className="junto">cosecha {f.anio}</span></p>
         <p className="prior-estado"><estado.icon /> {estado.label}</p>
       </div>
       <dl className="prior-datos">
@@ -109,7 +109,7 @@ function Fila({ f }) {
         </Dato>
         <Dato nombre={<>Lluvia reciente <span className="junto">(<Termino id="spi">SPI-3</Termino>)</span></>}>
           {f.sequia
-            ? <><strong>{f.sequia.clase}</strong><small>{signed(f.sequia.spi_3, 2)} en {mesDe(f.sequia.anio, f.sequia.mes)}</small></>
+            ? <><strong>{f.sequia.clase}</strong><small>{signed(f.sequia.spi_3, 2)} en {mesCorto(f.sequia.anio, f.sequia.mes)}</small></>
             : <small>Sin dato</small>}
         </Dato>
       </dl>
@@ -178,7 +178,7 @@ export default function PagePrioridades() {
             año pronosticado; el SPI-3 compara la de tres meses con la habitual, y los valores negativos indican menos lluvia.
           </p>
           <Descarga href={`/api/prioridades?${new URLSearchParams({ ...filtros, formato: "csv" })}`}>Descargar toda la lista (CSV)</Descarga>
-          <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA · CHIRPS v3.0 · pronósticos de Alpa</Source>
+          <Source>Evaluaciones Agropecuarias Municipales <span className="junto">(<Termino id="eva">EVA</Termino>),</span> UPRA&nbsp;· CHIRPS v3.0&nbsp;· pronósticos de Alpa</Source>
         </>
       )}
     </>

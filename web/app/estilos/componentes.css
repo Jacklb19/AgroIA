@@ -368,7 +368,8 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .cabeza > img { width: 78%; opacity: 0.34; mask: linear-gradient(60deg, transparent 30%, #000); }
   .cabeza:has(> .cabeza-objeto) { column-gap: var(--espacio-2); }
   .cabeza > .cabeza-objeto { width: 104px; margin: 0; opacity: 1; mask: none; }
-  /* El precio va arriba, al lado de lo que es. */
+  /* El precio va arriba, al lado de lo que es. Su columna crece si no cabe: una cifra no se parte en dos renglones. */
+  .fichas.con-precio tr { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(min-content, 1fr); }
   .fichas.con-precio tbody th { grid-column: span 2; align-self: start; }
   .fichas.con-precio td:has(> .precio) { grid-area: 1 / 3; }
   .fichas.con-precio .ancha { grid-column: span 2; }

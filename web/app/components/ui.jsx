@@ -91,7 +91,7 @@ export function Filtros({ primero, puestos, hallados, className = "", children, 
       <button type="button" className="btn-outline filtrar" aria-expanded={abierto} aria-controls={id} onClick={() => setAbierto(!abierto)}>
         <Icon.filtro /> Filtrar{dados.length > 0 && ` (${dados.length})`} <Icon.chevron className="filtrar-signo" size={16} />
       </button>
-      {nombres.length > 0 && <p className="filtros-puestos">{nombres.join(" · ")}</p>}
+      {nombres.length > 0 && <p className="filtros-puestos">{nombres.join("\u00a0· ")}</p>}
       <div id={id} className="filtros-resto">
         {children}
         <button type="button" className="btn-primary filtros-ver" onClick={verlos}>{hallados ? `Ver ${hallados}` : "Ver los resultados"}</button>

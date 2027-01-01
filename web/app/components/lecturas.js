@@ -26,9 +26,13 @@ export function fechaDe(iso) {
   return fecha && !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(iso) ? diaLargo.format(fecha) : null;
 }
 
-/* "2026-08-28" → "28 ago" y "28 ago 2026", para tablas y gráficas. */
-export const diaCorto = (iso) => `${Number(iso.slice(8, 10))} ${MESES[iso.slice(5, 7) - 1]}`;
-export const fechaCorta = (iso) => `${diaCorto(iso)} ${iso.slice(0, 4)}`;
+/* "2026-08-28" → "28 ago" y "28 ago 2026"; (2026, 8) → "ago 2026". Para tablas y gráficas: sus espacios son fijos y no se parten en dos renglones. */
+export const diaCorto = (iso) => `${Number(iso.slice(8, 10))}\u00a0${MESES[iso.slice(5, 7) - 1]}`;
+export const fechaCorta = (iso) => `${diaCorto(iso)}\u00a0${iso.slice(0, 4)}`;
+export const mesCorto = (anio, mes) => `${MESES[mes - 1]}\u00a0${anio}`;
+
+/* "1991-01 a 2026-11" → "ene 1991 a nov 2026". Un periodo de años, o que no es una fecha, queda igual. */
+export const periodoLegible = (periodo) => periodo.replace(/(\d{4})-(\d{2})(-\d{2})?(?!\d)/g, (iso, anio, mes, dia) => (dia ? fechaCorta(iso) : mesCorto(anio, mes)));
 
 /* Por qué el modelo no usó una cifra publicada. Puede ser el rendimiento o una caída brusca del área; no se guarda cuál. */
 export const NO_USADA = "que el modelo no usó: el rendimiento o el área parecen un error de reporte";

@@ -206,7 +206,7 @@ export default function PreciosInsumos() {
               </tbody>
             </table>
           </div>
-          <Source>Índice de precios de insumos agrícolas (IPIA), UPRA · datos.gov.co</Source>
+          <Source>Índice de precios de insumos agrícolas (IPIA), UPRA&nbsp;· datos.gov.co</Source>
         </div>
       </div>
 

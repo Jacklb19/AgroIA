@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, erroresDe, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
-  lecturaPronostico, lecturaPrueba, medidaDe, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
+  lecturaPronostico, lecturaPrueba, medidaDe, mesCorto, mesDe, numero, periodoLegible, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
 } from "../app/components/lecturas.js";
 import { signed } from "../lib/format.js";
 import { enlaceSinDatos, enlaceSinPronostico, leerDireccion } from "../app/components/direccion.js";
@@ -26,6 +26,10 @@ test("plurales, listas y fechas se leen en español", () => {
   assert.equal(mesDe(2026, 10), "octubre de 2026");
   assert.equal(fechaDe("2026-08-28"), "28 de agosto de 2026");
   for (const malo of ["2026-02-30", "2026-8-28", "ayer", null, undefined]) assert.equal(fechaDe(malo), null);
+  /* Las cortas van en tablas: con espacios fijos no quedan en dos renglones. */
+  assert.deepEqual([fechaCorta("2026-12-05"), mesCorto(2026, 10), mesCorto("2026", "01")], ["5\u00a0dic\u00a02026", "oct\u00a02026", "ene\u00a02026"]);
+  assert.deepEqual(["2020-02-01 a 2026-12-31", "1991-01 a 2026-11", "2019-2025", "2014", "Mapas vigentes"].map(periodoLegible),
+    ["1\u00a0feb\u00a02020 a 31\u00a0dic\u00a02026", "ene\u00a01991 a nov\u00a02026", "2019-2025", "2014", "Mapas vigentes"]);
 });
 
 test("el pronóstico del precio no promete más de lo que sabe el modelo", () => {
@@ -38,7 +42,6 @@ test("el pronóstico del precio no promete más de lo que sabe el modelo", () =>
   /* El día que solo repite el último precio no se presenta como un pronóstico. */
   assert.match(lee([dia("2027-01-12", 2500), dia("2027-01-13", 2000, true)]), /^Para el 12 de enero/);
   assert.match(lee([dia("2027-01-13", 2000, true)]), /^No pronosticamos un cambio: .*entre \$1\.800 y \$2\.200\.$/);
-  assert.equal(fechaCorta("2026-12-05"), "5 dic 2026");
 
   const prueba = { error_pct: 11.63, sin_cambio_pct: 12, mejora_pct: 3.1, dentro_del_rango_pct: 68.4, n: 5000 };
   const [rango, error] = lecturaPrueba(prueba);

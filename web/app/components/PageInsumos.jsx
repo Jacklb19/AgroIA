@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ponerDireccion } from "./direccion";
-import { mesDeIso, plural } from "./lecturas";
+import { mesCorto, mesDeIso, plural } from "./lecturas";
 import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
 import { Filtro } from "./Selector";
 import { AvisoEnlace, Cabeza, Descarga, Estado, Filtros, Source } from "./ui";
@@ -22,10 +22,10 @@ function Fila({ f: { insumo, mes, minimo, maximo, departamentos, cambio_anual: c
         <small>{insumo.tipo}</small>
       </th>
       <td role="cell" className="ancha" data-th="Presentación">{insumo.presentacion ?? <span className="muted">No aplica</span>}</td>
-      <td role="cell" className="doble" data-th={departamento ? "Precio" : "Precio según el departamento"}>
+      <td role="cell" className="doble" data-th="Precio">
         <strong className="precio">{cop(minimo)}</strong>{maximo !== minimo && <small>hasta {cop(maximo)}</small>}
       </td>
-      <td role="cell" className="mes" data-th="Mes">{mesDeIso(mes)}</td>
+      <td role="cell" className="mes junto" data-th="Mes">{mesCorto(...mes.split("-"))}</td>
       {departamento
         ? <td role="cell" data-th="En un año"><Cambio cambio={cambio} /></td>
         : <td role="cell" className="doble" data-th="Departamentos ese mes">{departamentos}</td>}

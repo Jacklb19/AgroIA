@@ -73,7 +73,7 @@ function OtrosMercados({ ultimo }) {
       {consulta.datos
         ? <Comparacion aqui={{ id: ultimo.mercado.id, precio: ultimo.precio }} cosas="mercados" vacio="Ningún otro mercado reportó este producto en los últimos 30 días."
             lugares={consulta.datos.filas.map(({ mercado: m, precio, fecha }) => (
-              { id: m.id, nombre: m.nombre, href: rutaSerie(ultimo.producto.id, m.id), detalle: `${m.departamento} · ${fechaCorta(fecha)}`, precio }))} />
+              { id: m.id, nombre: m.nombre, href: rutaSerie(ultimo.producto.id, m.id), detalle: `${m.departamento}\u00a0· ${fechaCorta(fecha)}`, precio }))} />
         : <div className="card-body"><Estado consulta={consulta} cargando="Buscando otros mercados…" fallo="No pudimos cargar los otros mercados." /></div>}
     </div>
   );
@@ -124,7 +124,7 @@ function Serie({ producto, mercado, dias }) {
       <div className="card precio-hoy">
         <div>
           <p className="precio-grande">{cop(ultimo.precio)} <span>por kilo</span></p>
-          <p className="body-text">{fechaDe(ultimo.fecha)}{rangoDelDia(ultimo) && ` · ${rangoDelDia(ultimo)} ese día`}</p>
+          <p className="body-text">{fechaDe(ultimo.fecha)}{rangoDelDia(ultimo) && `\u00a0· ${rangoDelDia(ultimo)} ese día`}</p>
         </div>
         <dl className="precio-cambios">
           <div><dt>Dato anterior</dt><dd><Cambio cambio={ultimo.cambio_dia} conFecha /></dd></div>
@@ -156,7 +156,7 @@ function Serie({ producto, mercado, dias }) {
         <Pronostico pronostico={pronostico} precio={ultimo.precio} />
         <OtrosMercados ultimo={ultimo} />
       </div>
-      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE · pronósticos de Alpa</Source>
+      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE&nbsp;· pronósticos de Alpa</Source>
     </>
   );
 }

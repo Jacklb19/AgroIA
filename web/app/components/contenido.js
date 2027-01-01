@@ -79,4 +79,4 @@ export const TRABAJO_FUTURO = [
 ];
 
 /* Cómo piden que se las cite quienes publican los datos (docs/fuentes_datos.md). */
-export const CITA = "DANE, dane.gov.co · UPRA e IDEAM, datos.gov.co (CC BY-SA 4.0) · NOAA Climate Prediction Center · CHIRPS v3.0, Climate Hazards Center, UC Santa Bárbara (CC BY 4.0) · Proyecto POWER del Langley Research Center de la NASA · Copernicus DEM © ESA · Clima de hoy: Open-Meteo (CC BY 4.0).";
+export const CITA = "DANE, dane.gov.co\u00a0· UPRA e IDEAM, datos.gov.co (CC BY-SA 4.0)\u00a0· NOAA Climate Prediction Center\u00a0· CHIRPS v3.0, Climate Hazards Center, UC Santa Bárbara (CC BY 4.0)\u00a0· Proyecto POWER del Langley Research Center de la NASA\u00a0· Copernicus DEM © ESA\u00a0· Clima de hoy: Open-Meteo (CC BY 4.0).";

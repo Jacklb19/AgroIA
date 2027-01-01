@@ -155,7 +155,7 @@ export default function InformePrecios({ filtros }) {
           )}
         </>
       )}
-      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE · cálculos de Alpa</Source>
+      <Source>Sistema de Información de Precios <span className="junto">(<Termino id="sipsa">SIPSA</Termino>),</span> DANE&nbsp;· cálculos de Alpa</Source>
     </div>
   );
 }

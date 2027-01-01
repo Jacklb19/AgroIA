@@ -15,6 +15,11 @@ const ESCALAS = [...css.matchAll(/colors\/(\w+)\.css/g)].map((m) => m[1]);
 const declaraciones = hojas.flatMap(([f, texto]) => texto.split("\n").flatMap((l, i) =>
   [...l.matchAll(/(?<![\w-])([a-z-]+):\s*([^;{}]+)[;}]/g)].map(([, prop, valor]) => ({ donde: `${f}:${i + 1}`, prop, valor: valor.trim() }))));
 
+test("el punto que separa dos datos se queda con el primero: ningún renglón empieza con él", () => {
+  const textos = codigo.filter(([f]) => f.endsWith(".jsx") || f.endsWith("contenido.js"));
+  assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (l.includes(" · ") ? [`${f}:${i + 1}`] : []))), []);
+});
+
 test("los fotogramas de la mazorca son los que pide la página, y cada foto tiene su versión pequeña", () => {
   const cuadros = Number(leer("app/components/PreciosSemana.jsx").match(/CUADROS = (\d+)/)[1]);
   assert.deepEqual(readdirSync(new URL("public/mazorca/", raiz)).sort(), Array.from({ length: cuadros }, (_, i) => `${String(i).padStart(3, "0")}.webp`));

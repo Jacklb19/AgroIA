@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./icons";
-import { enLista, fechaCorta, fechaDe, mesDe, plural } from "./lecturas";
+import { enLista, fechaCorta, mesCorto, plural } from "./lecturas";
 import { Estado } from "./ui";
 import useConsulta from "./useConsulta";
 
@@ -12,8 +12,8 @@ const lugar = (f) => (f.estado === "atrasada" ? -1 : ORDEN.includes(f.frecuencia
 /* Hasta cuándo llega el dato, con el detalle que tiene esa fuente. */
 function ultimoDato({ frecuencia, dato_hasta: hasta, periodo }) {
   if (!hasta) return periodo ?? "Sin fecha";
-  if (frecuencia === "diaria") return fechaDe(hasta);
-  if (frecuencia === "mensual") return mesDe(Number(hasta.slice(0, 4)), Number(hasta.slice(5, 7)));
+  if (frecuencia === "diaria") return fechaCorta(hasta);
+  if (frecuencia === "mensual") return mesCorto(...hasta.split("-"));
   return frecuencia === "unica" ? periodo : hasta.slice(0, 4);
 }
 

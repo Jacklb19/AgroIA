@@ -166,6 +166,7 @@
 .precio-pie .panel-foot { margin: 0; }
 .precios-mas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-3) var(--espacio-4); margin-top: var(--espacio-4); font-size: var(--letra-dato); }
 .precio, .cambio { font-variant-numeric: tabular-nums; }
+.precio { white-space: nowrap; }
 .cambio { white-space: nowrap; }
 .informe-head { align-items: end; margin-bottom: var(--espacio-5); }
 .informe-head h2 { font-size: var(--letra-subtitulo); }

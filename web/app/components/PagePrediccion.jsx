@@ -59,7 +59,7 @@ function ResultPanel({ r, modelo }) {
         {foto && <img src={foto} alt="" width="88" height="88" />}
         <div>
           <h2>{r.cultivo.nombre}</h2>
-          <div className="sub">{r.municipio.nombre}, {r.municipio.departamento} · cosecha {r.anio}</div>
+          <div className="sub">{r.municipio.nombre}, {r.municipio.departamento}&nbsp;· <span className="junto">cosecha {r.anio}</span></div>
         </div>
         {v && <RiskBadge nivel={VARIAB_RIESGO[r.variabilidad.nivel]} label={v.label} />}
       </div>
@@ -265,7 +265,7 @@ function ClimaActual({ id, municipio }) {
       <Sky size={20} />
       <div className="weather-place">
         <strong>Clima ahora en {municipio}</strong>
-        <span>Open-Meteo · en vivo</span>
+        <span>Open-Meteo&nbsp;· en vivo</span>
       </div>
       <div className="weather-vals">
         <span><Icon.thermo /> <span className="solo-lector">Temperatura:</span> {numero(a.temperatura_c)} °C</span>

@@ -30,7 +30,7 @@ function Fila({ f }) {
       <th role="rowheader" scope="row"><FotoProducto producto={f.producto} /><EnlaceSerie {...f} /><small>{f.producto.grupo}</small></th>
       <td role="cell" className="ancha">{f.mercado.nombre}<small>{f.mercado.departamento}</small></td>
       <td role="cell" className="doble" data-th="Precio por kilo"><strong className="precio">{cop(f.precio)}</strong><small>{rangoDelDia(f)}</small></td>
-      <td role="cell" data-th="Fecha">{fechaCorta(f.fecha)}</td>
+      <td role="cell" className="junto" data-th="Fecha">{fechaCorta(f.fecha)}</td>
       <td role="cell" data-th="Dato anterior"><Cambio cambio={f.cambio_dia} conFecha /></td>
       <td role="cell" data-th="En una semana"><Cambio cambio={f.cambio_semana} /></td>
       <td role="cell" data-th="En un mes"><Cambio cambio={f.cambio_mes} /></td>

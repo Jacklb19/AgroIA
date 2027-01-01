@@ -276,7 +276,7 @@ function Conversacion() {
           </button>
         </div>
         <p className="chat-hint">
-          Enter para enviar · Shift + Enter para nueva línea{vozDisponible ? " · puedes dictar con el micrófono" : ""}
+          Enter para enviar&nbsp;· Shift + Enter para nueva línea{vozDisponible ? "\u00a0· puedes dictar con el micrófono" : ""}
         </p>
       </div>
     </div>

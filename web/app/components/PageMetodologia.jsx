@@ -2,7 +2,7 @@
 import LluviaEnso from "./charts/LluviaEnso";
 import { CITA, DOCS_URL, FOTOS, LIMITACIONES, REPO_URL, TRABAJO_FUTURO } from "./contenido";
 import { Icon } from "./icons";
-import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, entrenadoHasta, fechaDe, lecturaLluvia, numero, plural, sobreRepetidas } from "./lecturas";
+import { aniosDePrueba, balance, coberturaPorAnio, comparacion, enLista, entrenadoHasta, fechaDe, lecturaLluvia, numero, periodoLegible, plural, sobreRepetidas } from "./lecturas";
 import Termino from "./Termino";
 import Indice from "./Indice";
 import { Estado, Cabeza, SectionHead } from "./ui";
@@ -107,7 +107,7 @@ function Precision({ consulta }) {
               <thead><tr><th scope="col">Método</th><th scope="col"><Termino id="error_medio">Error medio (t/ha)</Termino></th><th scope="col"><Termino id="rmse">Error grande, RMSE (t/ha)</Termino></th></tr></thead>
               {grupos.map((g) => (
                 <tbody key={g.titulo}>
-                  <tr className="grupo"><th scope="rowgroup" colSpan={3}>{g.titulo} · {plural(g.n, "caso", "casos")}</th></tr>
+                  <tr className="grupo"><th scope="rowgroup" colSpan={3}>{g.titulo}&nbsp;· {plural(g.n, "caso", "casos")}</th></tr>
                   {g.filas.map((f) => (
                     <tr key={f.metodo} className={f.propio ? "current" : ""}>
                       <th scope="row">{f.metodo}</th>
@@ -139,7 +139,7 @@ function Precision({ consulta }) {
 function Carga({ fuente: { filas, periodo } }) {
   if (filas == null) return <span className="status off">Sin conexión con la base</span>;
   if (!filas) return <span className="status off">Sin cargar</span>;
-  return <><span className="status ok">{fmtCompact(filas)} {filas === 1 ? "registro" : "registros"}</span>{periodo && <span className="status-periodo">{periodo}</span>}</>;
+  return <><span className="status ok">{fmtCompact(filas)} {filas === 1 ? "registro" : "registros"}</span>{periodo && <span className="status-periodo">{periodoLegible(periodo)}</span>}</>;
 }
 
 /* Las partes de la página, para saltar a cada una. */
