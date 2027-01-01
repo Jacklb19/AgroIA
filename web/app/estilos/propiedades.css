@@ -71,6 +71,20 @@
   --naranja-claro: #ffab66;                               /* El mismo botón con el cursor encima */
   --durazno: #ffe3cc;                                     /* Luz naranja de los fondos claros */
 
+  /* == Color: temas de Inicio == */
+  --maiz: #e0a211;                                        /* Maíz, para los precios y la producción: luz y barras */
+  --maiz-claro: #fcecc0;                                  /* Fondo de una ficha de maíz */
+  --maiz-hondo: #684400;                                  /* Títulos e íconos sobre maíz */
+  --agua: #2b87b3;                                        /* Agua, para el clima y los datos: luz y barras */
+  --agua-claro: #d3eaf4;                                  /* Fondo de una ficha de agua */
+  --agua-hondo: #0f4560;                                  /* Títulos e íconos sobre agua */
+  --cafe: #bd5a31;                                        /* Café, para los insumos y la experiencia: luz y barras */
+  --cafe-claro: #f9dfd0;                                  /* Fondo de una ficha de café */
+  --cafe-hondo: #702c10;                                  /* Títulos e íconos sobre café */
+  --cacao: #954c72;                                       /* Cacao, para el asistente y la investigación: luz */
+  --cacao-claro: #f2dde8;                                 /* Fondo de una ficha de cacao */
+  --cacao-hondo: #5b2243;                                 /* Títulos e íconos sobre cacao */
+
   /* == Color: superficie y texto == */
   --fondo: #f6fbf8;                                       /* Fondo de la página */
   --panel: #e1f1e7;                                       /* Fichas verdes y botones secundarios */
@@ -115,7 +129,8 @@
   /* == Sombra == */
   --sombra-1: 0 1px 2px rgb(11 47 34 / 0.05), 0 12px 32px -8px rgb(11 47 34 / 0.12); /* Tarjetas y fichas en reposo */
   --sombra-2: 0 2px 6px rgb(11 47 34 / 0.06), 0 28px 56px -12px rgb(11 47 34 / 0.26); /* Tarjetas y fichas con el cursor encima */
-  --sombra: 0 16px 44px rgb(11 47 34 / 0.2);              /* Lo que flota: notas, listas abiertas y guía */
+  --sombra: 0 16px 44px rgb(11 47 34 / 0.2);              /* Lo que flota: notas, rótulos y guía */
+  --sombra-lista: 0 0 0 1px rgb(11 47 34 / 0.06), 0 2px 6px rgb(11 47 34 / 0.08), 0 30px 70px -14px rgb(11 47 34 / 0.42); /* Lista desplegable abierta */
   --filo: inset 0 1px 0 rgb(255 255 255 / 0.16);          /* Borde de luz de las piezas sobre verde oscuro */
   --anillo: 0 0 0 4px rgb(28 102 71 / 0.22);              /* Campo que se está llenando */
 

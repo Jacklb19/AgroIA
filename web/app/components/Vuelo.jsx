@@ -4,7 +4,6 @@ import Link from "next/link";
 import { PILOTO } from "./contenido";
 import { mesDe, plural } from "./lecturas";
 import { marcar, nombreDeCuadro, rodear, useAvance, useQuieto, useSecuencia } from "./secuencia";
-import useConsulta from "./useConsulta";
 import { fmtNum, tHa } from "@/lib/format";
 import { TIPOS, proyectar, ubicar } from "@/lib/maqueta";
 import acostado from "@/public/relieve/vuelo.json";
@@ -44,14 +43,11 @@ function Toma({ nombre, puntos, mandos, avance, quieto }) {
 }
 
 /* Del país a un cultivo: la cámara baja con la página hasta el municipio piloto y su pronóstico de maíz. */
-export default function Vuelo({ mapa }) {
+export default function Vuelo({ mapa, piloto: { cultivo, pronostico } }) {
   const bloque = useRef(null), final = useRef(null), mandos = useRef({}), recorrido = useRef(0);
   const [parada, setParada] = useState(0);
   const quieto = useQuieto();
-  const cultivos = useConsulta(`/api/cultivos?muni=${PILOTO.municipio}`);
-  const cultivo = cultivos.datos?.find?.((c) => PILOTO.cultivo.test(c.nombre));
   const { anio, sequia } = mapa.datos ?? {};
-  const pronostico = useConsulta(cultivo && anio ? "/api/prediccion" : null, cultivo && anio ? { id_municipio: PILOTO.municipio, id_cultivo: cultivo.id, anio } : undefined).datos;
 
   useAvance(bloque, (avance) => {
     const t = recorrido.current = Math.min(1, avance / 0.82);
@@ -94,7 +90,7 @@ export default function Vuelo({ mapa }) {
             {tolima.length > 0 ? `${plural(tolima.length, "municipio", "municipios")}. ${plural(secos(tolima), "tiene", "tienen")} sequía.` : "El departamento del municipio piloto."}
           </li>
           <li>
-            <strong>Maíz en El Espinal</strong>
+            <strong>Maíz en {grupos.piloto[0]?.municipio ?? "El Espinal"}</strong>
             {pronostico?.yhat != null
               ? `Se esperan ${tHa(pronostico.yhat)} toneladas por hectárea en ${anio}, entre ${tHa(pronostico.low)} y ${tHa(pronostico.high)}. `
               : "Aquí empezó Alpa. "}

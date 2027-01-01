@@ -77,6 +77,21 @@ const SPEC = {
       })),
       ...errores(),
     } } },
+    "/departamentos": { get: { tags: ["Datos"], summary: "Qué se cosecha más en cada departamento, según el último año de la EVA", responses: {
+      "200": con("Los 33 departamentos por nombre, con sus primeros cultivos por área y por toneladas", objeto({
+        fromDB: DE_BD, anio: nulo(entero),
+        departamentos: lista(objeto({
+          id: DEPTO, nombre: texto, municipios: { ...entero, description: "Municipios que reportaron alguna cosecha ese año" },
+          cultivos: { ...entero, description: "Cultivos con área cosechada ese año; 0 si la EVA no trae ninguno" },
+          area_ha: nulo(numero), toneladas: nulo(numero),
+          principales: { ...lista(objeto({
+            id: entero, nombre: texto, area_ha: nulo(numero), toneladas: nulo(numero), municipios: entero,
+            con_pronostico: { ...entero, description: "Municipios del departamento con pronóstico de ese cultivo" }, lugar_area: entero, lugar_toneladas: entero,
+          })), description: "Los que están entre los seis primeros por área o entre los seis primeros por toneladas, ordenados por área" },
+        })),
+      })),
+      ...errores(),
+    } } },
     "/municipios": { get: { tags: ["Datos"], summary: "Municipios con pronóstico", responses: {
       "200": con("Lista ordenada por nombre", lista(objeto({ id: DIVIPOLA, nombre: texto, departamento: texto }))), ...errores(),
     } } },

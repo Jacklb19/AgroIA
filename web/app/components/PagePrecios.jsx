@@ -4,7 +4,7 @@ import InformePrecios from "./InformePrecios";
 import { leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { fechaCorta, fechaDe, plural } from "./lecturas";
-import { Boletin, Cambio, EnlaceSerie, SeccionesPrecios, rangoDelDia } from "./precios";
+import { Boletin, Cambio, EnlaceSerie, FotoProducto, SeccionesPrecios, rangoDelDia } from "./precios";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
@@ -24,7 +24,7 @@ const RECORDAR = { recordar: true };
 function Fila({ f }) {
   return (
     <tr role="row">
-      <th role="rowheader" scope="row"><EnlaceSerie {...f} /><small>{f.producto.grupo}</small></th>
+      <th role="rowheader" scope="row"><FotoProducto producto={f.producto} /><EnlaceSerie {...f} /><small>{f.producto.grupo}</small></th>
       <td role="cell" className="ancha">{f.mercado.nombre}<small>{f.mercado.departamento}</small></td>
       <td role="cell" className="doble" data-th="Precio por kilo"><strong className="precio">{cop(f.precio)}</strong><small>{rangoDelDia(f)}</small></td>
       <td role="cell" data-th="Fecha">{fechaCorta(f.fecha)}</td>

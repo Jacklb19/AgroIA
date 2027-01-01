@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { motion } from "motion/react";
 import SerieChart from "./charts/SerieChart";
 import HBars from "./charts/HBars";
+import { Barra, BarraPartes } from "./Barra";
 import EstadoDatos from "./EstadoDatos";
 import PreciosInsumos from "./PreciosInsumos";
 import Tablero from "./Tablero";
@@ -14,6 +16,7 @@ import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { Estado, Cabeza, Source } from "./ui";
 import useConsulta from "./useConsulta";
+import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum } from "@/lib/format";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
 
@@ -55,10 +58,10 @@ function CalidadModelo({ metricas }) {
           <>
             <div className="compare-bars">
               <div className="compare-head"><span>Frente a métodos simples</span><span><Termino id="rmse">Error grande (RMSE, t/ha)</Termino></span></div>
-              {todas.filas.map((f) => (
+              {todas.filas.map((f, i) => (
                 <div key={f.metodo} className={`cmp ${f.propio ? "main" : ""}`}>
                   <span className="cmp-lbl">{f.metodo}</span>
-                  <div className="cmp-track"><span style={{ width: `${(f.rmse / Math.max(...todas.filas.map((x) => x.rmse))) * 100}%` }} /></div>
+                  <Barra parte={f.rmse / Math.max(...todas.filas.map((x) => x.rmse))} color={i ? "var(--contorno)" : undefined} turno={i} />
                   <span className="cmp-val">{fmtNum(f.rmse, 2)}</span>
                 </div>
               ))}
@@ -79,7 +82,7 @@ function EscalaOni({ oni }) {
   const izquierda = ((Math.max(-3, Math.min(3, oni)) + 3) / 6) * 100;
   return (
     <div className="oni" aria-hidden="true">
-      <div className="oni-barra"><i style={{ left: `${izquierda}%` }} /></div>
+      <div className="oni-barra"><motion.i initial={{ left: "50%" }} whileInView={{ left: `${izquierda}%` }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 60, damping: 14, delay: 0.2 }} /></div>
       <div className="oni-zonas"><span>La Niña</span><span>Neutral</span><span>El Niño</span></div>
     </div>
   );
@@ -144,6 +147,7 @@ function ExplorarCultivo({ anio, nota }) {
             <div className="chip-row" role="group" aria-label="Cultivo">
               {visibles.map((c) => (
                 <button key={c.id} type="button" aria-pressed={c === cultivo} className={`chip ${c === cultivo ? "active" : ""}`} onClick={() => setElegido(c.id)}>
+                  {cultivoVisual(c.nombre).foto && <img src={cultivoVisual(c.nombre).foto} alt="" width="32" height="32" loading="lazy" />}
                   {c.nombre}
                 </button>
               ))}
@@ -164,15 +168,13 @@ function ExplorarCultivo({ anio, nota }) {
           <div className="explore-grid fade-in">
             <div>
               <h3 className="mini-title">{nombre}: rendimiento típico por año (t/ha)</h3>
-              <SerieChart titulo={`${nombre}, mediana de los municipios`} rows={serie} height={250} />
+              <SerieChart titulo={`${nombre}, mediana de los municipios`} rows={serie} height={360} />
             </div>
             <div>
               <h3 className="mini-title">¿Qué se espera en {anio}?</h3>
               {cambios.total > 0 ? (
                 <>
-                  <div className="stack-bar" aria-hidden="true">
-                    {["sube", "estable", "baja"].filter((k) => cambios[k] > 0).map((k) => <span key={k} className={k} style={{ flex: cambios[k] }} />)}
-                  </div>
+                  <BarraPartes partes={[["sube", cambios.sube, "var(--hoja)"], ["estable", cambios.estable, "var(--dato-normal)"], ["baja", cambios.baja, "var(--atencion-viva)"]]} />
                   <div className="stack-legend">
                     <span><i className="sube" /> Sube <strong>{fmtNum(cambios.sube, 0)}</strong></span>
                     <span><i className="estable" /> Estable <strong>{fmtNum(cambios.estable, 0)}</strong></span>

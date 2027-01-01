@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
+  aniosDePrueba, balance, cifraDescartada, coberturaPorAnio, comparacion, confianza, enLista, erroresDe, fechaCorta, fechaDe, lecturaEnso, lecturaLluvia,
   lecturaPronostico, lecturaPrueba, mesDe, numero, plural, porQueAnio, sinPronostico, sobreRepetidas, supuestosEscenarios,
 } from "../app/components/lecturas.js";
 import { signed } from "../lib/format.js";
@@ -135,6 +135,9 @@ test("la comparación solo trae los grupos que midió el modelo", () => {
   assert.deepEqual(resumen({}), []);
   assert.deepEqual(resumen({ referencias: {} }), []);
   assert.deepEqual(resumen({ referencias }), [["Todas las cifras", 20, ["Modelo Alpa", "Repetir la última cifra", "Promedio histórico"]]]);
+
+  assert.deepEqual(erroresDe({}), []);
+  assert.deepEqual(erroresDe({ referencias }).map((e) => [e.nombre, e.modelo, e.repetir]), [["Error medio", 0.5, 0.6], ["Error grande (RMSE)", 1, 1.2]]);
 
   const otra = { modelo: error(1.6), anio_anterior: error(1.7), mediana_historica: error(2.1) };
   assert.deepEqual(resumen({ referencias: { ...referencias, mediana_historica: error(0.7) }, actualizadas: otra, a_dos_anios: otra }),

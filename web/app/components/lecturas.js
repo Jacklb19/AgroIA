@@ -89,6 +89,14 @@ export function comparacion(metricas) {
   ];
 }
 
+/* Los dos errores del modelo y de repetir la última cifra, sobre todas las cifras de prueba; vacío si la versión no los midió. */
+export function erroresDe(metricas) {
+  const [todas] = comparacion(metricas);
+  if (!todas) return [];
+  const [alpa, repetir] = todas.filas;
+  return [["error_medio", "Error medio", "mae"], ["rmse", "Error grande (RMSE)", "rmse"]].map(([id, nombre, k]) => ({ id, nombre, modelo: alpa[k], repetir: repetir[k] }));
+}
+
 /* Qué dice un grupo de la comparación, gane o pierda el modelo. */
 export function balance({ filas: [alpa, repetir] }) {
   const medio = `${fmtNum(alpa.mae, 2)} frente a ${fmtNum(repetir.mae, 2)} t/ha`;

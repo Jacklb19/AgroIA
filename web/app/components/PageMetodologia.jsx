@@ -302,23 +302,30 @@ export default function PageMetodologia() {
       <section id="relieve" className="section section-gray">
         <div className="container">
           <SectionHead title="El relieve y las fotos">
-            La maqueta de Inicio se hizo con altitudes medidas por la NASA (SRTM). Es una ilustración: no entra en el pronóstico.
+            El mapa de Inicio se hizo con altitudes medidas por la NASA (SRTM) y los límites oficiales del DANE. Es una ilustración: no entra en el pronóstico.
           </SectionHead>
           <div className="lluvia-grid">
             <div>
               <h3 className="sub-title">Qué es exacto y qué no</h3>
               <p className="body-text">
-                La altura está exagerada 22 veces para que se vea. En tierra baja, el color del suelo sale de la lluvia habitual; con la altura pasa a
-                páramo, roca y nieve. Los municipios van en su sitio y con el último dato disponible.
+                La altura está exagerada para que se vea: 15 veces en el país y entre 4 y 15 en cada departamento. En tierra baja, el color del suelo
+                sale de la lluvia habitual; con la altura pasa a páramo, roca y nieve. Los municipios van en su sitio y con el último dato disponible.
               </p>
               <h3 className="sub-title spaced">Las islas</h3>
               <p className="body-text">
-                San Andrés y Providencia están a unos 700 km de la costa. En la maqueta van cerca y ampliadas, con su contorno real pero con el
-                relieve y el color aproximados.
+                San Andrés y Providencia están a unos 700 km de la costa. En el mapa van cerca y seis veces más grandes que el resto, con su
+                contorno y su relieve reales.
               </p>
-              <h3 className="sub-title spaced">La imagen hecha con inteligencia artificial</h3>
+              <h3 className="sub-title spaced">Las imágenes hechas con inteligencia artificial</h3>
               <p className="body-text">
-                Es una sola: el valle donde termina el recorrido de Inicio. Se hizo a partir de este relieve y la página lo dice sobre la imagen.
+                El valle donde termina el recorrido de Inicio, que se hizo a partir de este relieve, y las figuras de productos y objetos: el maíz, el
+                café, la canasta o el sombrero son ilustraciones, no fotos de una cosecha real.
+              </p>
+              <h3 className="sub-title spaced">De dónde salen los mapas</h3>
+              <p className="body-text">
+                Altitudes: <a href="https://www.opentopodata.org/datasets/srtm/" target="_blank" rel="noopener noreferrer" className="enlace-serie">SRTM de la NASA, por Open Topo Data</a>.
+                Límites: <a href="https://data.humdata.org/dataset/cod-ab-col" target="_blank" rel="noopener noreferrer" className="enlace-serie">DANE, publicados por OCHA</a> con
+                licencia <a href="https://creativecommons.org/licenses/by/3.0/igo/deed.es" target="_blank" rel="noopener noreferrer" className="enlace-serie">CC BY-IGO</a>. Están simplificados.
               </p>
             </div>
             <div>
@@ -332,7 +339,6 @@ export default function PageMetodologia() {
                   <li key={archivo}><a href={`https://commons.wikimedia.org/wiki/File:${archivo}`} target="_blank" rel="noopener noreferrer" className="enlace-serie">{titulo}</a> <span>{donde}</span></li>
                 ))}
               </ul>
-              <p className="fine-print">La mazorca que se abre en los precios de Inicio no es una fotografía: se hizo con un generador de imágenes.</p>
             </div>
           </div>
         </div>

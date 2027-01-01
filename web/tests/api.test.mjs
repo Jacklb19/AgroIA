@@ -253,6 +253,29 @@ test("el mapa cuenta cuántos cultivos bajan o suben en cada municipio, igual qu
   assert.deepEqual(puntos.map(conteo).sort((a, b) => a.id.localeCompare(b.id)), filas.map(conteo));
 });
 
+test("lo que más se cosecha en cada departamento sale igual que en SQL", async () => {
+  const { anio, departamentos } = (await pedir("/api/departamentos")).cuerpo;
+  const filas = await consultar(`
+    SELECT TRIM(m.id_departamento) AS dep, f.id_cultivo AS id, SUM(f.area_cosechada_ha)::float8 AS area, SUM(f.produccion_total_ton)::float8 AS toneladas
+    FROM fact_produccion_agricola f JOIN dim_tiempo t USING (id_tiempo) JOIN dim_municipio m USING (id_municipio)
+    WHERE f.area_cosechada_ha > 0 AND t.anio = (SELECT MAX(t.anio) FROM fact_produccion_agricola JOIN dim_tiempo t USING (id_tiempo)) GROUP BY 1, 2`);
+  const municipios = new Map((await consultar(`
+    SELECT TRIM(m.id_departamento) AS dep, COUNT(DISTINCT m.id_municipio)::int AS n
+    FROM fact_produccion_agricola f JOIN dim_tiempo t USING (id_tiempo) JOIN dim_municipio m USING (id_municipio)
+    WHERE f.area_cosechada_ha > 0 AND t.anio = (SELECT MAX(t.anio) FROM fact_produccion_agricola JOIN dim_tiempo t USING (id_tiempo)) GROUP BY 1`)).map((f) => [f.dep, f.n]));
+  const [{ n, ultimo }] = await consultar("SELECT (SELECT COUNT(DISTINCT id_departamento)::int FROM dim_municipio) AS n, (SELECT MAX(t.anio) FROM fact_produccion_agricola JOIN dim_tiempo t USING (id_tiempo)) AS ultimo");
+  assert.deepEqual([departamentos.length, anio], [n, ultimo]);
+  for (const d of departamentos) {
+    const suyas = filas.filter((f) => f.dep === d.id);
+    assert.deepEqual([d.cultivos, d.municipios], [suyas.length, municipios.get(d.id) ?? 0], d.nombre);
+    for (const [campo, lugar] of [["area", "lugar_area"], ["toneladas", "lugar_toneladas"]]) {
+      const orden = suyas.toSorted((a, b) => b[campo] - a[campo] || a.id - b.id).slice(0, 6).map((f) => f.id);
+      assert.deepEqual(d.principales.filter((p) => p[lugar] <= 6).toSorted((a, b) => a[lugar] - b[lugar]).map((p) => p.id), orden, `${d.nombre}, por ${campo}`);
+    }
+  }
+  assert.ok(departamentos.some((d) => d.principales.length), "algún departamento tiene cosechas");
+});
+
 test("el resumen dice qué departamentos no tienen ningún pronóstico", async () => {
   const { municipios_sin_pronostico, departamentos_sin_pronostico } = (await pedir("/api/resumen")).cuerpo;
   assert.deepEqual([municipios_sin_pronostico, departamentos_sin_pronostico], [5, ["Valle del Cauca"]]);
@@ -495,7 +518,7 @@ test("un error en la consulta no se anuncia como una caída de la base", async (
 });
 
 test("cada ruta responde lo que describe el OpenAPI", async () => {
-  for (const ruta of ["/api/health", "/api/resumen", "/api/municipios", "/api/cultivos?muni=05059", "/api/cultivo", "/api/cultivo?id=1&anio=2027",
+  for (const ruta of ["/api/health", "/api/resumen", "/api/departamentos", "/api/municipios", "/api/cultivos?muni=05059", "/api/cultivo", "/api/cultivo?id=1&anio=2027",
     "/api/comparativo?muni=73268&cultivo=1&anio=2027", "/api/comparativo?muni=73268&cultivo=1&anio=2100", "/api/mapa?anio=2027", "/api/mapa?anio=2100", "/api/prioridades"]) {
     assert.equal((await pedir(ruta)).estado, 200, ruta);
   }

@@ -10,6 +10,7 @@ import Termino from "./Termino";
 import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
+import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum, signed, tHa } from "@/lib/format";
 
 const PRIMERAS = 20, MAXIMO = 100;
@@ -87,10 +88,11 @@ function Fila({ f }) {
   const { nivel, referencia_t_ha: referencia, referencia_anio: anioReferencia } = f.prioridad_revision;
   const estado = STATES[nivel];
   const descartada = cifraDescartada(f.ultimo_real, anioReferencia);
-  const destino = new URLSearchParams({ municipio: f.municipio.id, cultivo: f.cultivo.id, anio: f.anio });
+  const destino = new URLSearchParams({ municipio: f.municipio.id, cultivo: f.cultivo.id, anio: f.anio }), { foto } = cultivoVisual(f.cultivo.nombre);
   return (
     <li className={`prior-fila ${nivel}`}>
       <div className="prior-quien">
+        {foto ? <img src={foto} alt="" width="76" height="76" loading="lazy" /> : <Icon.sprout size={76} className="sin-foto" />}
         <h2>{f.cultivo.nombre} en {f.municipio.nombre}</h2>
         <p>{f.municipio.departamento} · cosecha {f.anio}</p>
         <p className="prior-estado"><estado.icon /> {estado.label}</p>

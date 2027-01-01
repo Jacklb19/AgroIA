@@ -3,7 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
+import { motion } from "motion/react";
 import { Icon } from "./icons";
+import { Pildora } from "./Segmentos";
 
 const LINKS = [
   { href: "/",            label: "Inicio" },
@@ -22,16 +24,21 @@ export default function Nav() {
   const pathname = usePathname();
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
-  const enlace = ({ href, label }, clase, alPulsar) => {
-    const activo = href === "/" ? pathname === "/" : pathname.startsWith(href);
-    return <Link key={href} href={href} className={`${clase} ${activo ? "active" : ""}`} aria-current={activo ? "page" : undefined} onClick={alPulsar}>{label}</Link>;
-  };
+  const esta = (href) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const actual = (href) => (esta(href) ? "page" : undefined);
 
   return (
     <header className="nav">
       <div className="container nav-inner">
         <Marca />
-        <nav className="nav-links" aria-label="Principal">{LINKS.slice(1).map((l) => enlace(l, "nav-link"))}</nav>
+        <motion.nav layoutRoot className="nav-links" aria-label="Principal">
+          {LINKS.slice(1).map(({ href, label }) => (
+            <Link key={href} href={href} className="nav-link" aria-current={actual(href)}>
+              {esta(href) && <Pildora grupo="menu" elegida={href} />}
+              {label}
+            </Link>
+          ))}
+        </motion.nav>
 
         <Dialog.Root open={abierto} onOpenChange={setAbierto}>
           <Dialog.Trigger className="nav-hamburger" aria-label="Abrir menú"><Icon.menu /></Dialog.Trigger>
@@ -42,7 +49,7 @@ export default function Nav() {
                 <Marca onClick={cerrar} />
                 <Dialog.Close className="nav-hamburger" aria-label="Cerrar menú"><Icon.close /></Dialog.Close>
               </div>
-              <nav aria-label="Principal móvil">{LINKS.map((l) => enlace(l, "nav-mobile-link", cerrar))}</nav>
+              <nav aria-label="Principal móvil">{LINKS.map(({ href, label }, i) => <Link key={href} href={href} className="nav-mobile-link" style={{ "--turno": i }} aria-current={actual(href)} onClick={cerrar}>{label}</Link>)}</nav>
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>

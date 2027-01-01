@@ -2,7 +2,8 @@
 import { useSearchParams } from "next/navigation";
 import { ponerDireccion } from "./direccion";
 import { fechaDe, numero, plural } from "./lecturas";
-import { Boletin, Cambio, EnlaceSerie, useRecortada } from "./precios";
+import { Boletin, Cambio, EnlaceSerie, FotoProducto, useRecortada } from "./precios";
+import Selector from "./Selector";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Source, TablaDatos } from "./ui";
 import useConsulta from "./useConsulta";
@@ -19,6 +20,7 @@ export function Movimientos({ titulo, vacio, cambios, visibles = 8 }) {
       <ol className="movimientos">
         {cambios.slice(0, visibles).map((c) => (
           <li key={`${c.producto.nombre}-${c.mercado.nombre}`}>
+            <FotoProducto producto={c.producto} />
             <span><EnlaceSerie {...c} /><small>{c.mercado.nombre}</small></span>
             <span className="movimiento"><Cambio cambio={c} /><small>de {cop(c.anterior)} a {cop(c.precio)}</small></span>
           </li>
@@ -46,7 +48,7 @@ function Diferencias({ filas }) {
           <tbody role="rowgroup">
             {filas.map(({ producto, mercados, barato, caro }) => (
               <tr key={producto.nombre} role="row">
-                <th role="rowheader" scope="row">{producto.nombre}<small>en {plural(mercados, "mercado", "mercados")}</small></th>
+                <th role="rowheader" scope="row"><FotoProducto producto={producto} />{producto.nombre}<small>en {plural(mercados, "mercado", "mercados")}</small></th>
                 <td role="cell" data-th="Más barato"><strong className="precio">{cop(barato.precio)}</strong><small><EnlaceSerie producto={producto} mercado={barato.mercado}>{barato.mercado.nombre}</EnlaceSerie></small></td>
                 <td role="cell" data-th="Más caro"><strong className="precio">{cop(caro.precio)}</strong><small><EnlaceSerie producto={producto} mercado={caro.mercado}>{caro.mercado.nombre}</EnlaceSerie></small></td>
                 <td role="cell" data-th="Diferencia">{cop(caro.precio - barato.precio)}<small>{numero((caro.precio / barato.precio - 1) * 100)} % más</small></td>
@@ -76,6 +78,7 @@ function PorConfirmar({ filas }) {
         <ul className="movimientos">
           {aLaVista.map((a) => (
             <li key={`${a.producto.nombre}-${a.mercado.nombre}`}>
+              <FotoProducto producto={a.producto} />
               <span><EnlaceSerie {...a} /><small>{a.mercado.nombre}</small></span>
               <span className="movimiento"><strong className="precio">{cop(a.precio)}</strong>{a.promedio_45d != null && <small>promedio: {cop(a.promedio_45d)}</small>}</span>
             </li>
@@ -116,11 +119,8 @@ export default function InformePrecios({ filtros }) {
           )}
         </div>
         <div className="field">
-          <label htmlFor="inf-fecha">Fecha del informe</label>
-          <select id="inf-fecha" value={informe?.fecha ?? ""} onChange={(e) => poner({ fecha: e.target.value === fechas[0] ? "" : e.target.value })}>
-            {!informe && <option value="">Elige una fecha</option>}
-            {fechas.map((f) => <option key={f} value={f}>{fechaDe(f)}</option>)}
-          </select>
+          <Selector id="inf-fecha" etiqueta="Fecha del informe" guia="Elige una fecha" valor={informe?.fecha} opciones={fechas.map((f) => [f, fechaDe(f)])}
+            onCambio={(fecha) => poner({ fecha: fecha === fechas[0] ? "" : fecha })} />
         </div>
       </div>
       {!informe && <AvisoEnlace>Elige una de las fechas de la lista para ver su informe.</AvisoEnlace>}

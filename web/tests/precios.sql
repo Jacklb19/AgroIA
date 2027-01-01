@@ -158,7 +158,7 @@ BEGIN
 
     INSERT INTO ingest_run (fuente, started_at, finished_at, status, filas_nuevas, fecha_dato_max, error)
     VALUES ('sipsa_soap', NOW() - INTERVAL '2 hours', NOW() - INTERVAL '2 hours', 'ok', 7, ultimo, NULL),
-           ('sipsa_excel', NOW() - INTERVAL '1 hour', NOW() - INTERVAL '1 hour', 'sin_cambios', 0, ultimo, NULL),
+           ('sipsa_excel', NOW(), NOW(), 'sin_cambios', 0, ultimo, NULL),
            ('alerta:precios', NOW(), NOW(), 'error', NULL, NULL, 'Texto interno que la web no debe mostrar');
 END
 $carga$;

@@ -36,6 +36,8 @@ test("la web lee la copia con los mismos tipos que en PostgreSQL y no la puede m
     [{ total: "3", precio: "4.50", fecha: new Date(2026, 10, 1), nombre: "Ñame" }]);
   assert.deepEqual(await consultar("SELECT nombre FROM dato WHERE total = 4"), [{ nombre: "\r\u2028\n\\. no es una orden" }]);
   await assert.rejects(consultar("DELETE FROM dato", [], { reintentar: false }), /permission denied/);
+  const { CACHE_5_MIN } = await import("../lib/api.js");
+  assert.match(CACHE_5_MIN, /s-maxage=86400/, "sus datos no cambian: la red puede guardar las respuestas más tiempo");
 });
 
 test("de los precios, la copia lleva solo la historia reciente, contada desde el último dato", async () => {

@@ -1,30 +1,38 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PILOTO } from "./contenido";
+import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "./icons";
-import { mesDe, plural } from "./lecturas";
-import { marcar, nombreDeCuadro, rodear, useQuieto, useSecuencia } from "./secuencia";
+import { enLista, mesDe, plural } from "./lecturas";
+import Mapa3D from "./Mapa3D";
+import ProductosDepartamento, { MEDIDAS, PRODUCTOS, losPrimeros } from "./ProductosDepartamento";
+import Segmentos from "./Segmentos";
+import Selector from "./Selector";
+import { useQuieto } from "./secuencia";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { Estado } from "./ui";
+import useConsulta from "./useConsulta";
+import useDireccion, { AlNavegar } from "./useDireccion";
+import { cultivoVisual } from "@/lib/cultivos";
+import { DEPARTAMENTOS } from "@/lib/departamentos";
 import { fmtNum, signed } from "@/lib/format";
-import { TIPOS, buscarMunicipio, nombreDe, proyectar, ubicar } from "@/lib/maqueta";
+import { TIPOS, buscarMunicipio, nombreDe } from "@/lib/maqueta";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
-import giro from "@/public/relieve/giro.json";     // lo escribe arte/relieve/empacar.py
+import mapa from "@/public/mapa3d/mapa.json";        // lo escribe arte/relieve/mapa3d.py
 
 const VISTAS = [{ id: "sequia", label: "Sequía", icon: Icon.drop }, { id: "pronostico", label: "Pronóstico", icon: Icon.trend }];
 const NIVELES = [["extrema", "Sequía extrema"], ["sequia", "Moderada o severa"], ["normal", "Normal"], ["lluvia", "Más lluvia"]];
 const TENDENCIAS = [["baja", "Algún cultivo baja"], ["sube", "Alguno sube y ninguno baja"], ["estable", "Sin cambios claros"]];
-const EN_PALABRAS = { extrema: "sequía extrema", sequia: "sequía moderada o severa", normal: "lluvia normal", lluvia: "más lluvia de la habitual" };
-
-const RUTA = "/relieve/giro", CUADROS = giro.m.length, CENTRO = (CUADROS - 1) / 2;
-const VAIVEN = CENTRO * 0.55;      // cuánto se mueve sola hacia cada lado
-const EXAGERACION = Math.round(giro.alto * 111_320);     // unidades por metro × metros de un grado
-const vistaDe = (cuadro) => {
-  const grados = Math.round((cuadro - CENTRO) * (60 / (CUADROS - 1)));     // el giro va de −30° a 30°
-  return `Vista desde el sur${grados ? `, ${Math.abs(grados)} grados hacia el ${grados < 0 ? "occidente" : "oriente"}` : ""}`;
-};
+const EN_PALABRAS = { extrema: "Sequía extrema", sequia: "Sequía moderada o severa", normal: "Lluvia normal", lluvia: "Más lluvia de la habitual" };
+const CAMBIO = { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -14, transition: { duration: 0.18 } } };
+/* Al cambiar de departamento, lo escrito sale enseguida y lo nuevo llega cuando la cámara ya pasó: así no queda sobre el terreno. */
+const LLEGA = { ...CAMBIO, animate: { opacity: 1, y: 0, transition: { delay: 0.45, duration: 0.6 } } };
+const SE_FUNDE = { initial: { opacity: 0 }, animate: { opacity: 1, transition: { delay: 0.7, duration: 0.5 } }, exit: { opacity: 0, transition: { duration: 0.12 } } };
+const DIRECCION = { departamento: /^\d{2}$/, municipio: /^\d{5}$/ };
+const ESPERA_MS = 110;       // lo que se detiene el cursor, o la flecha, en un departamento antes de pedir su detalle
+const POR_NOMBRE = Object.entries(DEPARTAMENTOS).sort(([, a], [, b]) => a.localeCompare(b, "es"));
+const NINGUNO = [];
 
 /* Qué pasa con los cultivos de un municipio, en una frase. */
 function cosechaDe({ cultivos, bajan, suben }) {
@@ -34,191 +42,59 @@ function cosechaDe({ cultivos, bajan, suben }) {
   return `de sus ${total}, ${partes.filter(Boolean).join(" y ")} ${mas}`;
 }
 
-/* El relieve de Colombia con un punto por municipio. Gira al arrastrarlo o con el control deslizante; quieto si la persona
-   pidió menos movimiento. */
-function Maqueta({ puntos, etiqueta, elegido, onElegir, children }) {
-  const lienzo = useRef(null), rotulo = useRef(null), control = useRef(null);
-  const giroActual = useRef({ meta: CENTRO, va: CENTRO, tomado: false, desde: null, aparece: 0, reloj: 0, despertar: () => {} });
-  const quieto = useQuieto();
-  const [cerca, setCerca] = useState(null);
-  const [pausa, setPausa] = useState(false);
+/* Cómo está un municipio: su lluvia, con su medida, y sus cultivos. */
+const estadoDe = ({ lluvia, cosecha }, anio) => [
+  lluvia ? EN_PALABRAS[lluvia.nivel] : "", lluvia ? `(SPI-3 de ${signed(lluvia.spi_3, 2)}).` : "",
+  cosecha ? `En ${anio}, ${cosechaDe(cosecha)}.` : "No tiene pronóstico de cosecha.",
+];
 
-  /* Por tipo, con los menos llamativos debajo. */
-  const grupos = useMemo(() => Object.keys(TIPOS)
-    .sort((a, b) => Boolean(TIPOS[b].fondo) - Boolean(TIPOS[a].fondo))
-    .map((tipo) => [tipo, puntos.filter((p) => p.tipo === tipo).map((p) => [p, ubicar(p, giro)])]), [puntos]);
-  const senalado = cerca ?? elegido;
-  const enPantalla = useRef([]);
-
-  const ir = useSecuencia(lienzo, {
-    ruta: RUTA, total: CUADROS, m: giro.m, fijo: quieto === null ? null : false,
-    desde: quieto ? CENTRO : Math.floor(CENTRO - VAIVEN), hasta: quieto ? CENTRO : Math.ceil(CENTRO + VAIVEN),
-    pintar(ctx, m, caja) {
-      const talla = caja.escala * Math.min(1.2, Math.max(0.78, caja.ancho / caja.escala / 820));
-      /* Los puntos aparecen de norte a sur la primera vez. */
-      const hasta = 9 - giroActual.current.aparece * 19;
-      enPantalla.current = [];
-      let marca = null;
-      for (const [tipo, lista] of grupos) {
-        const lugares = [];
-        for (const [p, xyz] of lista) {
-          if (xyz[1] < hasta) continue;
-          const [u, v] = proyectar(m, xyz);
-          const x = caja.x + u * caja.ancho, y = caja.y + v * caja.alto;
-          lugares.push([x, y]);
-          enPantalla.current.push([x / caja.escala, y / caja.escala, p]);
-          if (p.id === senalado?.id) marca = [x, y, p];
-        }
-        marcar(ctx, tipo, lugares, TIPOS[tipo].r * talla);
-      }
-      rotulo.current.hidden = !marca;
-      if (!marca) return;
-      const [x, y, p] = marca;
-      rodear(ctx, x, y, 9 * talla, 2.5 * caja.escala);
-      marcar(ctx, p.tipo, [[x, y]], 5 * talla);
-      /* El rótulo va a la derecha del punto. Si no cabe en la portada se corre y sube, para no taparlo; si arriba se sale o pisa
-         el texto, va debajo. */
-      const portada = lienzo.current.closest(".portada");
-      const zona = lienzo.current.getBoundingClientRect(), borde = portada.getBoundingClientRect(), texto = portada.querySelector(".portada-texto").getBoundingClientRect();
-      const { offsetWidth: w, offsetHeight: h } = rotulo.current;
-      const derecha = x / caja.escala + 16, tope = borde.right - zona.left - w - 8;
-      const izquierda = Math.max(borde.left - zona.left + 8, Math.min(derecha, tope));
-      const encima = y / caja.escala - h + (derecha > tope ? -14 : 3);
-      const libre = (zona.left + izquierda < texto.right ? texto.bottom : borde.top) - zona.top + 8;
-      const arriba = encima < libre ? y / caja.escala + 16 : encima;
-      rotulo.current.style.transform = `translate(${Math.round(izquierda)}px, ${Math.round(arriba)}px)`;
-    },
-  });
-
-  const decirVista = (cuadro) => {
-    control.current.value = Math.round(cuadro);
-    control.current.setAttribute("aria-valuetext", vistaDe(cuadro));
-  };
-
-  /* Una sola animación para la aparición, el vaivén y la inercia. Descansa cuando la maqueta no se ve o ya está quieta, y en el
-     teléfono el vaivén va a la mitad de cuadros por segundo. */
-  useEffect(() => {
-    if (quieto === null) return;
-    const g = giroActual.current;
-    if (quieto) { g.aparece = 1; ir(g.va); return; }
-    const intervalo = window.innerWidth < 700 ? 30 : 12;
-    let cuadro = 0, visible = false, antes = 0;
-    const seguir = () => { cuadro = visible ? requestAnimationFrame(paso) : 0; };
-    const paso = (ahora) => {
-      if (antes && ahora - antes < (g.desde ? 12 : intervalo)) return seguir();
-      const pasaron = ahora - (antes || ahora), dt = Math.min(50, pasaron);
-      antes = ahora;
-      if (puntos.length) g.aparece = Math.min(1, g.aparece + pasaron / 1500);
-      if (!g.tomado) { g.reloj += dt; g.meta = CENTRO + Math.sin(g.reloj / 5200) * VAIVEN; }
-      g.va += (g.meta - g.va) * Math.min(1, dt / (g.tomado ? 130 : 900));     // al soltarla vuelve despacio a su vaivén
-      const llego = g.tomado && g.aparece === 1 && Math.abs(g.meta - g.va) < 0.01;
-      if (llego) g.va = g.meta;
-      ir(g.va);
-      if (document.activeElement !== control.current) decirVista(g.va);
-      if (llego) cuadro = 0;
-      else seguir();
-    };
-    g.despertar = () => { if (!cuadro) { antes = 0; seguir(); } };
-    const mira = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) g.despertar(); });
-    mira.observe(lienzo.current);
-    return () => { visible = false; g.despertar = () => {}; cancelAnimationFrame(cuadro); mira.disconnect(); };
-  }, [quieto, puntos.length, ir]);
-
-  const girarA = (cuadro) => {
-    const g = giroActual.current;
-    g.tomado = true;
-    setPausa(true);
-    g.meta = Math.min(CUADROS - 1, Math.max(0, cuadro));
-    decirVista(g.meta);
-    if (quieto) { g.va = g.meta; ir(g.va); }
-    else g.despertar();
-  };
-  const pausar = () => {
-    const g = giroActual.current;
-    g.tomado = !pausa;
-    if (pausa) g.reloj = Math.asin(Math.max(-1, Math.min(1, (g.va - CENTRO) / VAIVEN))) * 5200;
-    else g.meta = g.va;
-    setPausa(!pausa);
-    g.despertar();
-  };
-  const masCerca = (e) => {
-    const { left, top } = lienzo.current.getBoundingClientRect();
-    const x = e.clientX - left, y = e.clientY - top;
-    let mejor = null, d = 14;
-    for (const [a, b, p] of enPantalla.current) { const h = Math.hypot(a - x, b - y); if (h < d) { d = h; mejor = p; } }
-    return mejor;
-  };
-  const mover = (e) => {
-    const { desde } = giroActual.current;
-    if (!desde) return void (e.pointerType === "mouse" && setCerca(masCerca(e)));
-    if (Math.abs(e.clientX - desde.x) > 4) desde.arrastra = true;
-    if (desde.arrastra) girarA(desde.cuadro - ((e.clientX - desde.x) / lienzo.current.clientWidth) * CUADROS * 1.4);
-  };
-  const soltar = (e) => {
-    const { desde } = giroActual.current;
-    giroActual.current.desde = null;
-    if (desde && !desde.arrastra) { const p = masCerca(e); if (p) onElegir(p); }
-  };
-
+/* Elegir un departamento de la lista o escribir el nombre de un municipio. El valor de un municipio es su código de cinco dígitos. */
+function Elegir({ cosechas, lugares, valor, onCambio, onAsomar }) {
+  const [texto, setTexto] = useState("");
+  const hallados = useMemo(() => (texto.trim().length > 1 ? buscarMunicipio(lugares, texto, 7).opciones : NINGUNO), [lugares, texto]);
+  const llano = (t) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const suyos = POR_NOMBRE.filter(([, nombre]) => llano(nombre).includes(llano(texto.trim())));
+  const detalleDe = (d) => d && (d.cultivos ? plural(d.cultivos, "cultivo", "cultivos") : "Sin cosechas en la EVA");
+  const opciones = [
+    ...suyos.map(([id, nombre]) => [id, nombre, { detalle: detalleDe(cosechas.find((d) => d.id === id)), grupo: hallados.length ? "Departamentos" : "" }]),
+    ...hallados.map((m) => [m.id, m.municipio, { detalle: m.departamento, grupo: "Municipios" }]),
+  ];
+  const elegido = lugares.find((m) => m.id === valor);
   return (
-    <div className="maqueta" data-pausa={pausa || undefined}>
-      <div className="maqueta-vista">
-        <img src={`${RUTA}/${nombreDeCuadro(Math.round(CENTRO))}`} alt="" width="960" height="960" fetchPriority="high" className="maqueta-base" />
-        <canvas id="maqueta" ref={lienzo} role="img" aria-label={etiqueta}
-          onPointerDown={(e) => { giroActual.current.desde = { x: e.clientX, cuadro: giroActual.current.va }; e.currentTarget.setPointerCapture(e.pointerId); }}
-          onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { giroActual.current.desde = null; }} onPointerLeave={() => setCerca(null)} />
-        <p ref={rotulo} className="rotulo" hidden aria-hidden="true">
-          {senalado && <><strong>{nombreDe(senalado)}</strong> {senalado.detalle}</>}
-        </p>
-      </div>
-      <div className="mandos">
-        {children}
-        <div className="maqueta-giro" role="group" aria-label="Girar la maqueta">
-          <label>
-            Girar
-            <input ref={control} type="range" min="0" max={CUADROS - 1} defaultValue={Math.round(CENTRO)} aria-valuetext={vistaDe(CENTRO)} onChange={(e) => girarA(Number(e.target.value))} />
-          </label>
-          {quieto === false && <button type="button" onClick={pausar}>{pausa ? "Seguir girando" : "Pausar"}</button>}
-          <p>Altura exagerada {EXAGERACION} veces. Las islas van cerca y ampliadas. <Link href="/metodologia#relieve">Cómo se hizo</Link></p>
-        </div>
-      </div>
-    </div>
+    <Selector id="elegir-departamento" clase="grande" etiqueta="Elige un departamento o busca un municipio" oculta guia="Elige un departamento" valor={valor}
+      opciones={elegido && !texto ? [...opciones, [elegido.id, nombreDe(elegido), { grupo: "Municipio elegido" }]] : opciones} onCambio={onCambio} onAsomar={(v) => onAsomar(v.slice(0, 2))}
+      consulta={{ texto, onTexto: setTexto, vacio: "No hay un departamento ni un municipio con ese nombre." }} />
   );
 }
 
-/* Busca un municipio y dice cómo está. Es lo mismo que muestra la maqueta, en palabras. */
-function Buscador({ texto, onTexto, elegido, opciones, total, sequia, pronostico, anio }) {
-  const respuesta = useRef(null), lista = useRef(null);
-  const de = (capa) => elegido && capa.find((p) => p.id === elegido.id);
-  const lluvia = de(sequia), cosecha = de(pronostico);
-  const pendiente = !elegido && texto.trim().length > 1;
-  /* Si hay varios, Entrar lleva a la lista: no se elige uno por la persona. */
-  const buscar = (e) => {
-    e.preventDefault();
-    lista.current?.querySelector("button").focus();
-  };
-  const elegir = (p) => {
-    onTexto(nombreDe(p));
-    respuesta.current.focus();
-  };
+/* El nombre del departamento y, debajo, qué se cosecha en él o cómo está el municipio que se eligió. */
+function Ficha({ codigo, cosechas, hayPronosticos, elegido, anio, onQuitar }) {
+  const nombre = DEPARTAMENTOS[codigo], { datos } = cosechas, d = datos?.departamentos.find((x) => x.id === codigo);
+  const [lluvia, medida, cultivos] = elegido ? estadoDe(elegido, anio) : [];
   return (
-    <form className="buscar-municipio" role="search" onSubmit={buscar}>
-      <label htmlFor="buscar-municipio">Busca tu municipio</label>
-      <input id="buscar-municipio" value={texto} placeholder="Por ejemplo, Saldaña" autoComplete="off" enterKeyHint="search" onChange={(e) => onTexto(e.target.value)} />
-      <p ref={respuesta} role="status" tabIndex={-1}>
+    <>
+      <h1 className="depto-nombre" style={{ "--letras": Math.min(18, nombre.replace(/\P{L}/gu, "").length) }}>{nombre}</h1>
+      <AnimatePresence mode="popLayout" initial={false}>
         {elegido ? (
-          <>
-            <strong>{nombreDe(elegido).replace(/\.$/, "")}.</strong>{" "}
-            {lluvia && `Tiene ${EN_PALABRAS[lluvia.nivel]} (SPI-3 de ${signed(lluvia.spi_3, 2)}). `}
-            {cosecha ? `En ${anio}, ${cosechaDe(cosecha)}. ` : "No tiene pronóstico de cosecha. "}
-            {cosecha && <Link href={`/prediccion?municipio=${cosecha.id}`}>Ver sus pronósticos</Link>}
-          </>
-        ) : !pendiente ? "Escribe al menos dos letras." : total > opciones.length ? `${fmtNum(total, 0)} municipios coinciden. Escribe más letras o elige uno:` : total ? "¿Cuál de estos?" : "No hay un municipio con ese nombre en los datos."}
-      </p>
-      {pendiente && opciones.length > 0 && (
-        <ul ref={lista}>{opciones.map((p) => <li key={p.id}><button type="button" onClick={() => elegir(p)}>{nombreDe(p)}</button></li>)}</ul>
-      )}
-    </form>
+          <motion.div key={elegido.id} className="municipio-elegido" {...CAMBIO}>
+            <p>
+              <strong>{elegido.nombre}</strong> {lluvia} <span className="junto">{medida}</span> {cultivos}{" "}
+              {elegido.cosecha && <Link className="junto" href={`/prediccion?municipio=${elegido.id}`}>Ver sus pronósticos</Link>}
+            </p>
+            <button type="button" onClick={onQuitar} aria-label={`Quitar ${elegido.nombre}`}><Icon.close size={18} /></button>
+          </motion.div>
+        ) : (
+          <motion.div key={codigo} {...CAMBIO}>
+            {!datos ? <Estado consulta={cosechas} cargando="Cargando lo que se cosecha…" fallo="No pudimos cargar lo que se cosecha." /> : d?.cultivos ? (
+              <p>
+                <strong>{fmtNum(d.area_ha, 0)} hectáreas</strong> cosechadas en {datos.anio}, de {plural(d.cultivos, "cultivo", "cultivos")} en {plural(d.municipios, "municipio", "municipios")}.
+              </p>
+            ) : <p>La EVA de {datos.anio} no trae cosechas de {nombre}.</p>}
+            {hayPronosticos && <p><Link href={`/prioridades?departamento=${codigo}`}>Qué revisar primero en {nombre}</Link></p>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -230,57 +106,73 @@ function Leyenda({ tipos, resumen }) {
   );
 }
 
-const SinMapa = ({ consulta, vacio }) => (consulta.datos ? <p>{vacio}</p> : <Estado consulta={consulta} cargando="Cargando los municipios…" fallo="El mapa no está disponible." />);
+const SinMapa = ({ consulta, vacio }) => (consulta.datos ? <p>{vacio}</p> : <Estado consulta={consulta} cargando="Cargando los municipios…" fallo="No pudimos cargar los datos de los municipios." />);
+const contar = (tipos, puntos) => Object.fromEntries(tipos.map(([k]) => [k, puntos.filter((p) => p.tipo === k).length]));
 
-function Sequia({ consulta }) {
-  const datos = consulta.datos?.sequia;
-  const secos = datos && datos.resumen.extrema + datos.resumen.sequia;
+function Sequia({ consulta, puntos, codigo }) {
+  const datos = consulta.datos?.sequia, resumen = contar(NIVELES, puntos), secos = resumen.extrema + resumen.sequia;
   return (
     <>
       <h2>{datos ? `Sequía en ${mesDe(datos.anio, datos.mes)}` : "Sequía por municipio"}</h2>
-      <p>
-        Lluvia de los últimos tres meses frente a la habitual (<Termino id="spi">SPI-3</Termino>, con datos de CHIRPS). Es lluvia observada, no un pronóstico.
-      </p>
-      {!datos ? <SinMapa consulta={consulta} vacio="Todavía no hay datos de lluvia para dibujar el mapa." /> : (
+      {!codigo && <p>Lluvia de los últimos tres meses frente a la habitual <span className="junto">(<Termino id="spi">SPI-3</Termino>,</span> con datos de CHIRPS). Es lluvia observada, no un pronóstico.</p>}
+      {!puntos.length ? <SinMapa consulta={consulta} vacio="Todavía no hay datos de lluvia para dibujar el mapa." /> : (
         <>
-          <Leyenda tipos={NIVELES} resumen={datos.resumen} />
-          <p>
-            <strong>{plural(secos, "municipio", "municipios")} de {fmtNum(datos.resumen.total, 0)}</strong> {secos === 1 ? "está" : "están"} en sequía.
-            {" "}<Link href="/prioridades?lista=sequia">Ver sus cultivos</Link>
-          </p>
+          <Leyenda tipos={NIVELES} resumen={resumen} />
+          {secos ? (
+            <p>
+              <strong>{plural(secos, "municipio", "municipios")} de {fmtNum(puntos.length, 0)}</strong> {secos === 1 ? "está" : "están"} en sequía.
+              {" "}<Link href={`/prioridades?lista=sequia${codigo ? `&departamento=${codigo}` : ""}`}>Ver sus cultivos</Link>
+            </p>
+          ) : <p>Ningún municipio está en sequía.</p>}
         </>
       )}
     </>
   );
 }
 
-function Pronostico({ consulta, puntos, nota }) {
-  const { anio } = consulta.datos ?? {};
-  const resumen = Object.fromEntries(TENDENCIAS.map(([k]) => [k, puntos.filter((p) => p.tipo === k).length]));
+function Pronostico({ consulta, puntos, nota, codigo }) {
+  const { anio } = consulta.datos ?? {}, resumen = contar(TENDENCIAS, puntos);
   return (
     <>
       <h2>Pronóstico de cosecha {anio}</h2>
-      <p>Cultivos que cambiarían más de {CAMBIO_ESTABLE_PCT} % frente al último rendimiento que aceptó el modelo. {nota}</p>
-      {!puntos.length ? <SinMapa consulta={consulta} vacio="Todavía no hay pronósticos cargados para dibujar el mapa." /> : (
+      {!codigo && <p>Cultivos que cambiarían más de {CAMBIO_ESTABLE_PCT} % frente al último rendimiento que aceptó el modelo. {nota}</p>}
+      {!puntos.length ? <SinMapa consulta={consulta} vacio={codigo ? `No hay pronósticos para ${DEPARTAMENTOS[codigo]}.` : "Todavía no hay pronósticos cargados para dibujar el mapa."} /> : (
         <>
           <Leyenda tipos={TENDENCIAS} resumen={resumen} />
-          <p>
-            <strong>En {plural(resumen.baja, "municipio", "municipios")} de {fmtNum(puntos.length, 0)}</strong> bajaría al menos un cultivo.
-            {" "}<Link href="/prioridades">Ver las mayores caídas</Link>
-          </p>
+          {resumen.baja ? (
+            <p>
+              <strong>En {plural(resumen.baja, "municipio", "municipios")} de {fmtNum(puntos.length, 0)}</strong> bajaría al menos un cultivo.
+              {" "}<Link href={`/prioridades${codigo ? `?departamento=${codigo}` : ""}`}>Ver las mayores caídas</Link>
+            </p>
+          ) : <p>Ningún cultivo bajaría más de {CAMBIO_ESTABLE_PCT} %.</p>}
         </>
       )}
     </>
   );
 }
 
-const NINGUNO = [];
+/* Un texto que cambia con el departamento: se va, y vuelve cuando la cámara ya llegó. */
+const Fundido = ({ clave, children }) => <AnimatePresence mode="popLayout" initial={false}><motion.div key={clave} {...SE_FUNDE}>{children}</motion.div></AnimatePresence>;
 
-/* Abre en sequía, que es lo que distingue a un municipio de otro; el cambio esperado del rendimiento está al lado. */
-export default function MapaInicio({ consulta, nota }) {
+/* La portada: Colombia en 3D. Al elegir un departamento la cámara vuela hasta él y a los lados aparece lo que más se cosecha. `children`
+   es el texto que va mientras se ve todo el país. */
+export default function MapaInicio(datos) {
+  const [direccion, setDireccion, alAbrir, leer] = useDireccion(DIRECCION);
+  useEffect(() => { delete document.documentElement.dataset.directo; }, []);       // lo puso layout.js; aquí ya se leyó la dirección
+  return (
+    <>
+      <Portada key={alAbrir} {...datos} direccion={direccion} setDireccion={setDireccion} />
+      <Suspense><AlNavegar hacer={leer} /></Suspense>
+    </>
+  );
+}
+
+function Portada({ consulta, nota, direccion, setDireccion, children }) {
   const [vista, setVista] = useState("sequia");
-  const [tocado, setTocado] = useState(null);
-  const [texto, setTexto] = useState("");
+  const [medida, setMedida] = useState("area");
+  const [pausa, setPausa] = useState(false);
+  const mando = useRef({}), portada = useRef(null), espera = useRef(0), quieto = useQuieto();
+  const consultaCosechas = useConsulta("/api/departamentos"), cosechas = consultaCosechas.datos?.departamentos ?? NINGUNO;
   const { anio, puntos = NINGUNO, sequia } = consulta.datos ?? {};
 
   const capas = useMemo(() => ({
@@ -288,26 +180,111 @@ export default function MapaInicio({ consulta, nota }) {
     pronostico: puntos.map((p) => ({ ...p, tipo: p.bajan ? "baja" : p.suben ? "sube" : "estable", detalle: cosechaDe(p) })),
   }), [sequia, puntos]);
   const lugares = useMemo(() => [...new Map([...capas.pronostico, ...capas.sequia].map((p) => [p.id, p])).values()], [capas]);
-  const busqueda = useMemo(() => buscarMunicipio(lugares, texto), [lugares, texto]);
-  const etiquetas = {
-    sequia: sequia ? `Mapa de Colombia con la lluvia de ${sequia.resumen.total} municipios en ${mesDe(sequia.anio, sequia.mes)}: ${sequia.resumen.extrema} en sequía extrema, ${sequia.resumen.sequia} en sequía moderada o severa, ${sequia.resumen.normal} con lluvia normal y ${sequia.resumen.lluvia} con más lluvia de la habitual` : null,
-    pronostico: puntos.length ? `Mapa de Colombia con ${puntos.length} municipios: en ${capas.pronostico.filter((p) => p.tipo === "baja").length} bajaría al menos un cultivo` : null,
+
+  /* Lo elegido sale de la dirección: un departamento, o un municipio, que trae el suyo. */
+  const pedido = (direccion.municipio ?? direccion.departamento ?? "").slice(0, 2), codigo = DEPARTAMENTOS[pedido] ? pedido : null;
+  const lugar = codigo && lugares.find((p) => p.id === direccion.municipio), municipio = lugar?.id ?? null;
+  const elegido = lugar && { id: municipio, nombre: lugar.municipio.replace(/\.$/, ""), lluvia: capas.sequia.find((p) => p.id === municipio), cosecha: capas.pronostico.find((p) => p.id === municipio) };
+  const donde = DEPARTAMENTOS[codigo] ?? "Colombia", deAqui = (capa) => (codigo ? capa.filter((p) => p.id.startsWith(codigo)) : capa);
+  const cosecha = cosechas.find((d) => d.id === codigo), productos = cosecha ? losPrimeros(cosecha, medida) : NINGUNO, mitad = PRODUCTOS / 2;
+
+  /* `valor` es un departamento, un municipio o "", que es todo el país. De un municipio a otro del mismo departamento no se agrega una
+     entrada al historial. Lo que se eligió se lee arriba: si la página está bajada, sube; y el foco, que puede estar en algo que se va,
+     pasa a la lista. */
+  const ir = (valor) => {
+    if (valor === (municipio ?? codigo ?? "")) return;
+    const suyo = valor.slice(0, 2);
+    setDireccion(valor.length === 5 ? { municipio: valor } : { departamento: valor }, municipio && suyo === codigo ? "replaceState" : "pushState");
+    if (portada.current.contains(document.activeElement)) portada.current.querySelector(".selector-boton").focus({ preventScroll: true });
+    if (portada.current.getBoundingClientRect().top < -24) window.scrollTo({ top: 0, behavior: quieto ? "instant" : "smooth" });
   };
-  /* Lo que se escribe manda: mientras no coincida con un municipio, no se señala ninguno. */
-  const elegido = texto.trim() ? busqueda.elegido : tocado ?? lugares.find((p) => p.id === PILOTO.municipio) ?? null;
-  const enVista = elegido && (capas[vista].find((p) => p.id === elegido.id) ?? null);
-  const tocar = (p) => { setTocado(p); setTexto(""); };
+  /* Escape vuelve del municipio al departamento y de ahí al país. Si hay una lista, el menú o la explicación de un término, los cierra a ellos. */
+  useEffect(() => {
+    if (!codigo) return;
+    const alPulsar = (e) => { if (e.key === "Escape" && portada.current.getBoundingClientRect().bottom > 0 && !document.querySelector("[aria-expanded=true], [role=tooltip]:not([hidden])")) ir(municipio ? codigo : ""); };
+    window.addEventListener("keydown", alPulsar, true);
+    return () => window.removeEventListener("keydown", alPulsar, true);
+  }, [codigo, municipio]);
+  /* Lo que va a verse si la persona elige ese departamento: su relieve con detalle y las fotos de sus productos. */
+  const asomar = (suyo) => {
+    clearTimeout(espera.current);
+    if (navigator.connection?.saveData) return;
+    espera.current = setTimeout(() => {
+      mando.current.adelantar(suyo);
+      const d = cosechas.find((x) => x.id === suyo);
+      for (const p of d ? losPrimeros(d, medida) : []) { const { foto } = cultivoVisual(p.nombre); if (foto) new Image().src = foto; }
+    }, ESPERA_MS);
+  };
+  useEffect(() => () => clearTimeout(espera.current), []);
+
+  const visibles = deAqui(capas[vista]), resumen = contar(vista === "sequia" ? NIVELES : TENDENCIAS, visibles), cuantos = plural(visibles.length, "municipio", "municipios");
+  const etiqueta = !visibles.length ? `Mapa en relieve de ${donde}` : vista === "sequia"
+    ? `Mapa en relieve de ${donde} con la lluvia de ${cuantos} en ${mesDe(sequia.anio, sequia.mes)}: ${resumen.extrema} en sequía extrema, ${resumen.sequia} en sequía moderada o severa, ${resumen.normal} con lluvia normal y ${resumen.lluvia} con más lluvia de la habitual`
+    : `Mapa en relieve de ${donde} con ${cuantos}: en ${resumen.baja} bajaría al menos un cultivo`;
+  const nombres = (d, n) => enLista(losPrimeros(d, "area").slice(0, n).map((p) => p.nombre.split(",")[0]));
+  const rotuloDe = (c) => {
+    const d = cosechas.find((x) => x.id === c);
+    return [DEPARTAMENTOS[c], d && (d.cultivos ? nombres(d, 3) : "Sin cosechas en la EVA")];
+  };
+  const { exageracion, ampliada = 1 } = mapa.departamentos[codigo] ?? mapa, veces = Math.round(exageracion / ampliada);
 
   return (
-    <>
-      <Maqueta puntos={capas[vista]} etiqueta={etiquetas[vista] ?? "Maqueta del relieve de Colombia"} elegido={enVista} onElegir={tocar}>
-        {consulta.datos && <Buscador texto={texto} onTexto={setTexto} elegido={elegido} opciones={busqueda.opciones} total={busqueda.total} sequia={capas.sequia} pronostico={capas.pronostico} anio={anio} />}
-      </Maqueta>
-      <Pestanas className="hero-panel" activa={vista} onCambio={setVista}>
-        <Tabs etiqueta="Qué muestra la maqueta" opciones={VISTAS} />
-        <Panel id="sequia"><Sequia consulta={consulta} /></Panel>
-        <Panel id="pronostico"><Pronostico consulta={consulta} puntos={capas.pronostico} nota={nota} /></Panel>
-      </Pestanas>
-    </>
+    <section ref={portada} className="portada" data-departamento={codigo ?? undefined} data-pausa={pausa || undefined}>
+      <div className="marco">
+        <div className="portada-texto">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div key={donde} {...LLEGA}>
+              {codigo
+                ? <Ficha codigo={codigo} cosechas={consultaCosechas} hayPronosticos={deAqui(capas.pronostico).length > 0} elegido={elegido} anio={anio} onQuitar={() => ir(codigo)} />
+                : children}
+            </motion.div>
+          </AnimatePresence>
+          <motion.div layout="position" className="elegir">
+            <AnimatePresence initial={false}>
+              {codigo && (
+                <motion.button type="button" className="volver-pais" onClick={() => ir("")} initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
+                  <Icon.arrow className="atras" /> Todo el país
+                </motion.button>
+              )}
+            </AnimatePresence>
+            <Elegir cosechas={cosechas} lugares={lugares} valor={municipio ?? codigo} onCambio={ir} onAsomar={asomar} />
+          </motion.div>
+          <p className="solo-lector" role="status">{elegido ? `${elegido.nombre}. ${estadoDe(elegido, anio).filter(Boolean).join(" ")}` : codigo && `${donde}. ${productos.length ? `Lo que más se cosecha: ${nombres(cosecha, PRODUCTOS)}.` : ""}`}</p>
+        </div>
+
+        <Mapa3D mapa={mapa} puntos={capas[vista]} departamento={codigo} municipio={municipio} etiqueta={etiqueta} pausa={pausa} mando={mando}
+          rotuloDe={rotuloDe} onDepartamento={ir} onMunicipio={(p) => ir(p.id)} onAsomar={asomar} />
+
+        {productos.length > 0 && (
+          <>
+            <motion.div key={codigo} className="productos-orden" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.3, duration: 0.5 } }}>
+              <h2>Lo que más se cosecha</h2>
+              <Segmentos etiqueta="Cómo ordenar los productos" valor={medida} opciones={Object.entries(MEDIDAS).map(([k, m]) => [k, m.nombre])} onCambio={setMedida} />
+            </motion.div>
+            {[["izquierda", 0], ["derecha", mitad]].map(([lado, desde]) => (
+              <ProductosDepartamento key={lado} departamento={{ id: codigo, nombre: donde }} medida={medida} productos={productos.slice(desde, desde + mitad)} mayor={productos[0][MEDIDAS[medida].campo]} lado={lado} desde={desde} />
+            ))}
+          </>
+        )}
+
+        <Pestanas className="hero-panel" activa={vista} onCambio={setVista}>
+          <Tabs etiqueta="Qué muestran los puntos del mapa" opciones={VISTAS} />
+          <Panel id="sequia"><Fundido clave={donde}><Sequia consulta={consulta} puntos={deAqui(capas.sequia)} codigo={codigo} /></Fundido></Panel>
+          <Panel id="pronostico"><Fundido clave={donde}><Pronostico consulta={consulta} puntos={deAqui(capas.pronostico)} nota={nota} codigo={codigo} /></Fundido></Panel>
+        </Pestanas>
+
+        <div className="mandos">
+          <div role="group" aria-label="Girar el mapa">
+            <button type="button" onClick={() => mando.current.girar(24)} aria-label="Girar a la izquierda"><Icon.girarIzquierda size={20} /></button>
+            {quieto === false && <button type="button" onClick={() => setPausa(!pausa)} aria-label={pausa ? "Seguir moviendo el mapa" : "Pausar el movimiento"}>{pausa ? <Icon.play size={20} /> : <Icon.pausa size={20} />}</button>}
+            <button type="button" onClick={() => mando.current.girar(-24)} aria-label="Girar a la derecha"><Icon.girarDerecha size={20} /></button>
+          </div>
+          <Fundido clave={donde}><p>
+            {!codigo ? <span className="solo-3d">Toca un departamento para verlo de cerca. </span> : cosecha && `Producción: EVA ${consultaCosechas.datos.anio}, de la UPRA. `}
+            Altura exagerada {veces} {veces === 1 ? "vez" : "veces"}. <Link href="/metodologia#relieve">Cómo se hizo</Link>
+          </p></Fundido>
+        </div>
+      </div>
+    </section>
   );
 }

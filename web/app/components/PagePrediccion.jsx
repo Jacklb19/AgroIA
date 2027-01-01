@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import ConfidenceBar from "./charts/ConfidenceBar";
+import { BarraCentro, Cifra, Rango } from "./Barra";
 import ForecastReview from "./ForecastReview";
 import SerieChart from "./charts/SerieChart";
 import TourOverlay from "./TourOverlay";
@@ -9,10 +9,12 @@ import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
 import { NO_USADA, cifraDescartada, numero, plural, porQueAnio, sinPronostico, supuestosEscenarios } from "./lecturas";
+import Selector from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
 import { AvisoEnlace, Estado, Fallo, Cabeza, RiskBadge } from "./ui";
 import useConsulta from "./useConsulta";
+import { cultivoVisual } from "@/lib/cultivos";
 import { fmtNum, signed, tHa } from "@/lib/format";
 import { labelFeature } from "@/lib/labels";
 import { CAMBIO_ESTABLE_PCT } from "@/lib/modelo";
@@ -39,7 +41,7 @@ const VARIAB_RIESGO = { BAJO: "bajo", MEDIO: "medio", ALTO: "alto" };
 /* ── Resultado ───────────────────────────────────────────────────────── */
 function ResultPanel({ r, modelo }) {
   const v = r.variabilidad ? VARIAB[r.variabilidad.nivel] : null;
-  const cultivo = r.cultivo.nombre.toLowerCase();
+  const cultivo = r.cultivo.nombre.toLowerCase(), { foto } = cultivoVisual(r.cultivo.nombre);
   const { referencia_t_ha: referencia, referencia_anio: anioReferencia } = r.prioridad_revision ?? {};
   const cambio = referencia > 0 ? (r.yhat / referencia - 1) * 100 : null;
   const descartada = cifraDescartada(r.ultimo_real, anioReferencia);
@@ -52,6 +54,7 @@ function ResultPanel({ r, modelo }) {
   return (
     <div className="result-filled fade-in">
       <div className="result-head">
+        {foto && <img src={foto} alt="" width="88" height="88" />}
         <div>
           <h2>{r.cultivo.nombre}</h2>
           <div className="sub">{r.municipio.nombre}, {r.municipio.departamento} · cosecha {r.anio}</div>
@@ -61,12 +64,13 @@ function ResultPanel({ r, modelo }) {
 
       <div className="result-main">
         <div>
-          <div className="result-num">{tHa(r.yhat)}<small><Termino id="t_ha">t/ha</Termino></small></div>
+          <div className="result-num"><Cifra valor={r.yhat} formato={tHa} /><small><Termino id="t_ha">t/ha</Termino></small></div>
           <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El Niño ni La Niña</div>
         </div>
         <div className="ci-block">
           <div className="ci-title"><Termino id="rango" /></div>
-          <ConfidenceBar low={r.low} mid={r.yhat} high={r.high} vmin={Math.max(0, r.low * 0.8)} vmax={r.high * 1.08} />
+          <Rango low={r.low} mid={r.yhat} high={r.high} formato={tHa} />
+          <p className="solo-lector">Entre {tHa(r.low)} y {tHa(r.high)} t/ha.</p>
         </div>
       </div>
 
@@ -158,7 +162,6 @@ function ShapPanel({ shap }) {
       </p>
       {shap.map((s, i) => {
         const val = Number(s.shap || 0);
-        const pct = (Math.abs(val) / maxAbs) * 100;
         const up = val >= 0;
         return (
           <div key={i} className="shap-row">
@@ -168,10 +171,7 @@ function ShapPanel({ shap }) {
                 ? <span>Casi no lo cambia</span>
                 : <span className={up ? "pos" : "neg"}>{up ? "Sube" : "Baja"} {fmtNum(Math.abs(val), 2)} t/ha</span>}
             </div>
-            <div className="diverge-track">
-              <span className={up ? "pos" : "neg"} style={up ? { left: "50%", width: `${pct / 2}%` } : { left: `${50 - pct / 2}%`, width: `${pct / 2}%` }} />
-              <i />
-            </div>
+            <BarraCentro parte={val / maxAbs} color={up ? "var(--hoja)" : "var(--riesgo)"} turno={i} />
           </div>
         );
       })}
@@ -400,19 +400,12 @@ export default function PagePrediccion() {
               <div className="form-row" ref={tourRefs.muni}>
                 <div className="form-row cols2" style={{ marginBottom: 0 }}>
                   <div className="field">
-                    <label htmlFor="f-depto">Departamento</label>
-                    <select id="f-depto" value={muni?.departamento ?? ""} disabled={!muni}
-                      onChange={(e) => elegir({ municipio: municipios.find((m) => m.departamento === e.target.value).id })}>
-                      {!muni && <option value="">{lista.error ? "No disponible" : lista.datos ? "Sin municipios" : "Cargando…"}</option>}
-                      {deptos.map((d) => <option key={d}>{d}</option>)}
-                    </select>
+                    <Selector id="f-depto" etiqueta="Departamento" guia={lista.error ? "No disponible" : lista.datos ? "Sin municipios" : "Cargando…"} valor={muni?.departamento} disabled={!muni}
+                      opciones={deptos.map((d) => [d, d])} onCambio={(d) => elegir({ municipio: municipios.find((m) => m.departamento === d).id })} />
                   </div>
                   <div className="field">
-                    <label htmlFor="f-muni">Municipio</label>
-                    <select id="f-muni" value={muni?.id ?? ""} disabled={!muni} onChange={(e) => elegir({ municipio: e.target.value })}>
-                      {!muni && <option value="">—</option>}
-                      {municipios.filter((m) => m.departamento === muni.departamento).map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                    </select>
+                    <Selector id="f-muni" etiqueta="Municipio" guia="—" valor={muni?.id} disabled={!muni} onCambio={(id) => elegir({ municipio: id })}
+                      opciones={municipios.filter((m) => m.departamento === muni?.departamento).map((m) => [m.id, m.nombre])} />
                   </div>
                 </div>
                 {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
@@ -421,11 +414,8 @@ export default function PagePrediccion() {
 
               <div className="form-row" ref={tourRefs.cultivo}>
                 <div className="field">
-                  <label htmlFor="f-cultivo">Cultivo</label>
-                  <select id="f-cultivo" value={cultivo ? String(cultivo.id) : ""} disabled={!cultivo} onChange={(e) => elegir({ cultivo: e.target.value })}>
-                    {!cultivo && <option value="">{!muni || catalogo.error ? "—" : catalogo.datos ? "Sin cultivos con datos" : "Cargando cultivos…"}</option>}
-                    {cultivos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                  </select>
+                  <Selector id="f-cultivo" etiqueta="Cultivo" guia={!muni || catalogo.error ? "—" : catalogo.datos ? "Sin cultivos con datos" : "Cargando cultivos…"} valor={cultivo?.id} disabled={!cultivo}
+                    opciones={cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).foto }])} onCambio={(id) => elegir({ cultivo: id })} />
                   {cultivo && <p className="field-hint">{plural(cultivos.length, "cultivo", "cultivos")} con pronóstico en {muni.nombre}.</p>}
                   {catalogo.error && <Fallo reintentar={catalogo.reintentar}>No pudimos cargar los cultivos. {catalogo.error}</Fallo>}
                 </div>
@@ -433,11 +423,7 @@ export default function PagePrediccion() {
 
               <div className="form-row" ref={tourRefs.anio}>
                 <div className="field">
-                  <label htmlFor="f-anio">¿Qué año quieres consultar?</label>
-                  <select id="f-anio" value={anio ?? ""} disabled={!anio} onChange={(e) => elegir({ anio: e.target.value })}>
-                    {!anio && <option value="">—</option>}
-                    {anios.map((a) => <option key={a} value={a}>{a}</option>)}
-                  </select>
+                  <Selector id="f-anio" etiqueta="¿Qué año quieres consultar?" guia="—" valor={anio} disabled={!anio} opciones={anios.map((a) => [a, a])} onCambio={(a) => elegir({ anio: a })} />
                   {porQueAnio(modelo.datos) && <p className="field-hint">{porQueAnio(modelo.datos)}</p>}
                 </div>
               </div>

@@ -1,4 +1,5 @@
 "use client";
+import { motion } from "motion/react";
 import { lecturaLluvia } from "../lecturas";
 import { Source, TablaDatos } from "../ui";
 import { fmtNum, signed } from "@/lib/format";
@@ -24,7 +25,7 @@ export default function LluviaEnso() {
       </figcaption>
       <div role="img" aria-label={regiones.map((r) => `${r.region}: ${FASES.map(([k, nombre]) => `${pct(r[`${k}_pct`])} con ${nombre}`).join(" y ")}`).join("; ")}>
         <div className="lluvia-escala"><span>Menos lluvia</span><span>Normal</span><span>Más lluvia</span></div>
-        {regiones.map((r) => (
+        {regiones.map((r, i) => (
           <div key={r.region} className="lluvia-fila">
             <div className="lluvia-region">{r.region}{r.valor_p >= SIN_CONCLUIR && <small>No concluyente</small>}</div>
             <div className="lluvia-eje">
@@ -33,7 +34,7 @@ export default function LluviaEnso() {
                 return (
                   <div key={k} className={`lluvia-barra ${v < 0 ? "menos" : "mas"}`} style={{ "--parte": Math.abs(v) / tope }}
                     title={`${r.region} con ${nombre}: ${pct(v)} frente a lo normal, en ${meses[k]} meses`}>
-                    <i className={k} /><span>{pct(v)}</span>
+                    <motion.i className={k} initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, amount: 0.4 }} transition={{ type: "spring", stiffness: 70, damping: 16, delay: i * 0.09 }} /><span>{pct(v)}</span>
                   </div>
                 );
               })}

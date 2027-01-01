@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "./icons";
 import { diaCorto, fechaDe, numero } from "./lecturas";
+import { fotoDeProducto } from "@/lib/cultivos";
 import { cop } from "@/lib/format";
 
 /* Piezas comunes de las páginas de precios. */
@@ -31,6 +32,9 @@ export function EnlaceSerie({ producto, mercado, children = producto.nombre }) {
   if (producto.id == null || mercado.id == null) return children;
   return <Link href={rutaSerie(producto.id, mercado.id)} className="enlace-serie">{children}</Link>;
 }
+
+/* La foto de un producto, al lado de su nombre. */
+export const FotoProducto = ({ producto, lado = 40 }) => <img className="foto-producto" src={fotoDeProducto(producto.nombre)} alt="" width={lado} height={lado} loading="lazy" />;
 
 /* Cuánto cambió un precio. Subir no es bueno ni malo, depende de si se compra o se vende: por eso no lleva color. */
 export function Cambio({ cambio, conFecha = false }) {

@@ -138,6 +138,7 @@ async function conBaseDisponible() {
     afirmar(valida(await pedir(ruta, opciones)), "respuesta con una forma inesperada");
   });
   await forma("/api/resumen", (d) => d.municipios > 0 && d.combinaciones > 0);
+  await forma("/api/departamentos", (d) => d.departamentos.every((x) => /^\d{2}$/.test(x.id)) && d.departamentos.some((x) => x.principales.length));
   await forma(`/api/comparativo?muni=${MUNICIPIO}&cultivo=${idCultivo}&anio=${anio}`, (d) => d.filas.some((f) => f.actual));
   await forma(`/api/cultivo?id=${idCultivo}&anio=${anio}`, (d) => d.serie.some((s) => s.real != null) && d.serie.some((s) => s.pronostico != null));
   await forma(`/api/mapa?anio=${anio}`, (d) => d.puntos.length > 0 && d.resumen.total === d.puntos.length

@@ -40,6 +40,8 @@ code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background
 .pos { color: var(--bien); }
 .neg { color: var(--riesgo); }
 .junto { white-space: nowrap; }
+.icono { flex-shrink: 0; }
+.icono-tono { fill: var(--tono-icono, currentColor); opacity: 0.24; }
 
 /* Accesibilidad */
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -56,7 +58,7 @@ code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background
 }
 
 /* Movimiento */
-.fade-in { animation: entra var(--tiempo-2) var(--curva) both; }
+:is(.fade-in, .pagina.entra) { animation: entra var(--tiempo-2) var(--curva) both; }
 :where(.result-card:not(:has(.result-filled)), .chat-main, .model-grid .table-scroll) { box-shadow: var(--sombra-1); }
 /* Las tarjetas suben un poco al pasar el cursor. La franja de abajo también cuenta como tarjeta: si no, al subir dejaría de
    estar bajo el cursor y temblaría. */
@@ -66,7 +68,10 @@ code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background
   :where(.card, .ficha, .prior-fila, .form-card, .result-filled, .metric-tile, .limit-item, .chat-sidebar-card, .future-card, .transp-card, .dev-details, .muestrario li):hover::after { content: ""; position: absolute; inset: 100% 0 auto; height: calc(-1 * var(--alza)); }
 }
 @keyframes deriva { to { transform: translate3d(-4%, 3%, 0) scale(1.08); } }
+@keyframes cae    { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @keyframes entra  { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes descubre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes flota  { to { translate: 0 10px; } }
 @keyframes blink  { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); } 40% { opacity: 1; transform: scale(1); } }
 @keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes spin   { to { transform: rotate(360deg); } }

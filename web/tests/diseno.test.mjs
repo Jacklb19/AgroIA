@@ -29,11 +29,12 @@ test("cada propiedad tiene un nombre único y dice para qué se usa", () => {
 });
 
 test("letra, espacio, redondeo y tiempos salen solo de propiedades.css", () => {
-  /* Lo relativo a la letra (em) y lo fluido (clamp, vw, svh) sí puede ir en cada hoja; hasta 3 px son ajustes ópticos. */
+  /* Lo relativo a la letra (em) y lo fluido (clamp, vw, svh) sí puede ir en cada hoja; hasta 3 px son ajustes ópticos.
+     Un tamaño de letra puede achicarse para que quepa un nombre largo, pero parte de uno de la escala: min(var(--letra-…), …). */
   const suelto = (v) => [...v.matchAll(/(?<![\w.-])(\d*\.?\d+)px/g)].some(([, n]) => +n > 3);
   const fallas = declaraciones.filter(({ prop, valor }) => {
-    if (/^(font-size|font-weight|line-height|letter-spacing|z-index)$/.test(prop)) return !/^(var\(--[\w-]+\)|inherit|normal)( !important)?$/.test(valor);
-    if (/^(margin|padding|gap|row-gap|column-gap|border-radius)(-|$)/.test(prop)) return suelto(valor.replace(/clamp\([^)]*\)|calc\([^)]*\)/g, ""));
+    if (/^(font-size|font-weight|line-height|letter-spacing|z-index)$/.test(prop)) return !/^(var\(--[\w-]+\)|min\(var\(--letra-[\w-]+\), [^;]*\)|inherit|normal|auto)( !important)?$/.test(valor) || suelto(valor);
+    if (/^(margin|padding|gap|row-gap|column-gap|border-radius)(-|$)/.test(prop)) return suelto(valor.replace(/(clamp|calc)\(([^()]|\([^()]*\))*\)/g, ""));
     if (prop === "transition") return /(?<![\w-])\d*\.?\d+m?s/.test(valor);
     return false;
   });
@@ -42,9 +43,9 @@ test("letra, espacio, redondeo y tiempos salen solo de propiedades.css", () => {
 
 test("ningún color va suelto en las hojas ni en los componentes", () => {
   const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|(?<![\w-])(?:white|black)(?![\w-])/i;
-  /* #000 en una máscara no es un color: marca lo que se ve. Los puntos de la maqueta se dibujan en un lienzo, que no lee propiedades. */
+  /* #000 en una máscara no es un color: marca lo que se ve. Lo que se dibuja en un lienzo no lee propiedades, y el color de cada cultivo sale de su foto. */
   const enCss = declaraciones.filter((d) => !/mask/.test(d.prop) && COLOR.test(d.valor)).map((d) => `${d.donde} ${d.valor}`);
-  const LIENZOS = ["lib/maqueta.js", "app/components/secuencia.js"];
+  const LIENZOS = ["lib/maqueta.js", "lib/coloresCultivos.js", "app/components/secuencia.js", "app/components/escena3d.js"];
   const enJsx = codigo.filter(([f]) => !LIENZOS.includes(f)).flatMap(([f, t]) => [...t.matchAll(/["'](#[0-9a-f]{3,8}|white|black|rgba?\([^"']*)["']/gi)].map((m) => `${f} ${m[1]}`));
   assert.deepEqual([enCss, enJsx], [[], []]);
 });
@@ -53,7 +54,8 @@ test("toda propiedad que se usa existe y toda la que existe se usa", () => {
   const todo = [...hojas, ...codigo, ["propiedades", sinComentarios(css)]], usadas = new Set(todo.flatMap(([, t]) => [...t.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1])));
   const definidas = new Set([...todo.flatMap(([, t]) => [...t.matchAll(/["']?(--[\w-]+)["']?:/g)].map((m) => m[1])), "--letra-archivo", "--letra-manuale"]);
   const radix = ESCALAS.flatMap((c) => [...leer(`node_modules/@radix-ui/colors/${c}.css`).matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
-  assert.deepEqual([...usadas].filter((v) => !definidas.has(v) && !radix.includes(v)), [], "se usan y no existen");
+  const BASE_UI = ["--anchor-width", "--available-width", "--available-height", "--transform-origin"];      // las pone en cada lista desplegable
+  assert.deepEqual([...usadas].filter((v) => !definidas.has(v) && ![...radix, ...BASE_UI].includes(v)), [], "se usan y no existen");
   assert.deepEqual(propiedades.map((p) => p.nombre).filter((n) => !usadas.has(n)), [], "existen y no se usan");
 });
 
@@ -71,6 +73,7 @@ test("todo texto contrasta con el fondo donde va", () => {
     ...["bien", "atencion", "riesgo", "aviso"].flatMap((t) => [[t, `${t}-fondo`, 4.5], ["tinta", `${t}-fondo`, 4.5]]),
     ...["campo", "campo-hondo", "campo-claro", "hoja"].map((s) => ["claro", s, 4.5]), ["tinta", "naranja", 4.5], ["tinta", "naranja-claro", 4.5],
     ["tinta", "rocio", 4.5], ["tinta-suave", "rocio", 4.5], ["hoja", "rocio", 4.5], ["tinta", "durazno", 4.5], ["tinta-suave", "durazno", 4.5],
+    ...["maiz", "agua", "cafe", "cacao"].flatMap((t) => [[`${t}-hondo`, `${t}-claro`, 4.5], ["tinta", `${t}-claro`, 4.5], ["tinta-suave", `${t}-claro`, 4.5], [`${t}-hondo`, "tarjeta", 4.5]]),
     ["contorno", "tarjeta", 3], ["hoja", "pista", 3], ["atencion-viva", "tarjeta", 3], ["aviso-vivo", "tarjeta", 3],
   ];
   assert.deepEqual(pares.filter(([a, b, min]) => contraste(a, b) < min).map(([a, b]) => `${a} sobre ${b}: ${contraste(a, b).toFixed(2)}`), []);

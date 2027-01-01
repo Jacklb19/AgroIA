@@ -1,5 +1,5 @@
-/* La maqueta 3D del relieve: sus cuadros se dibujan en Blender (arte/relieve) y aquí se calcula dónde cae cada municipio
-   en cada cuadro, para pintar encima el último dato. */
+/* Los puntos del mapa, el buscador de municipios y el vuelo de Inicio. Los cuadros del vuelo se dibujan en Blender
+   (arte/relieve/maqueta.py) y aquí se calcula dónde cae cada municipio en cada uno, para pintar encima el último dato. */
 
 /* Color y forma de cada tipo de punto. La leyenda usa los mismos. */
 export const TIPOS = {

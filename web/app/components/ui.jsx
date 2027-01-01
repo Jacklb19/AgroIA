@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Icon } from "./icons";
+import Selector from "./Selector";
 
 /* Encabezado de sección: título y bajada. */
 export function SectionHead({ title, children }) {
@@ -17,12 +18,13 @@ export function Foto({ foto, ancho = "50vw", alt = "", ...resto }) {
   );
 }
 
-/* Cabeza de una página, con su único h1. `foto` es una de `public/fotos` y `volver`, el enlace a la lista de donde se viene:
+/* Cabeza de una página, con su único h1. `foto` es una de `public/fotos`; `objeto`, la dirección de una figura recortada, y `volver`, el enlace a la lista de donde se viene:
    [dirección, texto]. Va siempre primero en la página, porque el menú es transparente encima de ella. */
-export function Cabeza({ title, foto, volver, children }) {
+export function Cabeza({ title, foto, objeto, volver, children }) {
   return (
     <div className="section-head cabeza">
       {foto && <Foto foto={foto} ancho="40vw" />}
+      {objeto && <img className="cabeza-objeto" src={objeto} alt="" width="360" height="360" />}
       <div>
         {volver && <Link href={volver[0]} className="link-arrow small volver"><Icon.arrow className="atras" /> {volver[1]}</Link>}
         <h1>{title}</h1>
@@ -69,17 +71,7 @@ export function AvisoEnlace({ children }) {
 }
 
 /* Lista desplegable de un filtro. Un valor que no está entre las opciones se ve como «todos». */
-export function Filtro({ id, etiqueta, todos, valor, opciones, onCambio }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{etiqueta}</label>
-      <select id={id} value={opciones.some(([v]) => String(v) === valor) ? valor : ""} onChange={(e) => onCambio(e.target.value)}>
-        <option value="">{todos}</option>
-        {opciones.map(([v, nombre]) => <option key={v} value={v}>{nombre}</option>)}
-      </select>
-    </div>
-  );
-}
+export const Filtro = (props) => <div className="field"><Selector {...props} /></div>;
 
 /* Enlace que descarga una tabla en CSV, con el mismo filtro que se ve. */
 export function Descarga({ href, children = "Descargar para Excel (CSV)" }) {

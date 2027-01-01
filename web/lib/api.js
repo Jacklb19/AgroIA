@@ -3,8 +3,9 @@ import { idPeticion, log } from "./log.js";
 
 /* Rutas del piloto: cada respuesta sale de la base en ese momento. */
 export const SIN_CACHE = "no-store";
-/* Agregados nacionales: la red de distribución puede reutilizarlos cinco minutos. Los errores nunca se guardan. */
-export const CACHE_5_MIN = "public, s-maxage=300, stale-while-revalidate=600";
+/* Agregados nacionales: la red de distribución puede reutilizarlos cinco minutos. Con la copia incrustada (DB_COPIA) los datos no
+   cambian hasta que se publica otra vez, y valen un día. Los errores nunca se guardan. */
+export const CACHE_5_MIN = process.env.DB_COPIA ? "public, s-maxage=86400, stale-while-revalidate=604800" : "public, s-maxage=300, stale-while-revalidate=600";
 
 export const ANIO_MIN = 2000;
 export const ANIO_MAX = 2100;

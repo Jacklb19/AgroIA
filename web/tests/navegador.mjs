@@ -14,14 +14,15 @@ export const EJECUTABLE = [
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
 ].find((ruta) => ruta && existsSync(ruta));
 
-const TECLAS = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowRight: 39 };
+const TECLAS = { Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
-export async function abrirNavegador() {
+/* Sin `con3d` el navegador no dibuja en 3D, como en un equipo que no puede: las pruebas van más rápido y el mapa muestra su imagen. */
+export async function abrirNavegador({ con3d = false } = {}) {
   const perfil = mkdtempSync(path.join(tmpdir(), "alpa-navegador-"));
   const proceso = spawn(EJECUTABLE, [
     "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${perfil}`, "--no-first-run",
-    "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
+    "--no-default-browser-check", "--hide-scrollbars", ...(con3d ? ["--enable-unsafe-swiftshader"] : ["--disable-gpu", "--disable-3d-apis"]),
     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",     // nada sale a internet, tampoco desde un marco incrustado
     ...(process.env.CI ? ["--no-sandbox"] : []),      // el contenedor de CI ya está aislado y solo abre esta web
     "about:blank",
@@ -102,11 +103,20 @@ export async function abrirNavegador() {
       await esperar(100);
       const limite = Date.now() + 45_000;
       const activa = () => !cargada || enVuelo.size > 0 || Date.now() - ultimaActividad < 500;
+      /* Las cifras cuentan hasta su valor: se espera a que el texto deje de cambiar. */
+      const sinCambios = () => evaluar(async () => {
+        const leer = () => document.querySelector("main")?.textContent;
+        for (let i = 0, iguales = 0, antes = leer(); i < 40 && iguales < 2; i++) {
+          await new Promise((listo) => setTimeout(listo, 80));
+          iguales = antes === (antes = leer()) ? iguales + 1 : 0;
+        }
+      }).catch(() => {});
       const sinTrabajo = () => evaluar(() => new Promise((listo) => requestIdleCallback(() => listo(), { timeout: 5000 }))).catch(() => {});
       while (activa() || (await sinTrabajo(), activa())) {
         if (Date.now() > limite) throw new Error(`La página no terminó de cargar. Peticiones abiertas: ${[...enVuelo.values()].join(", ") || "ninguna"}`);
         await esperar(50);
       }
+      await sinCambios();
     }
 
     /* Ejecuta una función en la página y devuelve su resultado. */

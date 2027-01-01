@@ -78,7 +78,7 @@ function Serie({ insumo, departamento }) {
   const cuantos = plural(departamentos.length, "departamento", "departamentos");
   return (
     <>
-      <Cabeza title={nombre} volver={VOLVER}>
+      <Cabeza objeto="/objetos/insumos.webp" title={nombre} volver={VOLVER}>
         Precio promedio{presentacion && <> al por menor de la presentación de <strong>{presentacion}</strong></>}, en pesos, según lo que se reporta en cada departamento.
       </Cabeza>
 

@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { anioDe, divipola, entero, fechaIso, leerJson, opcion, redondear, ruta } from "../lib/api.js";
 import { motivoDeLimite } from "../lib/asistente/limite.js";
 import { fueraDeTema } from "../lib/asistente/prompt.js";
 import { aCsv } from "../lib/csv.js";
+import { cultivoVisual, fotoDeProducto } from "../lib/cultivos.js";
 import { opcionesTls } from "../lib/db.js";
+import { DEPARTAMENTOS } from "../lib/departamentos.js";
 import { estadoDe, hastaDe } from "../lib/estado.js";
 import { ErrorBD, ErrorEntrada } from "../lib/errores.js";
 import { evidenciaDe, prioridadDe } from "../lib/evidencia.js";
 import { lluviaRegional } from "../lib/lluvia.js";
+import { alturaEn, camino, corteDe, encuadrar, leerPieza, proyector } from "../lib/mapa3d.js";
 import { TIPOS, ajusteEntre, avanceDe, buscarMunicipio, camaraEn, nombreDe, masCercano, ordenDeCarga, proyectar, ubicar } from "../lib/maqueta.js";
 import { titulo, variabilidad } from "../lib/modelo.js";
 import { actualizacion, diasHabiles, sinTildes } from "../lib/precios.js";
@@ -200,28 +204,98 @@ test("fueraDeTema bloquea lo evidente sin tocar preguntas del agro", () => {
 });
 
 const toma = (nombre) => JSON.parse(readFileSync(new URL(`../public/relieve/${nombre}.json`, import.meta.url), "utf8"));
-/* Los extremos del país y las islas: si estos caben en la imagen, caben todos. */
-const EXTREMOS = [["Uribia", "44847", -72.27, 11.71], ["Leticia", "91001", -69.94, -4.2], ["Tumaco", "52835", -78.81, 1.8], ["Inírida", "94001", -67.92, 3.87],
-  ["Puerto Carreño", "99001", -67.49, 6.19], ["San Andrés", "88001", -81.7, 12.58], ["Providencia", "88564", -81.37, 13.35]].map(([municipio, id, lon, lat]) => ({ municipio, id, lon, lat }));
 
-test("todos los municipios caen dentro de la maqueta desde cualquier ángulo, también las islas", () => {
-  const giro = toma("giro");
-  for (const [i, m] of giro.m.entries()) for (const p of EXTREMOS) {
-    const [u, v] = proyectar(m, ubicar(p, giro));
-    assert.ok(u > 0 && u < 1 && v > 0 && v < 1, `${p.municipio} en el cuadro ${i}: ${u}, ${v}`);
-  }
+test("el vuelo de Inicio termina en El Espinal y cada municipio lleva la altitud de su propio lugar", () => {
   for (const nombre of ["vuelo", "vuelo-alto"]) {
     const { m, ...resto } = toma(nombre), espinal = ubicar({ id: "73268", lon: -74.88, lat: 4.15 }, { m, ...resto });
     const [u, v] = proyectar(m.at(-1), espinal);
     assert.ok(Math.abs(u - 0.5) < 0.2 && Math.abs(v - 0.5) < 0.25, `${nombre} termina en El Espinal: ${u}, ${v}`);
   }
-});
-
-test("cada municipio lleva la altitud de su propio lugar", () => {
-  const { alturas } = toma("giro");
+  const { alturas } = toma("vuelo");
   for (const [municipio, id, de, a] of [["Ciénaga", "47189", 0, 60], ["Bogotá", "11001", 2500, 2650], ["El Espinal", "73268", 280, 360], ["Leticia", "91001", 60, 130]]) {
     assert.ok(alturas[id] >= de && alturas[id] <= a, `${municipio}: ${alturas[id]} m`);
   }
+});
+
+/* ── El mapa 3D: las piezas las escribe arte/relieve/mapa3d.py y las lee lib/mapa3d.js ── */
+const archivo = (nombre) => readFileSync(new URL(`../public/mapa3d/${nombre}`, import.meta.url));
+const MAPA = JSON.parse(archivo("mapa.json")), DEPTOS = Object.entries(MAPA.departamentos);
+const CERCA = Object.fromEntries(DEPTOS.map(([id, d]) => [id, leerPieza(gunzipSync(archivo(`${id}.bin`)), d.cerca, d.caja, MAPA)]));
+
+/* Que una pieza esté bien hecha: triángulos que miran hacia arriba, sin huecos, y bordes que la rodean. Devuelve su superficie en grados
+   cuadrados. Las posiciones se guardan redondeadas, y un triángulo muy delgado puede quedar volteado por menos de una millonésima de `lado`². */
+function revisarPieza({ puntos, triangulos, bordes }, lado, donde) {
+  const lados = new Map();
+  let superficie = 0;
+  for (let i = 0; i < triangulos.length; i += 3) {
+    const [a, b, c] = triangulos.slice(i, i + 3), [ax, ay, bx, by, cx, cy] = [a, b, c].flatMap((p) => [puntos[p * 3], puntos[p * 3 + 1]]);
+    const giro = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    assert.ok(giro > -1e-6 * lado * lado, `${donde}: un triángulo mira hacia abajo (${giro})`);
+    superficie += giro / 2;
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) lados.set(`${p} ${q}`, 1);
+  }
+  const sueltos = new Set([...lados.keys()].filter((l) => !lados.has(l.split(" ").reverse().join(" "))));
+  for (const borde of bordes) borde.forEach((p, i) => assert.ok(sueltos.delete(`${p} ${borde[(i + 1) % borde.length]}`), `${donde}: un borde no sigue la pieza`));
+  assert.equal(sueltos.size, 0, `${donde}: a la pieza le falta borde`);
+  return superficie;
+}
+
+test("el mapa tiene los 33 departamentos, cada uno con su pieza entera de lejos y de cerca", () => {
+  assert.equal(DEPTOS.length, 33);
+  assert.deepEqual(DEPTOS.map(([id]) => id).sort(), Object.keys(DEPARTAMENTOS).sort());
+  const pais = gunzipSync(archivo("pais.bin"));
+  for (const [id, d] of DEPTOS) {
+    const lejos = revisarPieza(leerPieza(pais, d.pais, MAPA.caja, MAPA), 17, `${id} de lejos`), cerca = revisarPieza(CERCA[id], d.lado, `${id} de cerca`);
+    assert.ok(Math.abs(lejos / cerca - 1) < (id === "88" ? 0.25 : 0.04), `${id}: ${lejos.toFixed(3)} y ${cerca.toFixed(3)} grados cuadrados`);
+    assert.ok(archivo(`${id}.webp`).length > 2000, `${id} tiene su imagen`);
+  }
+});
+
+test("de cerca, cada lugar queda a su altura real", () => {
+  for (const [lugar, id, lon, lat, de, a] of [["El Espinal", "73", -74.88, 4.15, 290, 360], ["Nevado del Tolima", "73", -75.33, 4.66, 4300, 5300], ["Bogotá", "11", -74.08, 4.65, 2520, 2640],
+    ["Leticia", "91", -69.94, -4.15, 60, 130], ["Barranquilla", "08", -74.8, 10.97, 0, 80], ["Armenia", "63", -75.68, 4.53, 1350, 1600], ["Sierra Nevada", "47", -73.69, 10.83, 4300, 5800]]) {
+    const z = alturaEn(CERCA[id].puntos, lon - MAPA.lon0, lat - MAPA.lat0);
+    assert.ok(z >= de && z <= a, `${lugar}: ${Math.round(z)} m`);
+  }
+});
+
+test("el corte de tierra baja desde cada borde, hacia afuera", () => {
+  const pieza = { puntos: new Float32Array([0, 0, 5, 2, 0, 6, 2, 2, 7, 0, 2, 8]), bordes: [[0, 1, 2, 3]] };
+  const { posicion, senal, triangulos } = corteDe(pieza);
+  assert.equal(triangulos.length, 4 * 6, "dos triángulos por lado");
+  for (let i = 0; i < senal.length / 4; i++) {
+    const [x, y] = posicion.slice(i * 3), [abajo, , nx, ny] = senal.slice(i * 4);
+    assert.equal(abajo, i % 2);
+    assert.ok(nx * (x - 1) + ny * (y - 1) > 0.9, "mira hacia afuera");
+  }
+});
+
+test("la cámara encuadra el país y cada departamento dentro de su hueco, en cualquier pantalla", () => {
+  for (const [lienzo, hueco] of [[{ ancho: 1440, alto: 900 }, { x: 640, y: 120, ancho: 640, alto: 700 }], [{ ancho: 390, alto: 844 }, { x: 20, y: 260, ancho: 350, alto: 380 }]]) {
+    for (const [id, d] of DEPTOS) {
+      const { puntos } = CERCA[id], alto = d.exageracion / MAPA.grado, lista = [];
+      for (let i = 0; i < puntos.length; i += 60) lista.push([puntos[i], puntos[i + 1], puntos[i + 2] * alto]);
+      const ver = proyector(encuadrar(lista, hueco, lienzo, { giro: 18, altura: 46 }), lienzo), vistos = lista.map(ver);
+      const lados = [0, 1].map((e) => { const v = vistos.map((q) => q[e]); return [Math.min(...v), Math.max(...v)]; });
+      const [[izq, der], [arr, aba]] = lados;
+      assert.ok(izq > hueco.x - 2 && der < hueco.x + hueco.ancho + 2 && arr > hueco.y - 2 && aba < hueco.y + hueco.alto + 2, `${id} se sale: ${lados}`);
+      assert.ok(der - izq > hueco.ancho * 0.97 || aba - arr > hueco.alto * 0.97, `${id} queda pequeño`);
+    }
+  }
+});
+
+test("el vuelo entre dos vistas empieza y termina donde debe, y se aleja para cruzar", () => {
+  const [a, b] = [[-1, -0.3, 2.6], [2, 6, 3.1]], { en, largo } = camino(a, b);
+  for (const [t, vista] of [[0, a], [1, b]]) en(t).forEach((v, i) => assert.ok(Math.abs(v - vista[i]) < 1e-9, `t = ${t}`));
+  assert.ok(largo > 0 && en(0.5)[2] > 4, "a medio camino se ve más mapa");
+  const cerca = camino([1, 1, 10], [1, 1, 2]);
+  assert.deepEqual([cerca.en(0), cerca.en(1).map((v) => +v.toFixed(9))], [[1, 1, 10], [1, 1, 2]], "sin moverse de lugar solo se acerca");
+});
+
+test("cada cultivo y cada producto lleva su foto; del que no la tiene se dice o se ve una canasta", () => {
+  assert.deepEqual([cultivoVisual("Maíz").foto, cultivoVisual("Ñame, Guineo Arton").foto, cultivoVisual("Cultivo inventado")], ["/cultivos/maiz.webp", "/cultivos/name.webp", { foto: null, color: null }]);
+  assert.deepEqual(["Chócolo mazorca", "Limón Tahití", "Aguacate", "Producto inventado"].map(fotoDeProducto), ["/cultivos/maiz.webp", "/cultivos/limon.webp", "/cultivos/aguacate.webp", "/objetos/canasta.webp"]);
+  for (const foto of ["maiz", "name", "limon", "aguacate"]) assert.ok(readFileSync(new URL(`../public/cultivos/${foto}.webp`, import.meta.url)).length > 1000);
 });
 
 test("un municipio se encuentra como lo escribe la gente, y si hay varios se preguntan", () => {
@@ -247,8 +321,8 @@ test("un municipio se encuentra como lo escribe la gente, y si hay varios se pre
 });
 
 test("entre dos cuadros la imagen se ajusta a donde caen los puntos", () => {
-  /* El ajuste no reproduce la perspectiva: en el giro no se nota y en el vuelo queda por debajo del 2 % de la imagen. */
-  for (const [nombre, limite] of [["giro", 0.002], ["vuelo", 0.02], ["vuelo-alto", 0.02]]) {
+  /* El ajuste no reproduce la perspectiva: el error queda por debajo del 2 % de la imagen. */
+  for (const [nombre, limite] of [["vuelo", 0.02], ["vuelo-alto", 0.02]]) {
     const { m } = toma(nombre);
     ajusteEntre(m[0], m[0]).forEach((v, i) => assert.ok(Math.abs(v - [1, 0, 0, 1, 0, 0][i]) < 1e-9, "sin moverse no cambia"));
     for (let i = 0; i < m.length - 1; i++) {

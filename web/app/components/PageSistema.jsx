@@ -17,14 +17,17 @@ const MUESTRAS = {
 const BLOQUES = [
   ["Letra", "Dos familias de Omnibus-Type, de Buenos Aires. Manuale, con remates, lleva los títulos y las cifras grandes; Archivo, sin remates, todo lo demás.", /^Letra/],
   ["Espacio y forma", "Toda separación sale de la misma escala. Lo que va junto se acerca y lo que cambia de tema se aleja.", /^(Espacio|Tamaño|Redondeo)/],
-  ["Color", "Una sola familia de verdes, del más hondo al casi blanco. El naranja se reserva para la acción principal y para lo que hay que revisar.", /^Color/],
+  ["Color", "El verde manda, del más hondo al casi blanco. El naranja se reserva para la acción principal y para lo que hay que revisar. Cuatro colores del campo dicen de qué trata cada ficha.", /^Color/],
   ["Profundidad", "Los fondos son mallas de degradados con un grano fino, y cada ficha descansa sobre ellas con su sombra. Al pasar el cursor, sube un poco.", /^(Fondo|Sombra)/],
   ["Movimiento y capas", "Lo que se mueve responde a quien usa la página. Con el movimiento reducido del sistema, todo aparece quieto.", /^(Movimiento|Capas)/],
 ];
 const BIBLIOTECAS = [
-  ["Radix Primitives", "https://www.radix-ui.com/primitives", "MIT", "Pestañas y menú del teléfono: teclado, foco y lectores de pantalla."],
+  ["three.js", "https://threejs.org", "MIT", "El mapa 3D de la portada."],
+  ["Motion", "https://motion.dev", "MIT", "Barras, cifras, listas, pestañas y cambios de página que se mueven."],
+  ["Base UI", "https://base-ui.com", "MIT", "Listas desplegables: teclado, foco y lectores de pantalla."],
+  ["Radix Primitives", "https://www.radix-ui.com/primitives", "MIT", "Pestañas y menú del teléfono."],
   ["Radix Colors", "https://www.radix-ui.com/colors", "MIT", "Grises, fondos de los estados y líneas."],
-  ["Lucide", "https://lucide.dev", "ISC", "Todos los íconos, con el mismo trazo."],
+  ["Phosphor", "https://phosphoricons.com", "MIT", "Todos los íconos, en dos tonos."],
   ["Archivo", "https://github.com/Omnibus-Type/Archivo", "OFL 1.1", "La letra de la lectura y los datos, servida desde la propia página."],
   ["Manuale", "https://github.com/Omnibus-Type/Manuale", "OFL 1.1", "La letra de los títulos, servida desde la propia página."],
 ];

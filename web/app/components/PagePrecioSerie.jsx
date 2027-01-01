@@ -10,6 +10,7 @@ import Termino from "./Termino";
 import { Descarga, Estado, Cabeza, Source } from "./ui";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useTitulo from "./useTitulo";
+import { fotoDeProducto } from "@/lib/cultivos";
 import { cop } from "@/lib/format";
 
 const PERIODOS = [[30, "1 mes"], [90, "3 meses"], [365, "1 año"], [4000, "Toda la historia"]];
@@ -35,7 +36,7 @@ function Pronostico({ pronostico, precio }) {
                     <tr key={d.fecha}>
                       <th scope="row">{diaCorto(d.fecha)}</th>
                       <td><span className="num">{cop(d.precio)}</span>{d.sin_cambio && <small>el último precio</small>}</td>
-                      <td className="num">{cop(d.low)} a {cop(d.high)}</td>
+                      <td><span className="num">{cop(d.low)}</span> a <span className="num">{cop(d.high)}</span></td>
                       <td>{CONFIANZA[d.confianza]}</td>
                     </tr>
                   ))}
@@ -114,7 +115,7 @@ function Serie({ producto, mercado, dias }) {
   const periodos = PERIODOS.filter(([n], i) => i < 2 || historia > PERIODOS[i - 1][0]);
   return (
     <>
-      <Cabeza title={titulo} volver={VOLVER}>{EN_LA_CENTRAL}</Cabeza>
+      <Cabeza objeto={fotoDeProducto(ultimo.producto.nombre)} title={titulo} volver={VOLVER}>{EN_LA_CENTRAL}</Cabeza>
       <Boletin actualizacion={actualizacion} />
       {parada > SIN_REPORTAR && (
         <Aviso>Este mercado no reporta este producto desde el {fechaDe(ultimo.fecha)}. El último boletín es del {fechaDe(actualizacion.fecha)}.</Aviso>

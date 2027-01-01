@@ -2,45 +2,19 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import LluviaEnso from "./charts/LluviaEnso";
-import { ENTIDADES, PARA_QUIEN, PROBLEMA } from "./contenido";
+import { ENTIDADES } from "./contenido";
+import { Confianza, ParaQuien, Problema, Usos } from "./FichasInicio";
 import { Icon } from "./icons";
 import MapaInicio from "./MapaInicio";
 import PreciosSemana from "./PreciosSemana";
 import Vuelo from "./Vuelo";
-import { confianza, lecturaLluvia, porQueAnio } from "./lecturas";
+import { diaCorto, lecturaLluvia, mesDe, porQueAnio } from "./lecturas";
 import { useAvance, useQuieto } from "./secuencia";
 import { Foto } from "./ui";
 import useAparecer from "./useAparecer";
 import useConsulta from "./useConsulta";
-import { fmtNum } from "@/lib/format";
+import usePiloto from "./usePiloto";
 import lluvia from "@/public/lluvia_enso.json";
-
-/* Cada uso es una ficha: las de foto llevan el texto encima. */
-const USOS = [
-  { href: "/prioridades", nombre: "Decidir qué revisar", foto: "maizal", texto: "Los pronósticos de tu departamento, ordenados: primero los que caerían claramente frente a lo último observado." },
-  { href: "/prediccion", nombre: "Pronosticar un cultivo", tono: "noche", texto: "Elige municipio, cultivo y año. Verás el rendimiento esperado, su rango y cómo queda frente al departamento." },
-  { href: "/precios", nombre: "Seguir los precios", foto: "mazorcas", texto: "Lo que se pagó cada día y qué se espera en los próximos diez días hábiles." },
-  { href: "/precios/insumos", nombre: "Comparar insumos", tono: "suave", texto: "Cuánto cuestan los fertilizantes, los plaguicidas y otros insumos en tu departamento." },
-  { href: "/datos", nombre: "Explorar los datos", texto: "El informe completo, qué tan bien predice el modelo y de cuándo es cada dato." },
-  { href: "/asistente", nombre: "Preguntar", tono: "suave", pregunta: "¿Qué sembrar en Manizales?", texto: "El asistente responde solo con los datos de Alpa." },
-];
-
-/* Foto que llena una ficha y se mueve más despacio que la página. */
-const Fondo = (props) => <span><Foto {...props} loading="lazy" data-desliza /></span>;
-
-/* Cobertura de la base. Si no se puede consultar no se inventa ni se deja en blanco. */
-function Cobertura({ consulta: { datos, error } }) {
-  if (error || datos?.combinaciones === 0) {
-    return <p className="ficha suave">{error ? "Las cifras de cobertura no están disponibles en este momento." : "Todavía no hay pronósticos cargados."}</p>;
-  }
-  const cifras = [
-    ["municipios con pronóstico", datos && fmtNum(datos.municipios, 0)],
-    ["cultivos", datos && fmtNum(datos.cultivos, 0)],
-    ["parejas de municipio y cultivo", datos && fmtNum(datos.combinaciones, 0)],
-    ["cosechas registradas", datos?.anio_desde && `${datos.anio_desde} a ${datos.anio_hasta}`],
-  ];
-  return <dl className="cifras">{cifras.map(([nombre, valor], i) => <div key={nombre} className={`ficha ${["noche", "suave"][i] ?? ""}`}><dt>{nombre}</dt><dd>{valor || "—"}</dd></div>)}</dl>;
-}
 
 /* Sin portada se carga el principio del video, para no mostrar un recuadro negro. */
 function Video({ src, portada, subtitulos }) {
@@ -84,37 +58,28 @@ export default function PageInicio({ video }) {
   const mapa = useConsulta("/api/mapa");
   const cobertura = useConsulta("/api/resumen");
   const modelo = useConsulta("/api/modelo");
+  const precios = useConsulta("/api/precios/informe");
+  const piloto = usePiloto(mapa.datos?.anio);
+  const { sequia } = mapa.datos ?? {}, { informe } = precios.datos ?? {};
+  const fechas = [["Precios", informe && diaCorto(informe.fecha)], ["Lluvia", sequia && mesDe(sequia.anio, sequia.mes)], ["Cosechas", cobertura.datos?.anio_hasta]].filter(([, f]) => f);
   const [desde, hasta] = modelo.datos?.metricas?.anios_datos ?? [];
   const { mayor, dudosas } = lecturaLluvia(lluvia);
   const pagina = useAparecer();
 
   return (
     <div className="inicio" ref={pagina}>
-      <section className="portada">
-        <div className="marco">
-          <div className="portada-texto">
-            <h1><span>Qué esperar</span> <span>antes de sembrar</span></h1>
-            <p>Alpa pronostica cuánto rendirá cada cultivo en los municipios de Colombia y te dice cuáles revisar primero. Solo usa datos abiertos.</p>
-            <div className="acciones">
-              <Link href="/prioridades" className="boton">Qué revisar primero</Link>
-              <Link href="/prediccion" className="enlace">Consultar un pronóstico</Link>
-            </div>
-          </div>
-          <MapaInicio consulta={mapa} nota={porQueAnio(modelo.datos)} />
+      <MapaInicio consulta={mapa} nota={porQueAnio(modelo.datos)}>
+        <h1><span>Qué esperar</span> <span>antes de sembrar</span></h1>
+        <p>Alpa pronostica cuánto rendirá cada cultivo en los municipios de Colombia y te dice cuáles revisar primero. Solo usa datos abiertos.</p>
+        <div className="acciones">
+          <Link href="/prioridades" className="boton">Qué revisar primero</Link>
+          <Link href="/prediccion" className="enlace">Consultar un pronóstico</Link>
         </div>
-      </section>
+      </MapaInicio>
 
-      <section className="marco problema" aria-labelledby="problema-titulo">
-        <div className="bento">
-          <div className="ficha ficha-foto con-texto" data-aparece>
-            <Fondo foto="tormenta" alt="Nubes de tormenta sobre un maizal de los Llanos Orientales" />
-            <h2 id="problema-titulo"><span>El clima avisa.</span> <span>Falta traducirlo.</span></h2>
-          </div>
-          {PROBLEMA.map(([titulo, texto], i) => <p key={titulo} className={`ficha ${["", "suave", "noche"][i]}`} data-aparece><strong>{titulo}</strong> {texto}</p>)}
-        </div>
-      </section>
+      <Problema />
 
-      <Vuelo mapa={mapa} />
+      <Vuelo mapa={mapa} piloto={piloto} />
 
       <Pasos textos={[
         "Juntamos la producción oficial, el clima y la aptitud del suelo de cada municipio. El índice de El Niño y los precios se consultan aparte.",
@@ -130,35 +95,11 @@ export default function PageInicio({ video }) {
         </div>
       </section>
 
-      <section className="marco confianza" aria-labelledby="confianza-titulo">
-        <div className="bento">
-          <div className="ficha confianza-texto" data-aparece>
-            <h2 id="confianza-titulo">Cuánto puedes confiar</h2>
-            {confianza(modelo.datos?.metricas).map((frase, i, frases) => (
-              <p key={frase}>{frase}{i === frases.length - 1 && <> <Link href="/metodologia#precision" className="enlace">Ver cómo se midió</Link></>}</p>
-            ))}
-          </div>
-          <Cobertura consulta={cobertura} />
-          <div className="ficha ficha-foto"><Fondo foto="espigas" ancho="33vw" /></div>
-        </div>
-      </section>
+      <Confianza modelo={modelo} cobertura={cobertura} />
 
-      <PreciosSemana />
+      <PreciosSemana consulta={precios} />
 
-      <section className="marco usos" aria-labelledby="usos-titulo">
-        <h2 id="usos-titulo">Con Alpa puedes</h2>
-        <ul className="bento">
-          {USOS.map(({ href, nombre, foto, tono = "", pregunta, texto }) => (
-            <li key={href} className="uso" data-aparece>
-              <Link href={href} className={`ficha ${foto ? "ficha-foto con-texto" : tono}`}>
-                {foto && <Fondo foto={foto} />}
-                {pregunta && <em className="uso-pregunta">{pregunta}</em>}
-                <strong>{nombre} <Icon.arrow className="arrow" aria-hidden="true" /></strong><span>{texto}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Usos pronostico={piloto.pronostico} fechas={fechas} />
 
       <section className="lluvia-inicio" aria-labelledby="lluvia-titulo">
         <div className="marco">
@@ -176,13 +117,7 @@ export default function PageInicio({ video }) {
 
       {video && <Video {...video} />}
 
-      <section className="marco para-quien" aria-labelledby="para-quien-titulo">
-        <div className="bento">
-          <div className="ficha ficha-foto" data-aparece><Fondo foto="dos" ancho="33vw" alt="Dos hombres con sombrero revisan unos papeles junto a un arrozal" /></div>
-          <div className="ficha noche" data-aparece><h2 id="para-quien-titulo"><span>Para quien decide</span> <span>sobre el campo</span></h2></div>
-          {PARA_QUIEN.map(([titulo, texto], i) => <div key={titulo} className={`ficha ${i % 3 ? "" : "suave"}`} data-aparece><h3>{titulo}</h3><p>{texto}</p></div>)}
-        </div>
-      </section>
+      <ParaQuien />
 
       <section className="cierre" aria-labelledby="cierre-titulo">
         <div className="marco">
