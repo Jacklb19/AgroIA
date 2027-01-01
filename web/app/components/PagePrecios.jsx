@@ -7,7 +7,7 @@ import { fechaCorta, fechaDe, plural } from "./lecturas";
 import { Boletin, Cambio, EnlaceSerie, FotoProducto, SeccionesPrecios, rangoDelDia } from "./precios";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -57,13 +57,15 @@ function Buscador() {
 
   return (
     <>
-      <div className="card prior-filtros precios-filtros" role="search" aria-label="Buscar precios">
-        <div className="field">
-          <label htmlFor="pr-buscar">Producto</label>
-          <input id="pr-buscar" type="search" list="pr-productos" autoComplete="off" maxLength={100} placeholder="Por ejemplo, papa"
-            value={texto} onChange={(e) => escribir(e.target.value)} />
-          <datalist id="pr-productos">{productos.map((p) => <option key={p} value={p} />)}</datalist>
-        </div>
+      <Filtros className="precios-filtros" role="search" aria-label="Buscar precios" puestos={[filtros.grupo, filtros.departamento, filtros.mercado, filtros.orden].filter(Boolean).length}
+        primero={(
+          <div className="field">
+            <label htmlFor="pr-buscar">Producto</label>
+            <input id="pr-buscar" type="search" list="pr-productos" autoComplete="off" maxLength={100} placeholder="Por ejemplo, papa"
+              value={texto} onChange={(e) => escribir(e.target.value)} />
+            <datalist id="pr-productos">{productos.map((p) => <option key={p} value={p} />)}</datalist>
+          </div>
+        )}>
         <Filtro id="pr-grupo" etiqueta="Grupo" todos="Todos los grupos" valor={filtros.grupo} opciones={grupos.map((g) => [g, g])}
           onCambio={(grupo) => filtrar({ grupo })} />
         <Filtro id="pr-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
@@ -73,7 +75,7 @@ function Buscador() {
         <Filtro id="pr-orden" etiqueta="Orden" todos="Por producto (A–Z)" valor={filtros.orden} opciones={ORDENES}
           onCambio={(orden) => filtrar({ orden })} />
         {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
-      </div>
+      </Filtros>
 
       {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
       <Boletin actualizacion={actualizacion} />

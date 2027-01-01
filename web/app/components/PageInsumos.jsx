@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ponerDireccion } from "./direccion";
 import { mesDeIso, plural } from "./lecturas";
 import { Cambio, SeccionesPrecios, rutaInsumo } from "./precios";
-import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
 import useBusqueda from "./useBusqueda";
 import useConsulta, { useAnterior } from "./useConsulta";
 import useFiltros from "./useFiltros";
@@ -59,18 +59,20 @@ export default function PageInsumos() {
         </Cabeza>
         <SeccionesPrecios />
 
-        <div className="card prior-filtros precios-filtros" role="search" aria-label="Buscar insumos">
-          <div className="field">
-            <label htmlFor="in-buscar">Insumo</label>
-            <input id="in-buscar" type="search" autoComplete="off" maxLength={100} placeholder="Por ejemplo, urea"
-              value={texto} onChange={(e) => escribir(e.target.value)} />
-          </div>
+        <Filtros className="precios-filtros" role="search" aria-label="Buscar insumos" puestos={[filtros.tipo, filtros.departamento].filter(Boolean).length}
+          primero={(
+            <div className="field">
+              <label htmlFor="in-buscar">Insumo</label>
+              <input id="in-buscar" type="search" autoComplete="off" maxLength={100} placeholder="Por ejemplo, urea"
+                value={texto} onChange={(e) => escribir(e.target.value)} />
+            </div>
+          )}>
           <Filtro id="in-tipo" etiqueta="Tipo" todos="Todos los tipos" valor={filtros.tipo} opciones={tipos.map((t) => [t, t])}
             onCambio={(tipo) => filtrar({ tipo })} />
           <Filtro id="in-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={departamentos.map((d) => [d.id, d.nombre])}
             onCambio={(id) => filtrar({ departamento: id })} />
           {filtrado && <button type="button" className="btn-link quitar-filtros" onClick={quitar}>Quitar los filtros</button>}
-        </div>
+        </Filtros>
 
         {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
         {!visto && <Estado consulta={consulta} cargando="Buscando insumos…" fallo="No pudimos cargar los insumos." />}

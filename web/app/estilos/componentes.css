@@ -91,6 +91,7 @@
 .card-body { padding: var(--espacio-5); }
 .card-head + .table-scroll { margin-top: var(--espacio-4); }
 .card > .table-scroll:last-child { padding-bottom: var(--espacio-3); }
+.card-body > .table-scroll { margin-inline: calc(-1 * var(--espacio-5)); }
 .panel-sub { max-width: var(--lectura); margin-top: var(--espacio-1); color: var(--tinta-suave); font-size: var(--letra-dato); }
 .icon-chip { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: var(--redondeo-2); background: var(--tono-fondo, var(--tema-claro, var(--bien-fondo))); color: var(--tono, var(--tema-hondo, var(--bien))); }
 
@@ -151,7 +152,7 @@
 .selector-flecha { display: grid; flex: none; color: var(--hoja); transition: transform var(--tiempo-2) var(--curva); }
 [data-popup-open] > .selector-flecha { transform: rotate(180deg); }
 .selector-lugar { z-index: var(--capa-nota); outline: none; }
-.selector-lista { display: flex; flex-direction: column; width: max(var(--anchor-width), 236px); max-width: var(--available-width); max-height: min(var(--available-height), 408px); border-radius: var(--redondeo-3); background: var(--grano), var(--malla-tarjeta); box-shadow: var(--sombra-lista); color: var(--tinta); font-size: var(--letra-dato); transform-origin: var(--transform-origin); overflow: hidden; outline: none; }
+.selector-lista { display: flex; flex-direction: column; width: max(var(--anchor-width), 236px); max-width: var(--available-width); max-height: min(var(--available-height), 408px); border-radius: var(--redondeo-3); background: var(--malla-tarjeta); box-shadow: var(--sombra-lista); color: var(--tinta); font-size: var(--letra-dato); transform-origin: var(--transform-origin); overflow: hidden; outline: none; }
 .selector-buscar { display: flex; align-items: center; gap: var(--espacio-3); margin: var(--espacio-2) var(--espacio-2) 0; padding: 0 var(--espacio-4); border-radius: var(--redondeo-2); background: var(--panel); color: var(--hoja); }
 /* Si la lista se abre hacia arriba, se escribe junto al botón y las opciones quedan encima. */
 .selector-lista[data-side=top] { flex-direction: column-reverse; }
@@ -349,6 +350,7 @@
   .cabeza > .cabeza-objeto { right: var(--margen); bottom: var(--espacio-4); width: 104px; height: auto; opacity: 1; mask: none; }
   .card-head { padding: var(--espacio-4) var(--espacio-4) 0; }
   .card-body { padding: var(--espacio-4); }
+  .card-body > .table-scroll { margin-inline: calc(-1 * var(--espacio-4)); }
   .card-head:has(> .link-arrow) { flex-direction: column; align-items: flex-start; }
   .card-head > .link-arrow { margin: 0; }
   .buscador { padding: var(--espacio-4); }

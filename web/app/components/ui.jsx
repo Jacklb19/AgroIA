@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useId, useState } from "react";
 import { Icon } from "./icons";
 import Selector from "./Selector";
 
@@ -72,6 +73,21 @@ export function AvisoEnlace({ children }) {
 
 /* Lista desplegable de un filtro. Un valor que no está entre las opciones se ve como «todos». */
 export const Filtro = (props) => <div className="field"><Selector {...props} /></div>;
+
+/* Los filtros de una lista. En el teléfono se recogen detrás de un botón que dice cuántos están puestos: así la lista empieza en la primera
+   pantalla. `primero` es lo que se ve siempre, como la caja de búsqueda. */
+export function Filtros({ primero, puestos, className = "", children, ...resto }) {
+  const [abierto, setAbierto] = useState(false), id = useId();
+  return (
+    <div className={`card prior-filtros ${className}`} {...resto}>
+      {primero}
+      <button type="button" className="btn-outline filtrar" aria-expanded={abierto} aria-controls={id} onClick={() => setAbierto(!abierto)}>
+        <Icon.filtro /> Filtrar{puestos > 0 && ` (${puestos})`} <Icon.chevron className="filtrar-signo" size={16} />
+      </button>
+      <div id={id} className="filtros-resto">{children}</div>
+    </div>
+  );
+}
 
 /* Enlace que descarga una tabla en CSV, con el mismo filtro que se ve. */
 export function Descarga({ href, children = "Descargar para Excel (CSV)" }) {

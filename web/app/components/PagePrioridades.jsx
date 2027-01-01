@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { cifraDescartada, mesDe, numero, plural, porQueAnio, sinPronostico } from "./lecturas";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
-import { AvisoEnlace, Descarga, Estado, Filtro, Cabeza, Source } from "./ui";
+import { AvisoEnlace, Cabeza, Descarga, Estado, Filtro, Filtros, Source } from "./ui";
 import useConsulta, { recordada } from "./useConsulta";
 import useFiltros from "./useFiltros";
 import { cultivoVisual } from "@/lib/cultivos";
@@ -187,18 +187,18 @@ export default function PagePrioridades() {
         <Pestanas activa={lista} onCambio={(id) => filtrar({ lista: id === "sequia" ? id : "" })}>
           <Tabs etiqueta="Cómo ordenar" opciones={LISTAS} />
 
-          <div className="card prior-filtros">
+          <Filtros puestos={[filtros.departamento, filtros.cultivo, filtros.anio, filtros.area_min].filter(Boolean).length}>
             <Filtro id="p-depto" etiqueta="Departamento" todos="Todo el país" valor={filtros.departamento} opciones={listas.departamento.opciones}
               onCambio={(departamento) => filtrar({ departamento })} />
             <Filtro id="p-cultivo" etiqueta="Cultivo" todos="Todos los cultivos" valor={filtros.cultivo}
               opciones={listas.cultivo.opciones} onCambio={(cultivo) => filtrar({ cultivo })} />
             <Filtro id="p-anio" etiqueta="Año del pronóstico" valor={filtros.anio} opciones={listas.anio.opciones}
-              todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El próximo (${modelo.datos.anio_proximo})` : "Todos los años"}
+              todos={lista === "sequia" && modelo.datos?.anio_proximo ? `El más cercano (${modelo.datos.anio_proximo})` : "Todos los años"}
               onCambio={(anio) => filtrar({ anio })} />
             <Filtro id="p-area" etiqueta="Área cosechada" todos="Cualquier área" valor={filtros.area_min} opciones={listas.area_min.opciones}
               onCambio={(area_min) => filtrar({ area_min })} />
             {sinPronostico(cobertura.datos) && <p className="field-hint">{sinPronostico(cobertura.datos)}</p>}
-          </div>
+          </Filtros>
 
           {aviso && <AvisoEnlace>{aviso}</AvisoEnlace>}
           {!filas && <Estado consulta={consulta} cargando="Buscando qué revisar primero…" fallo="No pudimos cargar las prioridades." />}

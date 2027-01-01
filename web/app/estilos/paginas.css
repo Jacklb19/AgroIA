@@ -4,6 +4,8 @@
 .prior-filtros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--espacio-4); margin-bottom: var(--espacio-6); padding: var(--espacio-5); }
 .prior-filtros .field { min-width: 0; }
 .prior-filtros .field-hint { grid-column: 1 / -1; margin: 0; }
+.filtros-resto { display: contents; }
+.filtrar { display: none; }
 .prior-balance { max-width: 72ch; margin-bottom: var(--espacio-2); font-size: var(--letra-entrada); line-height: var(--renglon-corto); }
 .prior-balance + .body-text { color: var(--tinta-suave); }
 .prior-balance + .card { margin-top: var(--espacio-4); }
@@ -392,6 +394,14 @@
 }
 @media (max-width: 640px) {
   .prior-filtros { grid-template-columns: minmax(0, 1fr); padding: var(--espacio-4); }
+  /* Los filtros se recogen detrás de un botón; si es lo único que queda, va sin la tarjeta. */
+  .filtrar { display: inline-flex; }
+  .filtrar-signo { margin-left: auto; transition: rotate var(--tiempo-2) var(--curva); }
+  .filtrar[aria-expanded=true] .filtrar-signo { rotate: 180deg; }
+  .filtrar[aria-expanded=false] + .filtros-resto { display: none; }
+  .filtrar[aria-expanded=true] + .filtros-resto { display: grid; gap: var(--espacio-4); animation: entra var(--tiempo-2) var(--curva) both; }
+  .prior-filtros:has(> .filtrar:first-child[aria-expanded=false]) { padding: 0; background: none; box-shadow: none; }
+  .filtrar:first-child[aria-expanded=false] { background: var(--tarjeta); box-shadow: var(--sombra-1); }
   .prior-fila { grid-template-columns: minmax(0, 1fr); padding: var(--espacio-4); }
   .prior-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .prior-datos > :last-child { grid-column: 1 / -1; }

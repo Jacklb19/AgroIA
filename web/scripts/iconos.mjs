@@ -8,7 +8,7 @@ const DOS_TONOS = {
   alert: "Warning", barChart: "ChartBar", book: "BookOpenText", calendar: "CalendarDots", checkCircle: "CheckCircle", cloudRain: "CloudRain", code: "Code", download: "DownloadSimple",
   drop: "Drop", info: "Info", layers: "Stack", message: "ChatCircleDots", mic: "Microphone", moon: "Moon", pausa: "Pause", play: "Play", send: "PaperPlaneTilt", shield: "ShieldCheck",
   sparkles: "Sparkle", sprout: "Plant", stop: "Stop", sun: "Sun", thermo: "ThermometerSimple", trend: "TrendUp", trendDown: "TrendDown", volume: "SpeakerHigh", wheat: "Grains", wind: "Wind",
-  mapa: "MapTrifold", canasta: "Basket", saco: "Package", reloj: "Clock", balanza: "Scales", montana: "Mountains", github: "GithubLogo",
+  filtro: "SlidersHorizontal", mapa: "MapTrifold", canasta: "Basket", saco: "Package", reloj: "Clock", balanza: "Scales", montana: "Mountains", github: "GithubLogo",
   ojo: "Eye", tractor: "Tractor", acuerdo: "Handshake", alcaldia: "Bank", microscopio: "Microscope",
 };
 const SIGNOS = {
