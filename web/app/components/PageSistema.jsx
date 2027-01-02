@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Icon } from "./icons";
+import { cifrasEnteras } from "./lecturas";
 import { Filtro } from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
@@ -48,7 +49,7 @@ function Grupo({ nombre, propiedades }) {
           {propiedades.map((p) => (
             <li key={p.nombre}>
               <i style={{ background: `var(${p.nombre})` }} />
-              <div><code>{p.nombre}</code><small>{p.valor}</small><p>{p.uso}</p></div>
+              <div><code>{p.nombre}</code><small>{p.valor}</small><p>{cifrasEnteras(p.uso)}</p></div>
             </li>
           ))}
         </ul>
@@ -61,7 +62,7 @@ function Grupo({ nombre, propiedades }) {
                 <tr key={p.nombre}>
                   <th scope="row"><code>{p.nombre}</code></th><td className="valor">{enCorto(p.valor)}</td>
                   {Muestra && <td><Muestra {...p} /></td>}
-                  <td>{p.uso}</td>
+                  <td>{cifrasEnteras(p.uso)}</td>
                 </tr>
               ))}
             </tbody>

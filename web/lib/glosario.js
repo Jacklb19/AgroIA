@@ -19,7 +19,7 @@ export const GLOSARIO = {
   },
   oni: {
     termino: "ONI",
-    definicion: "Índice de la NOAA que mide cuánto se aparta de lo normal la temperatura del mar en el Pacífico. Si pasa varios meses en +0,5 o más, hay El Niño; en −0,5 o menos, La Niña.",
+    definicion: "Índice de la NOAA que mide cuánto se aparta de lo normal la temperatura del mar en el Pacífico. Si pasa varios meses en +0,5 o más, hay El\u00a0Niño; en −0,5 o menos, La\u00a0Niña.",
   },
   spi: {
     termino: "SPI-3",

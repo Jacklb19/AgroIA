@@ -84,7 +84,7 @@ function EscalaOni({ oni }) {
   return (
     <div className="oni" aria-hidden="true">
       <div className="oni-barra"><motion.i initial={{ left: "50%" }} whileInView={{ left: `${izquierda}%` }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 60, damping: 14, delay: 0.2 }} /></div>
-      <div className="oni-zonas"><span>La Niña</span><span>Neutral</span><span>El Niño</span></div>
+      <div className="oni-zonas"><span>La&nbsp;Niña</span><span>Neutral</span><span>El&nbsp;Niño</span></div>
     </div>
   );
 }
@@ -94,7 +94,7 @@ function Enso({ enso }) {
   return (
     <div className="card">
       <div className="card-head">
-        <div><h2>El Niño / La Niña</h2><p className="panel-sub">Índice oceánico <Termino id="oni" /> de la NOAA</p></div>
+        <div><h2>El&nbsp;Niño / La&nbsp;Niña</h2><p className="panel-sub">Índice oceánico <Termino id="oni" /> de la NOAA</p></div>
       </div>
       <div className="card-body">
         {!e && <p className="panel-empty">No hay un dato del índice ONI cargado, así que no sabemos en qué fase está.</p>}
@@ -107,7 +107,7 @@ function Enso({ enso }) {
             <p className="body-text">{e.texto}</p>
             <EscalaOni oni={e.oni} />
             {e.antiguo && <p className="panel-foot">Es el último dato cargado y ya tiene varios meses: la fase actual puede ser otra.</p>}
-            <p className="panel-foot">Se considera El Niño desde +0,5 y La Niña desde −0,5.</p>
+            <p className="panel-foot">Se considera El&nbsp;Niño desde +0,5 y La&nbsp;Niña desde −0,5.</p>
           </>
         )}
       </div>

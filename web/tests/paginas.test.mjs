@@ -198,13 +198,16 @@ async function revisar(p, nombre) {
         texto.setEndAfter(i.parentElement.lastChild);
         return i.checkVisibility() && texto.getClientRects()[0].top >= i.getBoundingClientRect().bottom;
       }).length,
+      /* «El Niño» con un espacio corriente, que se puede partir en dos renglones; solo, es un rótulo. */
+      partidos: [...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes]).map((n) => (n.nodeType === Node.TEXT_NODE ? n.data.trim() : ""))
+        .filter((t) => /(El|La) Niñ[oa]/.test(t) && !/^(El|La) Niñ[oa]$/.test(t)),
     };
   });
   assert.doesNotMatch(r.cuerpo, /Application error|This page couldn.t load|undefined|NaN|\[object/, nombre);
   assert.ok(r.principal > 200, `${nombre}: la página quedó casi en blanco: ${r.cuerpo.slice(0, 400)}`);
   assert.deepEqual(
-    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, salidos: r.salidos, pistas: r.pistas, iconosSolos: r.iconosSolos },
-    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], salidos: [], pistas: [], iconosSolos: 0 }, nombre);
+    { h1: r.h1, saltos: r.saltos, repetidos: r.repetidos, sinNombre: r.sinNombre, sinAlt: r.sinAlt, desborde: Math.max(0, r.desborde), cortadas: r.cortadas, salidos: r.salidos, pistas: r.pistas, iconosSolos: r.iconosSolos, partidos: r.partidos },
+    { h1: 1, saltos: [], repetidos: [], sinNombre: [], sinAlt: 0, desborde: 0, cortadas: [], salidos: [], pistas: [], iconosSolos: 0, partidos: [] }, nombre);
   assert.deepEqual(await accesibilidad(p), [], nombre);
   assert.deepEqual(p.errores, [], nombre);
 }

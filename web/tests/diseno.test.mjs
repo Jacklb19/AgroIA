@@ -26,6 +26,12 @@ test("una cifra va pegada a su unidad: no quedan en renglones distintos", () => 
   assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (suelta.test(l) ? [`${f}:${i + 1}`] : []))), []);
 });
 
+test("«El Niño» y «La Niña» no se parten entre dos renglones", () => {
+  /* Solos entre comillas son el nombre de la fase en la base de datos. */
+  const textos = codigo.filter(([f]) => f.startsWith("app/components/") || ["lib/labels.js", "lib/glosario.js"].includes(f));
+  assert.deepEqual(textos.flatMap(([f, texto]) => sinComentarios(texto).split("\n").flatMap((l, i) => (/(El|La) Niñ[oa]/.test(l.replace(/"(El Niño|La Niña)"/g, "")) ? [`${f}:${i + 1}`] : []))), []);
+});
+
 test("los fotogramas de la mazorca son los que pide la página, y cada foto tiene su versión pequeña", () => {
   const cuadros = Number(leer("app/components/PreciosSemana.jsx").match(/CUADROS = (\d+)/)[1]);
   assert.deepEqual(readdirSync(new URL("public/mazorca/", raiz)).sort(), Array.from({ length: cuadros }, (_, i) => `${String(i).padStart(3, "0")}.webp`));

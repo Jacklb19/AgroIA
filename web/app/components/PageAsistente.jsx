@@ -13,9 +13,9 @@ const IDEAS = [
     "¿Qué rendimiento se espera para maíz en El Espinal?",
     "Compara Espinal y Saldaña en maíz",
   ] },
-  { tema: "El Niño y La Niña", icon: Icon.sun, preguntas: [
-    "¿Hay fenómeno de El Niño en este momento?",
-    "¿Qué pasa con la papa en Pasto si hay El Niño?",
+  { tema: "El\u00a0Niño y La\u00a0Niña", icon: Icon.sun, preguntas: [
+    "¿Hay fenómeno de El\u00a0Niño en este momento?",
+    "¿Qué pasa con la papa en Pasto si hay El\u00a0Niño?",
   ] },
   { tema: "Clima y precios", icon: Icon.cloudRain, preguntas: [
     "¿Ha habido sequía en Ibagué en los últimos meses?",
@@ -30,10 +30,10 @@ const IDEAS = [
 const CAPACIDADES = [
   "Consultar el rendimiento esperado por municipio y cultivo",
   "Comparar de 2 a 5\u00a0municipios",
-  "Mostrar el pronóstico con El Niño, con La Niña o en un año normal",
+  "Mostrar el pronóstico con El\u00a0Niño, con La\u00a0Niña o en un año normal",
   "Decir qué municipios rinden más o menos en un cultivo",
   "Mostrar los cultivos principales de un municipio, con su pronóstico y la aptitud del suelo",
-  "Consultar la fase de El Niño / La Niña",
+  "Consultar la fase de El\u00a0Niño / La\u00a0Niña",
   "Consultar el clima de hoy y el de los últimos seis meses, y decir si hubo sequía",
   "Decir a cómo está un producto en cada central mayorista y qué se espera; no es lo que se paga en la finca",
   "Consultar precios de insumos, jornales y arriendos en pesos",

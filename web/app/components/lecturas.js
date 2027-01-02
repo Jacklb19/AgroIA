@@ -17,8 +17,9 @@ export const numero = (v) => (v == null ? "—" : Number(v).toLocaleString("es-C
 /* Los espacios de una fecha son fijos: no se parte en dos renglones. */
 const unida = (fecha) => fecha.replaceAll(" ", "\u00a0");
 
-/* Lo mismo en un texto que llega hecho de la API: cada cifra va con la palabra que la sigue, y «1991-2020» no se parte en el guion. */
-export const cifrasEnteras = (texto) => texto.replace(/(\d) (?=[\p{L}%°])/gu, "$1\u00a0").replace(/(\d{4}-)(?=\d{4})/g, "$1\u2060");
+/* Lo mismo en un texto que llega hecho de la API: cada cifra va con la palabra que la sigue, y ni «1991-2020» ni «El Niño» se parten. */
+export const cifrasEnteras = (texto) =>
+  texto.replace(/(\d) (?=[\p{L}%°])/gu, "$1\u00a0").replace(/(\d{4}-)(?=\d{4})/g, "$1\u2060").replace(/(El|La) (?=Niñ[oa])/g, "$1\u00a0");
 
 /* (2026, 10) → "octubre de 2026" */
 export const mesDe = (anio, mes) => unida(mesLargo.format(new Date(Date.UTC(anio, mes - 1))));
@@ -76,10 +77,10 @@ const conSigno = (v) => `${v < 0 ? "−" : "+"}${numero(Math.abs(v))}`;
 export function supuestosEscenarios(metricas, enso) {
   const { "El Niño": nino, "La Niña": nina } = metricas?.escenarios_oni ?? {};
   if (nino == null || nina == null) return "";
-  const supuesto = `El escenario El Niño supone un índice ONI de ${conSigno(nino)} y el de La Niña, de ${conSigno(nina)}.`;
+  const supuesto = `El escenario El\u00a0Niño supone un índice ONI de ${conSigno(nino)} y el de La\u00a0Niña, de ${conSigno(nina)}.`;
   const oni = enso?.oni;
   if (oni == null) return supuesto;
-  const fuerte = oni > nino ? ", más que lo que supone el escenario El Niño" : oni < nina ? ", más que lo que supone el escenario La Niña" : "";
+  const fuerte = oni > nino ? ", más que lo que supone el escenario El\u00a0Niño" : oni < nina ? ", más que lo que supone el escenario La\u00a0Niña" : "";
   return `${supuesto} El último dato es ${signed(oni, 2)}, de ${mesDe(enso.anio, enso.mes)}${fuerte}.`;
 }
 
@@ -199,9 +200,9 @@ export function lecturaPrueba(prueba) {
 }
 
 const FASES = {
-  "El Niño": { clase: "nino", texto: "El Niño suele traer menos lluvia a las regiones Andina y Caribe." },
-  "La Niña": { clase: "nina", texto: "La Niña suele traer más lluvia a buena parte del país." },
-  Neutro: { nombre: "Fase neutral", texto: "El índice no muestra señal de El Niño ni de La Niña." },
+  "El Niño": { clase: "nino", texto: "El\u00a0Niño suele traer menos lluvia a las regiones Andina y Caribe." },
+  "La Niña": { clase: "nina", texto: "La\u00a0Niña suele traer más lluvia a buena parte del país." },
+  Neutro: { nombre: "Fase neutral", texto: "El índice no muestra señal de El\u00a0Niño ni de La\u00a0Niña." },
 };
 
 /* Fase del último dato del índice ONI, con su mes y si ya es antiguo; null si no hay dato o la fase no se reconoce. */
@@ -219,7 +220,7 @@ export function lecturaLluvia({ desde, hasta, regiones }) {
   const dudosas = regiones.filter((r) => r.valor_p >= SIN_CONCLUIR).map((r) => r.region);
   return {
     periodo: `${mesDe(...desde.split("-"))} a ${mesDe(...hasta.split("-"))}`,
-    mayor: `Donde más cambia es en la región ${mayor.region}: ${frenteANormal(mayor.el_nino_pct)} lluvia de lo normal con El Niño y ${frenteANormal(mayor.la_nina_pct)} con La Niña.`,
+    mayor: `Donde más cambia es en la región ${mayor.region}: ${frenteANormal(mayor.el_nino_pct)} lluvia de lo normal con El\u00a0Niño y ${frenteANormal(mayor.la_nina_pct)} con La\u00a0Niña.`,
     dudosas: dudosas.length ? `En ${dudosas.length === 1 ? "la región" : "las regiones"} ${enLista(dudosas)} la diferencia no es concluyente.` : "",
   };
 }

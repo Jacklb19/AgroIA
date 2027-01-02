@@ -17,7 +17,7 @@ export const VIDEO = { src: "/video/alpa.mp4", portada: "/video/alpa.jpg", subti
 export const PILOTO = { municipio: "73268", cultivo: /^ma[ií]z\b/i };
 
 export const PROBLEMA = [
-  ["El clima llega sin cifras.", "El Niño y La Niña se conocen con meses de antelación, pero casi nunca se traducen en un número para un municipio y un cultivo."],
+  ["El clima llega sin cifras.", "El\u00a0Niño y La\u00a0Niña se conocen con meses de antelación, pero casi nunca se traducen en un número para un municipio y un cultivo."],
   ["La información está dispersa.", "Clima, producción, precios y suelos viven en portales distintos. Cruzarlos a mano no es viable para quien produce ni para quien asesora."],
   ["Se decide a ojo.", "Los modelos que predicen cosechas se quedan en artículos académicos, lejos de una finca, una asociación o una alcaldía."],
 ];
@@ -46,8 +46,8 @@ export const FOTOS = [
 
 export const LIMITACIONES = [
   {
-    titulo: "El efecto de El Niño aún no se puede medir",
-    texto: "Los escenarios con El Niño y La Niña dan valores casi iguales. No significa que no afecten los cultivos: con tan pocos años de cosechas, los datos no permiten medir un efecto mayor.",
+    titulo: "El efecto de El\u00a0Niño aún no se puede medir",
+    texto: "Los escenarios con El\u00a0Niño y La\u00a0Niña dan valores casi iguales. No significa que no afecten los cultivos: con tan pocos años de cosechas, los datos no permiten medir un efecto mayor.",
   },
   {
     titulo: "Cifras repetidas en la fuente",
@@ -73,7 +73,7 @@ export const LIMITACIONES = [
 
 export const TRABAJO_FUTURO = [
   "Validar con técnicos del campo la regla que decide qué pronósticos revisar primero.",
-  "Cargar cosechas de años anteriores para medir mejor el efecto de El Niño y La Niña.",
+  "Cargar cosechas de años anteriores para medir mejor el efecto de El\u00a0Niño y La\u00a0Niña.",
   "Pronosticar por semestre para los cultivos transitorios.",
   "Avisar por WhatsApp o SMS a los productores antes de cada temporada.",
 ];

@@ -21,7 +21,7 @@ export const TABLERO = {
     },
     {
       nombre: "Clima y sequía", pregunta: "¿Dónde ha llovido más o menos de lo normal?",
-      descripcion: "Lluvia, temperatura, sequía y fase de El Niño o La Niña.",
+      descripcion: "Lluvia, temperatura, sequía y fase de El\u00a0Niño o La\u00a0Niña.",
     },
     {
       nombre: "Precios diarios", pregunta: "¿A cuánto está un producto y cómo viene cambiando?",

@@ -17,7 +17,7 @@ import lluvia from "@/public/lluvia_enso.json";
 const proceso = ([desde, hasta], prueba) => [
   {
     titulo: "Reunimos",
-    texto: `Producción agrícola oficial${desde ? ` de ${desde} a ${hasta}` : ""} (Evaluaciones Agropecuarias Municipales), clima (IDEAM, NASA POWER y CHIRPS), aptitud del suelo y precios de insumos (UPRA), precios mayoristas (DANE) y el índice de El Niño / La Niña (NOAA).`,
+    texto: `Producción agrícola oficial${desde ? ` de ${desde} a ${hasta}` : ""} (Evaluaciones Agropecuarias Municipales), clima (IDEAM, NASA POWER y CHIRPS), aptitud del suelo y precios de insumos (UPRA), precios mayoristas (DANE) y el índice de El\u00a0Niño / La\u00a0Niña (NOAA).`,
   },
   {
     titulo: "Limpiamos y unimos",
@@ -25,7 +25,7 @@ const proceso = ([desde, hasta], prueba) => [
   },
   {
     titulo: "Entrenamos el modelo",
-    texto: "XGBoost parte del último rendimiento registrado en cada municipio y aprende cuánto suele cambiar según el cultivo, la región, el suelo y el área. El Niño y La Niña se calculan aparte, como escenarios.",
+    texto: "XGBoost parte del último rendimiento registrado en cada municipio y aprende cuánto suele cambiar según el cultivo, la región, el suelo y el área. El\u00a0Niño y La\u00a0Niña se calculan aparte, como escenarios.",
   },
   {
     titulo: "Validamos",
@@ -38,7 +38,7 @@ const VARIABLES = [
   { t: "Cultivo y región", d: "Cómo le va al cultivo en el país y en el departamento, y dónde queda el municipio." },
   { t: "Suelo", d: "Aptitud del suelo para el cultivo según la UPRA." },
   { t: "Clima habitual", d: "Lluvia y temperatura normales del municipio, no las de la próxima temporada." },
-  { t: "El Niño / La Niña", d: "No entra en el pronóstico central: se suma aparte el efecto que tuvo en las cosechas registradas." },
+  { t: "El\u00a0Niño / La\u00a0Niña", d: "No entra en el pronóstico central: se suma aparte el efecto que tuvo en las cosechas registradas." },
   { t: "Escala de producción", d: "Área cosechada del último año registrado." },
 ];
 
@@ -143,7 +143,7 @@ function Carga({ fuente: { filas, periodo } }) {
 }
 
 /* Las partes de la página, para saltar a cada una. */
-const PARTES = [["precision", "Qué tan preciso es"], ["evidencia", "El Niño y La Niña"], ["fuentes", "Fuentes"], ["limites", "Límites"], ["relieve", "Relieve y fotos"], ["glosario", "Glosario"]];
+const PARTES = [["precision", "Qué tan preciso es"], ["evidencia", "El\u00a0Niño y La\u00a0Niña"], ["fuentes", "Fuentes"], ["limites", "Límites"], ["relieve", "Relieve y fotos"], ["glosario", "Glosario"]];
 
 export default function PageMetodologia() {
   const catalogo = useConsulta("/api/catalogo");
@@ -207,7 +207,7 @@ export default function PageMetodologia() {
       {/* ── Lluvia y El Niño ─────────────────────────────────── */}
       <section id="evidencia" className="section">
         <div className="container">
-          <SectionHead title="Cuánto cambia la lluvia con El Niño y La Niña">
+          <SectionHead title="Cuánto cambia la lluvia con El&nbsp;Niño y La&nbsp;Niña">
             {mayor} {dudosas}
           </SectionHead>
           <div className="lluvia-grid">
@@ -220,14 +220,14 @@ export default function PageMetodologia() {
               </p>
               <h3 className="sub-title spaced">Qué indica el valor p</h3>
               <p className="body-text">
-                Qué tan seguido saldría una diferencia así entre El Niño y La Niña si las fases hubieran ocurrido en otras fechas.
+                Qué tan seguido saldría una diferencia así entre El&nbsp;Niño y La&nbsp;Niña si las fases hubieran ocurrido en otras fechas.
                 Por debajo de {fmtNum(SIN_CONCLUIR, 2)} es difícil que sea casualidad. La cuenta respeta que un episodio dura muchos
                 meses y que a los municipios vecinos les llueve parecido.
               </p>
               <h3 className="sub-title spaced">Qué pasa con las cosechas</h3>
               <p className="body-text">
                 En los rendimientos reportados el efecto casi no se ve. Hay pocos años de cosechas y muchas cifras se repiten, así
-                que El Niño y La Niña solo aparecen como escenarios.
+                que El&nbsp;Niño y La&nbsp;Niña solo aparecen como escenarios.
               </p>
             </div>
             <LluviaEnso />

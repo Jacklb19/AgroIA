@@ -92,7 +92,7 @@ export default function PageInicio({ video }) {
       <Vuelo mapa={mapa} piloto={piloto} />
 
       <Pasos textos={[
-        "Juntamos la producción oficial, el clima y la aptitud del suelo de cada municipio. El índice de El Niño y los precios se consultan aparte.",
+        "Juntamos la producción oficial, el clima y la aptitud del suelo de cada municipio. El índice de El\u00a0Niño y los precios se consultan aparte.",
         `Un modelo de aprendizaje automático (XGBoost) aprende de las cosechas registradas${desde ? ` de ${desde} a ${hasta}` : ""}. Para medirlo, solo ve los años anteriores al que pronostica.`,
         "Recibes el rendimiento esperado, su rango y qué tan estable ha sido el cultivo. La decisión es tuya.",
       ]} />
@@ -114,10 +114,10 @@ export default function PageInicio({ video }) {
       <section className="lluvia-inicio" aria-labelledby="lluvia-titulo">
         <div className="marco">
           <div>
-            <h2 id="lluvia-titulo" data-aparece><span>Con El Niño</span> <span>llueve menos</span></h2>
+            <h2 id="lluvia-titulo" data-aparece><span>Con El&nbsp;Niño</span> <span>llueve menos</span></h2>
             <div className="lluvia-texto" data-aparece>
               <p>{mayor} {dudosas}</p>
-              <p>En los rendimientos que reportan los municipios ese efecto casi no se ve, y todavía hay pocos años para medirlo. Por eso El Niño es un escenario aparte y no entra en el pronóstico.</p>
+              <p>En los rendimientos que reportan los municipios ese efecto casi no se ve, y todavía hay pocos años para medirlo. Por eso El&nbsp;Niño es un escenario aparte y no entra en el pronóstico.</p>
               <Link href="/metodologia#evidencia" className="enlace">Ver cómo lo medimos</Link>
             </div>
           </div>

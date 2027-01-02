@@ -8,7 +8,7 @@ import TourOverlay from "./TourOverlay";
 import { PILOTO } from "./contenido";
 import { enlaceSinPronostico, leerDireccion, ponerDireccion } from "./direccion";
 import { Icon } from "./icons";
-import { cifraDescartada, entrenadoHasta, noUsada, numero, plural, porQueAnio, sinPronostico, sinPunto, supuestosEscenarios, ultimaCosecha } from "./lecturas";
+import { cifraDescartada, cifrasEnteras, entrenadoHasta, noUsada, numero, plural, porQueAnio, sinPronostico, sinPunto, supuestosEscenarios, ultimaCosecha } from "./lecturas";
 import Selector from "./Selector";
 import { Panel, Pestanas, Tabs } from "./Tabs";
 import Termino from "./Termino";
@@ -133,7 +133,7 @@ function Escenarios({ escenarios, anio, modelo }) {
   const parecidos = Math.max(...valores) - Math.min(...valores) < 0.03 * Math.max(...valores);
   return (
     <div className="scen-panel">
-      <h3 className="mini-title">¿Y si hay El Niño o La Niña en {anio}?</h3>
+      <h3 className="mini-title">¿Y si hay El&nbsp;Niño o La&nbsp;Niña en {anio}?</h3>
       <ul className="scen-row">
         {lista.map((e) => (
           <li key={e.escenario} className={`scen ${e.escenario === "Neutral" ? "base" : ""}`}>
@@ -146,8 +146,8 @@ function Escenarios({ escenarios, anio, modelo }) {
       <p className="scen-note">El pronóstico principal es el de un año normal. {supuestos && <>{supuestos} <Termino id="oni">¿Qué es el ONI?</Termino></>}</p>
       <p className="scen-note">
         {parecidos
-          ? `Los escenarios casi no se diferencian. No significa que El Niño no afecte este cultivo: con ${desde ? `solo ${plural(hasta - desde + 1, "año", "años")} de cosechas` : "tan pocos años de cosechas"}, los datos no permiten medir un efecto mayor.`
-          : "Son pronósticos del modelo para cada escenario, a partir de las cosechas registradas en años con El Niño y con La Niña."}
+          ? `Los escenarios casi no se diferencian. No significa que El\u00a0Niño no afecte este cultivo: con ${desde ? `solo ${plural(hasta - desde + 1, "año", "años")} de cosechas` : "tan pocos años de cosechas"}, los datos no permiten medir un efecto mayor.`
+          : "Son pronósticos del modelo para cada escenario, a partir de las cosechas registradas en años con El\u00a0Niño y con La\u00a0Niña."}
       </p>
     </div>
   );
@@ -196,8 +196,8 @@ function Recomendacion({ muni, cultivo }) {
           return (
             <div key={r.tipo} className={`rec-card ${r.alerta ? "warn" : ""}`}>
               <span className="icon-chip"><I size={18} /></span>
-              <h3>{r.titulo}</h3>
-              <p>{r.detalle}</p>
+              <h3>{cifrasEnteras(r.titulo)}</h3>
+              <p>{cifrasEnteras(r.detalle)}</p>
               <p className="rec-src">{r.fuente}</p>
             </div>
           );

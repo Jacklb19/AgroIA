@@ -162,7 +162,7 @@ export function Usos({ pronostico, fechas, asistente }) {
     "/precios": <Cosecha nombres={["Papa", "Cebolla de rama", "Tomate"]} />,
     "/precios/insumos": <Objeto cual="insumos" />,
     "/datos": <Fechas fechas={fechas} />,
-    "/asistente": <span className="uso-preguntas" aria-hidden="true"><em>¿Hay fenómeno de El Niño en este momento?</em><em>¿A cómo está la papa?</em></span>,
+    "/asistente": <span className="uso-preguntas" aria-hidden="true"><em>¿Hay fenómeno de El&nbsp;Niño en este momento?</em><em>¿A cómo está la papa?</em></span>,
   };
   return (
     <section className="marco usos" aria-labelledby="usos-titulo">

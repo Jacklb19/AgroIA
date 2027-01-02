@@ -30,8 +30,8 @@ const ETIQUETAS = {
   aptitud:         "Aptitud del suelo (UPRA)",
   clim_lluvia:     "Lluvia típica del municipio",
   clim_temp:       "Temperatura típica del municipio",
-  oni:             "Fenómeno El Niño / La Niña",
-  oni_lag1:        "El Niño / La Niña del año anterior",
+  oni:             "Fenómeno El\u00a0Niño / La\u00a0Niña",
+  oni_lag1:        "El\u00a0Niño / La\u00a0Niña del año anterior",
 };
 
 export function labelFeature(key) {
