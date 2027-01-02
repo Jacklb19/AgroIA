@@ -2261,19 +2261,29 @@ test("cambiar de idea a mitad de una consulta no desordena la página", { skip: 
   await elegir(p, "#f-cultivo", "Papaya");
   await alMenu("mientras se vuelve a lo que ya estaba");
   await soltar();
-
-  /* Si la respuesta llega con una lista abierta, la página no se mueve debajo del dedo y lo que se toca es lo que queda elegido. */
   await red({ falla: null });
   await pedir("Papaya");
   await quedaEn("Papaya");
+  await elegir(p, "#f-cultivo", "Arroz");
+  await alMenu("con un cambio sin consultar");
+
+  /* Si la respuesta llega con una lista abierta, la página no se mueve debajo del dedo y lo que se toca es lo que queda elegido. */
   await red({ enCamino: [] });
   await pedir("Arroz");
+  assert.equal(await texto(p, ".result-head h2"), null, "mientras llega no vuelve la tarjeta que se quitó");
   await tocar(p, "#f-cultivo");
   const quieta = await lugar();
   await soltar();
   assert.deepEqual([await texto(p, ".result-head h2"), await lugar()], ["Arroz", quieta]);
   await tocar(p, "[role=option]", "Maíz");
   assert.equal(await elegida(p, "#f-cultivo"), "Maíz");
+  /* Y con la guía abierta se sigue viendo el campo que explica. */
+  await red({ enCamino: [] });
+  await pulsar(p, "form button[type=submit]");
+  await pulsar(p, ".btn-tour-start");
+  const conGuia = await lugar();
+  await soltar();
+  assert.deepEqual([await texto(p, ".result-head h2"), await lugar()], ["Maíz", conGuia]);
   await p.cerrar();
 });
 
