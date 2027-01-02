@@ -987,14 +987,31 @@ test("una fuente sin versión dice cuándo se consultó, no desde cuándo está 
 
 test("Escape cierra el menú del teléfono y devuelve el foco", { skip: omitir }, async () => {
   const p = await abrir("datos", "/", { ancho: 375, alto: 812 });
+  await p.evaluar(() => window.scrollTo({ top: 900, behavior: "instant" }));
   await pulsar(p, ".nav-hamburger");
+  const lugar = await p.evaluar(() => scrollY);
+  assert.ok(lugar > 400, "el menú se abre lejos del comienzo");
   const abierto = () => p.evaluar(() => document.querySelector(".nav-hamburger").ariaExpanded);
   assert.equal(await abierto(), "true");
   await p.tecla("Tab");
   await p.tecla("Escape");
   await p.evaluar(() => new Promise((listo) => setTimeout(listo, 50)));     // el foco vuelve cuando el diálogo ya se quitó
   assert.deepEqual([await abierto(), await p.evaluar(() => document.activeElement.classList.contains("nav-hamburger"))], ["false", true]);
+  assert.equal(await p.evaluar(() => scrollY), lugar, "la página se queda donde se estaba leyendo");
   await p.cerrar();
+});
+
+test("en el menú y en el pie, el enlace de la página en que ya se está sube al comienzo", { skip: omitir }, async () => {
+  for (const [ruta, ancho, enlace, nombre] of [["/prediccion?municipio=73268&cultivo=1&anio=2026", 1280, "header .nav-link", "Predicción"], ["/metodologia", 1280, "header .nav-link", "Cómo funciona"],
+    ["/prediccion?municipio=73268&cultivo=1&anio=2026", 390, ".nav-mobile a", "Predicción"], ["/", 390, "header .brand", "Alpa"], ["/precios?grupo=Frutas", 390, "footer a", "Precios"]]) {
+    const p = await abrir("datos", ruta, { ancho, alto: 700 });
+    assert.ok(await p.evaluar(() => { window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }); return scrollY; }) > 100, ruta);
+    if (enlace.startsWith(".nav-mobile")) await pulsar(p, ".nav-hamburger");
+    await pulsar(p, enlace, nombre);
+    await conDireccion(p, ruta.split("?")[0]);
+    assert.equal(await p.evaluar(() => scrollY), 0, `${nombre} en ${enlace} a ${ancho} px`);
+    await p.cerrar();
+  }
 });
 
 test("una dirección que no existe responde 404 con la página de Alpa, también en modo oscuro", { skip: omitir }, async () => {

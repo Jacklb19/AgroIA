@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { REPO_URL, DOCS_URL } from "./contenido";
+import EnlacePagina from "./EnlacePagina";
 
 const PAGINAS = [
   ["/prioridades", "Qué revisar primero"], ["/prediccion", "Predicción"], ["/precios", "Precios"],
@@ -19,7 +20,7 @@ export default function Footer() {
           <div className="pie-saludo">Hecho con datos abiertos</div>
           <p>Alpa pronostica el rendimiento de los cultivos en los municipios de Colombia. La hizo el equipo SUMAK, de la Universidad Cooperativa de Colombia.</p>
         </div>
-        <nav aria-label="Páginas de Alpa">{PAGINAS.map(([href, nombre]) => <Link key={href} href={href}>{nombre}</Link>)}</nav>
+        <nav aria-label="Páginas de Alpa">{PAGINAS.map(([href, nombre]) => <EnlacePagina key={href} href={href}>{nombre}</EnlacePagina>)}</nav>
         <nav aria-label="Proyecto y fuentes">{FUERA.map(([href, nombre]) => <a key={href} href={href} target="_blank" rel="noopener noreferrer">{nombre}</a>)}</nav>
         <p className="pie-imprenta">
           © Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA. Letras: Archivo y Manuale, de Omnibus-Type.
