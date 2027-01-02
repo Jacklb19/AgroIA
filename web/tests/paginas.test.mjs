@@ -2113,6 +2113,11 @@ test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al fo
   await p.evaluar(() => history.back());
   await p.reposo();
   assert.deepEqual((await mirar()).slice(0, 3), ["Maíz", "Maíz", null], "«atrás» vuelve al anterior");
+  /* Al girar una tableta el formulario queda al lado y la lista deja de estar: si estaba abierta, se cierra. */
+  await tocar(p, "#otro-cultivo", "", { dedo: true });
+  await p.cdp("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 1, mobile: true });
+  await p.reposo();
+  assert.equal(await p.evaluar(() => [...document.querySelectorAll("[role=option]")].some((e) => e.checkVisibility())), false);
   await p.cerrar();
   const q = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 900 });
   assert.equal(await q.evaluar(() => document.querySelector("#otro-cultivo").checkVisibility()), false, "al lado del formulario no hace falta");

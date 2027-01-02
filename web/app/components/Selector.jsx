@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Select } from "@base-ui/react/select";
 import { AnimatePresence, motion } from "motion/react";
@@ -81,6 +81,13 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   const buscador = Boolean(consulta) || lista.length >= CON_BUSCADOR;
   const cambiar = (v) => { if (v !== actual) onCambio(v); };       // tocar la opción que ya estaba elegida no cambia nada
   const abrir = (si) => { if (si) setLado(ladoPara(boton.current, lista.length, buscador)); setAbierta(si); };
+  /* Al girar la pantalla, el botón puede dejar de verse; su lista se cierra con él. */
+  useEffect(() => {
+    if (!abierta) return;
+    const alGirar = () => { if (!boton.current?.checkVisibility()) setAbierta(false); };
+    window.addEventListener("resize", alGirar);
+    return () => window.removeEventListener("resize", alGirar);
+  }, [abierta]);
   const escondida = { opacity: 0, y: lado === "top" ? 10 : -10, scale: 0.97 };
   /* Base UI deja la lista en la página después de abrirla por primera vez: desde ahí solo se muestra y se esconde. */
   const caja = montada
