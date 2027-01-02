@@ -28,7 +28,7 @@ Principios que no se negocian:
 - **Precios diarios**: más de 720.000 filas desde febrero de 2020 y pronóstico a diez días hábiles. Cómo se cargan y qué tan bueno es el pronóstico: `docs/alpa/precios.md`. El modelo se usa desde el día en que mejora al menos 5 % al último precio; antes se publica el último precio. El rango contiene el precio 8 de cada 10 veces.
 - **Cargas programadas**: `.github/workflows/actualizar-datos.yml` trae precios dos veces cada día hábil y las demás fuentes cada cinco días. Solo corre desde la rama principal y sin sus secretos termina bien y lo avisa.
 - **Base**: migraciones numeradas, tres roles con permisos mínimos, publicación por versiones y vuelta atrás.
-- **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Inicio abre con el mapa de sequía; «Qué revisar primero» (`/prioridades`) filtra por área y tiene una lista de municipios con sequía. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
+- **Web**: Next.js 16 en Vercel, con la base en Supabase. También puede llevar una copia incrustada de los datos. Inicio abre con Colombia en 3D y la sequía de cada municipio: al elegir un departamento la cámara vuela hasta él y a los lados sale lo que más se cosecha. Muestra el pronóstico del año en curso; «Qué revisar primero» (`/prioridades`) filtra por área y tiene una lista de municipios con sequía. Trae precios de cada día (`/precios`), insumos (`/precios/insumos`), estado de los datos (`/datos?vista=actualizacion`), glosario, CSV y el video de Inicio (`web/public/video/`; el `.jpg` se agrega con `git add -f`).
 - **Asistente**: doce herramientas que solo leen la base, con las mismas consultas de la API (`web/lib/preciosBd.js`, `web/lib/insumosBd.js`). Sin clave de un modelo, la página dice que no está activo.
 - **Power BI**: informe de once páginas escrito con código en `powerbi/`, comprobado contra SQL. Está en la cuenta de Steven, con enlace público, y se carga solo en «Explorar datos»; se actualiza cada día a las 3:00 a. m. El mismo código escribe **AlpaTelefono**, con las páginas en vertical, que todavía no se ha publicado.
 - **Huawei Cloud**: imágenes, Terraform y guías ensayadas en local. No se ha ejecutado nada en la nube.
@@ -64,14 +64,14 @@ run_prices.py      precios diarios
 
 ## 6. Pendientes
 
-El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs/alpa/plan-mejoras.md`. Además:
+La lista para el equipo está en `COSAS_PENDIENTES.md`, en la raíz: se actualiza junto con esta. El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs/alpa/plan-mejoras.md`. Además:
 
 1. Validar la regla de prioridad con personal técnico del piloto. Hoy marca 8 de 32.538.
 2. Clave del asistente (`ANTHROPIC_API_KEY` o `GROQ_API_KEY`) en Vercel y prueba con respuestas reales.
 3. Secretos de GitHub para las cargas programadas (`docs/alpa/actualizacion.md`). El flujo no ha corrido todavía en GitHub.
 4. Cuenta de Huawei Cloud: primera ejecución real de ModelArts y ECS.
 5. Publicar AlpaTelefono en la cuenta de Steven y poner su dirección en `urlTelefono` (`web/app/components/tableros.js`). Falta verlo en pantalla.
-6. Rediseño de la página: propuesta en la rama `alpa/rediseno`. Abre con Colombia en 3D: al elegir un departamento la cámara vuela hasta él y a los lados sale lo que más se cosecha. Muestra el pronóstico del año en curso (2027); la publicada todavía abre en 2026. Su sistema de diseño, sus bibliotecas y cómo se rehace el relieve están en `docs/alpa/diseno.md` de esa rama. Steven decide si reemplaza a la actual. Si la aprueba, hay que grabar de nuevo el video de Inicio: muestra la página de antes.
+6. Grabar de nuevo el video de Inicio: muestra la página de antes del rediseño. El sistema de diseño, sus bibliotecas y cómo se rehace el relieve están en `docs/alpa/diseno.md`.
 7. Licencia del repositorio y borrado de las conversaciones antiguas del chat.
 
 ## 7. Decisiones del usuario
@@ -87,4 +87,5 @@ El plan aprobado, con su orden y cuándo está listo cada bloque, está en `docs
 - 31 dic 2026: Steven pidió darle profundidad al rediseño: mallas de degradados con grano en vez de colores planos, fichas que suben con el cursor, una letra con remates junto a la otra, solo verde, blanco y naranja, y la mazorca en fotogramas en vez de 3D.
 - 31 dic 2026: Steven pidió Framer Motion, íconos, listas y barras con mejor acabado, más colores si quedan bien (el verde sigue al frente), cuadrículas mejores y una mazorca que no invada. También un mapa de Colombia en 3D donde se elige el departamento en una lista y aparecen sus productos.
 - 31 dic 2026: cada departamento se modela por separado. Al elegirlo, la cámara se acerca y queda solo él.
+- 1 ene 2027: Steven pidió parar las mejoras, publicar la página nueva y dejarle al equipo la lista de cosas pendientes.
 - Claude no aparece como autor ni coautor en commits, PR ni archivos.

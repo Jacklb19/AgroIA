@@ -4,7 +4,7 @@
 
 Proyecto del equipo **SUMAK**, Universidad Cooperativa de Colombia, para la Huawei ICT Competition (Innovación).
 
-**[Ver la demo y el video](https://alpa-colombia.vercel.app)**
+**[Ver la demo y el video](https://alpa-colombia.vercel.app)** · **[Cosas pendientes: lo que falta revisar](COSAS_PENDIENTES.md)**
 
 ---
 

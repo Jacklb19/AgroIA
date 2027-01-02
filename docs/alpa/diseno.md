@@ -1,6 +1,6 @@
 # Diseño de la página
 
-Propuesta de rediseño en la rama `alpa/rediseno`. La página publicada no cambia hasta que Steven lo apruebe.
+Cómo está hecha la página que se publicó el 1 de enero de 2027. Se trabajó en la rama `alpa/rediseno`, que ya está unida a `alpa/integracion`.
 
 ## La idea
 
@@ -123,7 +123,7 @@ Lo mueven CSS y Motion, con los tiempos y la curva de `propiedades.css`.
 - Los tres pasos (reunir, aprender, decidir) comparten una pantalla fija: al bajar se enciende cada uno.
 - Con «reducir movimiento» activado en el equipo nada se mueve solo ni sigue la página, y se lee todo. El mapa se puede girar con la mano, y al elegir un departamento se pasa a él sin vuelo.
 
-## Lo que falta si se aprueba
+## Lo que falta
 
 El video de Inicio muestra la página y el logotipo de antes. Por ahora solo se cambió su portada (`web/public/video/alpa.jpg`), que es un cuadro del mismo video sin subtítulo; habría que grabarlo de nuevo.
 
