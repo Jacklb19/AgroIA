@@ -321,7 +321,7 @@
 
 /* ── Cómo funciona ── */
 /* El índice acompaña la página debajo del menú; al saltar a una parte, su título queda más abajo que él. */
-:root:has(.indice) { scroll-padding-top: calc(var(--barra) + var(--toque) + var(--espacio-5)); }
+:root:has(.indice) { --tapado: calc(var(--barra) + var(--toque) + var(--espacio-5)); }
 .indice { position: sticky; top: calc(var(--barra) + var(--espacio-1)); z-index: var(--capa-indice); max-width: var(--pagina); margin-inline: auto; padding-inline: var(--margen); pointer-events: none; }
 .indice > div { position: relative; display: flex; width: fit-content; max-width: 100%; padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tarjeta); box-shadow: var(--sombra-2); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 /* Lo que pasa por detrás se desenfoca: no asoman pedazos de letras alrededor. */

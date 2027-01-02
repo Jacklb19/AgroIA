@@ -2105,9 +2105,9 @@ const conMuchosCultivos = async () => {
 
 test("en una ventana baja, o con el teclado abierto, la lista deja ver al menos tres opciones enteras", { skip: omitir }, async () => {
   const [, muchos] = await conMuchosCultivos();
-  for (const [ancho, alto, queda] of [[740, 290], [667, 325], [740, 360], [360, 640, 256]]) {
-    const p = await abrir("datos", "/prediccion", { ancho, alto, respuestas: { "/api/cultivos?muni=73268": muchos } });
-    await tocar(p, "#f-cultivo", "", { dedo: true });
+  for (const [ancho, alto, queda] of [[740, 290], [667, 325], [740, 360], [360, 640, 256], [1280, 430], [1093, 496]]) {
+    const p = await abrir("datos", "/prediccion", { ancho, alto, respuestas: { "/api/cultivos?muni=73268": muchos } }), dedo = ancho < 900;
+    await tocar(p, "#f-cultivo", "", { dedo });
     if (queda) {       // al tocar el buscador sale el teclado, que se lleva buena parte del alto
       await tocar(p, ".selector-buscar input", "", { dedo: true });
       await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: queda, deviceScaleFactor: 1, mobile: true });
@@ -2120,10 +2120,53 @@ test("en una ventana baja, o con el teclado abierto, la lista deja ver al menos 
     assert.ok(enteras >= 3, `a ${ancho} × ${queda ?? alto} se ven ${enteras}`);
     await p.cdp("Input.insertText", { text: "mas 7" });
     await p.reposo();
-    await tocar(p, "[role=option]", "Otro más 7", { dedo: true });
+    await tocar(p, "[role=option]", "Otro más 7", { dedo });
     assert.equal(await elegida(p, "#f-cultivo"), "Otro más 7");
     await p.cerrar();
   }
+});
+
+test("en una ventana baja, un toque doble o un clic lento en una lista no elige nada ni mueve la página", { skip: omitir }, async () => {
+  const [, muchos] = await conMuchosCultivos(), espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const [ruta, lista, ancho, alto, gesto] of [["/precios", "#pr-grupo", 740, 290, "toque doble"], ["/prediccion", "#f-cultivo", 740, 290, "toque doble"], ["/prediccion", "#f-cultivo", 360, 420, "toque doble"],
+    ["/prediccion", "#f-cultivo", 1280, 430, "clic doble"], ["/prediccion", "#f-cultivo", 1093, 496, "clic lento"], ["/precios", "#pr-orden", 911, 413, "clic lento"]]) {
+    const p = await abrir("datos", ruta, { ancho, alto, respuestas: { "/api/cultivos?muni=73268": muchos } });
+    const punto = await p.evaluar((s) => {
+      const boton = document.querySelector(s);
+      boton.scrollIntoView({ block: "center", behavior: "instant" });
+      const r = boton.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, lista);
+    const estado = async () => [await elegida(p, lista), await p.evaluar(() => Math.round(scrollY))], antes = await estado(), dedo = gesto === "toque doble";
+    if (dedo) await p.cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+    for (const clickCount of gesto === "clic lento" ? [1] : [1, 2]) {
+      await (dedo ? p.cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [punto] }) : p.cdp("Input.dispatchMouseEvent", { type: "mousePressed", ...punto, button: "left", clickCount }));
+      await espera(gesto === "clic lento" ? 600 : 30);
+      await (dedo ? p.cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }) : p.cdp("Input.dispatchMouseEvent", { type: "mouseReleased", ...punto, button: "left", clickCount }));
+      await espera(120);
+    }
+    await p.reposo();
+    const abierta = await p.evaluar((s) => document.querySelector(s).ariaExpanded, lista);
+    assert.deepEqual([abierta, ...(await estado())], [String(gesto !== "clic doble"), ...antes], `${gesto} en ${lista} a ${ancho} × ${alto}`);
+    await p.cerrar();
+  }
+});
+
+test("la tabla de una gráfica cabe en el teléfono y, si se corre, una sombra dice que hay cifras debajo de la primera columna", { skip: omitir }, async () => {
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 360, alto: 800 });
+  const correr = (x) => p.evaluar(async (x) => {
+    const tabla = [...document.querySelectorAll(".datos-tabla")].find((d) => d.checkVisibility()), caja = tabla.querySelector(".table-scroll"), primera = tabla.querySelector("tbody th");
+    tabla.open = true;
+    caja.scrollLeft = x;
+    await new Promise((r) => setTimeout(r, 120));
+    return { corrida: caja.scrollLeft > 0, fija: Math.round(primera.getBoundingClientRect().x - caja.getBoundingClientRect().x) === 0, sombra: getComputedStyle(primera, "::after").content !== "none" };
+  }, x);
+  assert.deepEqual(await correr(500), { corrida: false, fija: true, sombra: false }, "a 360 px cabe entera");
+  await p.cdp("Emulation.setDeviceMetricsOverride", { width: 300, height: 800, deviceScaleFactor: 1, mobile: true });
+  await p.reposo();
+  assert.deepEqual(await correr(500), { corrida: true, fija: true, sombra: true });
+  assert.deepEqual(await correr(0), { corrida: false, fija: true, sombra: false });
+  await p.cerrar();
 });
 
 test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al formulario", { skip: omitir }, async () => {

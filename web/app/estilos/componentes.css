@@ -121,10 +121,11 @@
 .data-table th > .foto-producto { position: absolute; left: var(--espacio-5); top: 50%; translate: 0 -50%; }
 .datos-tabla { margin-top: var(--espacio-3); }
 .datos-tabla summary { display: flex; align-items: center; width: fit-content; min-height: var(--toque); color: var(--aviso); font-size: var(--letra-dato); font-weight: var(--peso-fuerte); cursor: pointer; }
-/* La sombra de un borde dice que la tabla sigue hacia ese lado. Cuando ya no hay más la tapa el fondo, que se mueve con la tabla. */
-.datos-tabla .table-scroll { --sombra-lado: color-mix(in srgb, var(--campo) 24%, transparent), transparent; max-height: 320px; border-radius: var(--redondeo-2); background: linear-gradient(90deg, var(--hueco) 40%, transparent) left / 36px 100% no-repeat local, linear-gradient(-90deg, var(--hueco) 40%, transparent) right / 36px 100% no-repeat local, linear-gradient(90deg, var(--sombra-lado)) left / 12px 100% no-repeat, linear-gradient(-90deg, var(--sombra-lado)) right / 12px 100% no-repeat, var(--hueco); }
+/* La sombra de un lado dice que la tabla sigue hacia allá. A la derecha, cuando ya no hay más la tapa el fondo, que se mueve con la tabla. */
+.datos-tabla .table-scroll { --sombra-lado: color-mix(in srgb, var(--campo) 28%, transparent), transparent; max-height: 320px; border-radius: var(--redondeo-2); background: linear-gradient(-90deg, var(--hueco) 40%, transparent) right / 36px 100% no-repeat local, linear-gradient(-90deg, var(--sombra-lado)) right / 12px 100% no-repeat, var(--hueco); }
 .datos-tabla .data-table { min-width: 460px; }
-.datos-tabla .data-table :is(th, td):first-child { position: sticky; left: 0; background: var(--hueco); box-shadow: 1px 0 var(--linea); }      /* al correrla se sigue sabiendo de qué es cada fila */
+.datos-tabla .data-table :is(th, td):first-child { position: sticky; left: 0; background: var(--hueco); }      /* al correrla se sigue sabiendo de qué es cada fila */
+.datos-tabla .corrida :is(th, td):first-child::after { content: ""; position: absolute; inset: 0 auto 0 100%; width: 12px; background: linear-gradient(90deg, var(--sombra-lado)); pointer-events: none; }      /* sin ella, una cifra a medio tapar parecería completa */
 
 /* ── Pestañas (Radix Tabs) ── */
 .tabs { display: flex; gap: var(--espacio-1); width: fit-content; max-width: 100%; margin-bottom: var(--espacio-5); padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tema-suave, color-mix(in srgb, var(--rocio) 55%, var(--tarjeta))); }
@@ -159,6 +160,7 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 .selector-flecha { display: grid; flex: none; color: var(--hoja); transition: transform var(--tiempo-2) var(--curva); }
 [data-popup-open] > .selector-flecha { transform: rotate(180deg); }
 .selector-lugar { z-index: var(--capa-nota); outline: none; }
+:root:has(.selector-boton[data-popup-open]) { scroll-padding-top: 0; }      /* si no, al poner el foco en una lista que va encima de su botón la página saltaría */
 .selector-lista { display: flex; flex-direction: column; width: max(var(--anchor-width), 236px); max-width: var(--available-width); max-height: min(var(--available-height), 408px); border-radius: var(--redondeo-3); background: var(--malla-tarjeta); box-shadow: var(--sombra-lista); color: var(--tinta); font-size: var(--letra-dato); transform-origin: var(--transform-origin); overflow: hidden; outline: none; }
 .sugerencias { transition: opacity var(--tiempo-1), transform var(--tiempo-2) var(--curva); }
 .sugerencias:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: translateY(calc(-1 * var(--espacio-2))) scale(0.97); }
@@ -185,6 +187,9 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 .selector-nombre small { display: block; color: var(--tinta-suave); font-size: var(--letra-nota); font-weight: var(--peso-normal); }
 .selector-marca { display: grid; flex: none; color: var(--hoja); }
 .selector-nota { flex: none; margin: 0 var(--espacio-4); padding: var(--espacio-3) 0; border-top: 1px solid var(--linea); color: var(--tinta-suave); font-size: var(--letra-nota); line-height: var(--renglon-corto); }
+/* Con poco alto, o con el teclado del teléfono abierto, primero las opciones. */
+@media (max-height: 540px) { .selector-nota { display: none; } }
+@media (pointer: coarse) { .selector-buscar:focus-within ~ .selector-nota { display: none; } }
 .selector-grupo { padding: var(--espacio-3) var(--espacio-3) var(--espacio-1); color: var(--tinta-suave); font-size: var(--letra-nota); font-weight: var(--peso-medio); }
 .selector.grande .selector-boton { height: var(--boton); padding-inline: var(--espacio-5); border-radius: var(--redondeo-total); background: var(--claro); box-shadow: var(--sombra-1); font-size: var(--letra-texto); font-weight: var(--peso-medio); }
 .selector.grande .selector-boton:hover:not([data-disabled]) { box-shadow: var(--sombra-2); }
@@ -352,7 +357,7 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
 @media (min-width: 901px) {
   /* En una lista larga los títulos de las columnas se quedan a la vista al bajar. Para eso la tabla no puede tener su propio
      desplazamiento: aquí siempre cabe. Lo que se enfoca con el teclado queda debajo de ellos. */
-  :root:has(.card.table-scroll > .fichas) { scroll-padding-top: calc(var(--barra) + var(--espacio-9)); }
+  :root:has(.card.table-scroll > .fichas) { --tapado: calc(var(--barra) + var(--espacio-9)); }
   .card.table-scroll:has(> .fichas) { overflow: visible; }
   .card.table-scroll > .fichas thead th { position: sticky; top: var(--barra); z-index: var(--capa-sobre); background: color-mix(in srgb, var(--rocio) 12%, var(--tarjeta)); box-shadow: inset 0 -1px var(--linea); }
   .card.table-scroll > .fichas thead th:first-child { border-top-left-radius: var(--redondeo-3); }
@@ -397,8 +402,11 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .tabla-justa.compact :is(th, td) { padding-inline: 0 var(--espacio-2); }
   .tabla-justa.compact :is(th, td):last-child { padding-right: 0; }
   .tabla-justa :is(td, thead th), .tabla-justa.de-nombres .num { white-space: normal; }
-  .datos-tabla .data-table { min-width: 0; }
-  .datos-tabla .data-table :is(th, td) { padding-inline: var(--espacio-2); }
+  .datos-tabla .table-scroll { margin-inline: calc(-1 * var(--espacio-2)); }
+  .datos-tabla .data-table { min-width: 0; font-stretch: var(--anchura-justa); }
+  .datos-tabla .data-table :is(th, td) { padding-inline: var(--espacio-1); }
+  .datos-tabla .data-table :is(th, td):first-child { padding-left: var(--espacio-2); }
+  .datos-tabla .data-table :is(th, td):last-child { padding-right: var(--espacio-2); }
   .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; border-radius: var(--redondeo-3); }
   .tab { padding-inline: var(--espacio-2); border-radius: var(--redondeo-2); line-height: var(--renglon-corto); white-space: normal; }
   .tab svg { display: none; }

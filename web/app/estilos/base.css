@@ -2,7 +2,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-padding-top: calc(var(--barra) + var(--espacio-4)); -webkit-text-size-adjust: 100%; }
+html { --tapado: calc(var(--barra) + var(--espacio-4)); scroll-padding-top: var(--tapado); -webkit-text-size-adjust: 100%; }
 /* Sin desplazamiento suave en ninguna página: si se pulsa «atrás» mientras uno sigue en marcha, Chrome descarta el lugar
    donde estaba la lista y la deja al comienzo. */
 body {

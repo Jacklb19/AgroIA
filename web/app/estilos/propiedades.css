@@ -26,6 +26,7 @@
   --peso-titulo: 500;                                     /* Títulos con remates */
   --anchura-titulo: 109%;                                 /* Ancho de la letra del nombre Alpa */
   --anchura-dato: 96%;                                    /* Ancho de la letra en las tablas: un poco más estrecha */
+  --anchura-justa: 84%;                                   /* Y en las tablas de una gráfica, para que quepan en el teléfono */
   --tramo-titulo: -0.022em;                               /* Separación entre letras de los títulos grandes */
   --tramo-subtitulo: -0.015em;                            /* Separación entre letras de subtítulos y cifras */
   --renglon-titulo: 1.04;                                 /* Alto de línea de los títulos grandes */

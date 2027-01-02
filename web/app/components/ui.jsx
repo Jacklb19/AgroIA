@@ -107,10 +107,11 @@ export function Descarga({ href, children = "Descargar para Excel (CSV)" }) {
 
 /* Los datos de una gráfica en una tabla, para leerlos sin verla. La primera columna es el encabezado de cada fila. */
 export function TablaDatos({ titulo, columnas, filas }) {
+  const [corrida, setCorrida] = useState(false);
   return (
     <details className="datos-tabla">
       <summary>Ver los datos en una tabla</summary>
-      <div className="table-scroll" tabIndex={0} role="group" aria-label={`Tabla de datos: ${titulo}`}>
+      <div className={`table-scroll ${corrida ? "corrida" : ""}`} onScroll={(e) => setCorrida(e.currentTarget.scrollLeft > 0)} tabIndex={0} role="group" aria-label={`Tabla de datos: ${titulo}`}>
         <table className="data-table compact">
           <caption className="solo-lector">{titulo}</caption>
           <thead><tr>{columnas.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
