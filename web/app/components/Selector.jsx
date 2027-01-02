@@ -81,10 +81,11 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   const buscador = Boolean(consulta) || lista.length >= CON_BUSCADOR;
   const cambiar = (v) => { if (v !== actual) onCambio(v); };       // tocar la opción que ya estaba elegida no cambia nada
   const abrir = (si) => { if (si) setLado(ladoPara(boton.current, lista.length, buscador)); setAbierta(si); };
-  /* Al girar la pantalla, el botón puede dejar de verse; su lista se cierra con él. */
+  /* Al girar la pantalla el botón cambia de sitio o deja de verse, y la lista se cierra. Si solo cambia el alto es el teclado, que sale al
+     buscar, o la barra del navegador. */
   useEffect(() => {
     if (!abierta) return;
-    const alGirar = () => { if (!boton.current?.checkVisibility()) setAbierta(false); };
+    const ancho = window.innerWidth, alGirar = () => { if (window.innerWidth !== ancho) setAbierta(false); };
     window.addEventListener("resize", alGirar);
     return () => window.removeEventListener("resize", alGirar);
   }, [abierta]);

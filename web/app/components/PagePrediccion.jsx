@@ -379,10 +379,10 @@ export default function PagePrediccion() {
   const ultimo = useRef(null);
   const [cambiada, setCambiada] = useState(false);
   useEffect(() => {
-    if (!r) return;
-    ultimo.current = r;
+    if (!pronostico.datos) return;
+    if (r) ultimo.current = r;
     setCambiada(false);
-  }, [r]);
+  }, [pronostico.datos]);
   useEffect(() => {
     const alVolver = () => setCambiada(false);
     window.addEventListener("popstate", alVolver);
@@ -390,13 +390,19 @@ export default function PagePrediccion() {
   }, []);
   const esperando = Boolean(enviada || comprobando || aMedias);
   const viejo = !pronostico.datos && (esperando || cambiada) ? ultimo.current : null, hoja = r ?? viejo;
-  /* De dónde salió la consulta que está en camino: de la «lista» de otros cultivos de la tarjeta, de una «vuelta» a lo que ya estaba o,
-     si está vacío, del botón o de un enlace. */
+  /* De dónde salió lo que tiene la dirección: de un «cambio» en el formulario, de la «lista» de otros cultivos de la tarjeta, de una
+     «vuelta» a lo que ya estaba o, si está vacío, del botón, de un enlace o del menú. */
   const origen = useRef("");
+  /* El menú también quita la consulta de la dirección, pero lo que pide es el formulario sin resultado. */
+  useEffect(() => {
+    if (completa || origen.current === "cambio") return;
+    origen.current = "";
+    setCambiada(false);
+  }, [completa]);
   /* Si en el formulario se vuelve a elegir lo que ya estaba, el pronóstico se muestra otra vez sin esperar al botón. */
   const deVuelta = Boolean(cambiada && !completa && viejo && cultivo && claveDe(viejo) === claveDe({ municipio: muni, cultivo, anio }));
   useEffect(() => {
-    if (!deVuelta) return;
+    if (!deVuelta || origen.current !== "cambio") return;
     origen.current = "vuelta";
     consultar();
   }, [deVuelta]);
@@ -411,7 +417,7 @@ export default function PagePrediccion() {
      nueva ocupa la entrada del formulario sin consultar: «atrás» va de un pronóstico al anterior. */
   const elegir = (cambio) => {
     setAviso("");
-    origen.current = "";
+    origen.current = "cambio";
     if (hoja) setCambiada(true);
     setBorrador({ ...eleccion, ...cambio });
     if (completa) ponerDireccion({}, "pushState");
@@ -431,11 +437,13 @@ export default function PagePrediccion() {
 
   /* En pantallas angostas el resultado queda debajo del formulario y, al llegar, se baja hasta él; en una «vuelta» no, porque la persona sigue
      en el formulario. Desde la «lista» se pasa a otro cultivo sin volver al formulario: como la tarjeta que llega es nueva, se le devuelve
-     el foco a la suya. */
+     el foco a la suya. Con una lista abierta no se mueve nada: la persona ya está eligiendo otra cosa. */
   useEffect(() => {
     if (!pronostico.datos && !pronostico.error) return;
-    if (window.innerWidth <= 900 && origen.current !== "vuelta") tourRefs.result.current.scrollIntoView();
-    if (origen.current === "lista") document.getElementById("otro-cultivo")?.focus({ preventScroll: true });
+    if (!document.querySelector(".selector-boton[aria-expanded=true]")) {
+      if (window.innerWidth <= 900 && origen.current !== "vuelta") tourRefs.result.current.scrollIntoView();
+      if (origen.current === "lista") document.getElementById("otro-cultivo")?.focus({ preventScroll: true });
+    }
     origen.current = "";
   }, [pronostico.datos, pronostico.error]);
   const verOtro = (id) => {

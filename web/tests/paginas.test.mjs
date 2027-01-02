@@ -2120,7 +2120,15 @@ test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al fo
   await tocar(p, "#otro-cultivo", "", { dedo: true });
   await p.cdp("Emulation.setDeviceMetricsOverride", { width: 1180, height: 820, deviceScaleFactor: 1, mobile: true });
   await p.reposo();
-  assert.equal(await p.evaluar(() => [...document.querySelectorAll("[role=option]")].some((e) => e.checkVisibility())), false);
+  const seVeLaLista = () => p.evaluar(() => [...document.querySelectorAll("[role=option]")].some((e) => e.checkVisibility()));
+  assert.equal(await seVeLaLista(), false);
+  /* Las del formulario también se cierran al girar: en un teléfono acostado no quedaría sitio para verlas. Con el teclado, que solo quita alto, no. */
+  for (const [width, height, queda] of [[390, 844, true], [390, 560, true], [844, 390, false]]) {
+    await p.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+    await p.reposo();
+    if (height === 844) await tocar(p, "#f-cultivo", "", { dedo: true });
+    assert.equal(await seVeLaLista(), queda, `${width} × ${height}`);
+  }
   await p.cerrar();
   const q = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 1366, alto: 900 });
   assert.equal(await q.evaluar(() => document.querySelector("#otro-cultivo").checkVisibility()), false, "al lado del formulario no hace falta");
@@ -2208,6 +2216,43 @@ test("cambiar de idea a mitad de una consulta no desordena la página", { skip: 
   await tocar(p, "[role=option]", "Arroz");
   await soltar();
   await quedaEn("Arroz", "la lista que quedó abierta sigue sirviendo");
+
+  /* «Predicción», en el menú, lleva al formulario sin resultado al primer toque, pase lo que pase con la consulta. */
+  const alMenu = async (mensaje) => {
+    await pulsar(p, "header a", "Predicción");
+    await conDireccion(p, "/prediccion");
+    assert.equal(await p.evaluar(() => document.querySelectorAll(".hoja").length), 0, mensaje);
+  };
+  const pedir = async (nombre) => { await elegir(p, "#f-cultivo", nombre); await pulsar(p, "form button[type=submit]"); };
+  await red({ enCamino: [] });
+  await pedir("Papaya");
+  await alMenu("con la consulta en camino");
+  await soltar();
+  await pulsar(p, "form button[type=submit]");
+  await quedaEn("Papaya");
+  await red({ falla: idDe("Arroz") });
+  await pedir("Arroz");
+  await alMenu("tras un fallo");
+  await pedir("Papaya");
+  await quedaEn("Papaya");
+  await pedir("Arroz");
+  await red({ enCamino: [] });
+  await elegir(p, "#f-cultivo", "Papaya");
+  await alMenu("mientras se vuelve a lo que ya estaba");
+  await soltar();
+
+  /* Si la respuesta llega con una lista abierta, la página no se mueve debajo del dedo y lo que se toca es lo que queda elegido. */
+  await red({ falla: null });
+  await pedir("Papaya");
+  await quedaEn("Papaya");
+  await red({ enCamino: [] });
+  await pedir("Arroz");
+  await tocar(p, "#f-cultivo");
+  const quieta = await lugar();
+  await soltar();
+  assert.deepEqual([await texto(p, ".result-head h2"), await lugar()], ["Arroz", quieta]);
+  await tocar(p, "[role=option]", "Maíz");
+  assert.equal(await elegida(p, "#f-cultivo"), "Maíz");
   await p.cerrar();
 });
 
