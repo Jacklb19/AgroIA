@@ -4,19 +4,22 @@ import { useEffect, useRef, useState } from "react";
 const PAD = 10;                                          // lo que el resalte deja alrededor de cada elemento
 const MENU = 88;                                         // lo que tapa el menú fijo: scroll-padding-top de estilos/base.css
 const entre = (min, v, max) => Math.max(min, Math.min(v, max));
-/* En un teléfono acostado el globo es una franja baja (estilos/paginas.css), va más cerca y solo se resalta lo principal. */
-const acostado = () => matchMedia("(max-width: 900px) and (max-height: 480px)").matches;
+/* Lo que cabe en la pantalla. En una ventana baja, como un teléfono acostado, el globo es una franja (estilos/paginas.css) y va más cerca.
+   Si es baja o angosta, no cabe al lado de lo que explica: va debajo o encima. */
+function espacio() {
+  const { innerWidth: w, innerHeight: h } = window, baja = matchMedia("(max-height: 480px)").matches;
+  return { w, h, apilado: baja || w <= 900, borde: baja ? 8 : 16, lejos: PAD + (baja ? 8 : 22) };
+}
 
 /* Dónde va el globo, según lo que mide, respecto al elemento resaltado: siempre dentro de la pantalla. */
 function posicion({ rect, ancho, alto }, placement) {
-  const { innerWidth: w, innerHeight: h } = window;
-  const lado = w <= 900 ? (rect.top > h / 2 ? "top" : "bottom") : placement;
-  const borde = acostado() ? 8 : 16, lejos = PAD + (acostado() ? 8 : 22);
+  const { w, h, apilado, borde, lejos } = espacio();
+  const lado = apilado ? (rect.top > h / 2 ? "top" : "bottom") : placement;
   if (lado === "right" || lado === "left") {
     const top = entre(borde, rect.top + rect.height / 2 - alto / 2, h - alto - borde);
     return lado === "right" ? { top, left: rect.right + lejos } : { top, right: w - rect.left + lejos };
   }
-  const left = entre(borde, rect.left, w - ancho - borde);
+  const left = entre(16, rect.left, w - ancho - 16);
   return lado === "top"
     ? { bottom: entre(borde, h - rect.top + lejos, h - alto - borde), left }
     : { top: entre(borde, rect.bottom + lejos, h - alto - borde), left };
@@ -41,20 +44,25 @@ export default function TourOverlay({ steps, refs, onClose }) {
   }, []);
 
   useEffect(() => {
-    let el;
+    let el, ancho;
     const medir = () => setMedidas({ rect: el.getBoundingClientRect(), ancho: globo.current.offsetWidth, alto: globo.current.offsetHeight });
     const colocar = () => {
-      const todo = refs[current.refKey].current;
-      el = (acostado() && todo.querySelector("[data-principal]")) || todo;
-      /* En el teléfono se alinea por arriba, para que el globo quepa debajo. También si no cabe en la pantalla: arriba está lo principal. */
-      el.scrollIntoView({ block: window.innerWidth <= 900 || el.offsetHeight > window.innerHeight - MENU ? "start" : "center" });
+      const { w, h, apilado, borde, lejos } = espacio(), todo = refs[current.refKey].current;
+      ancho = w;
+      /* Si lo que se explica y el globo no caben uno debajo del otro, se resalta solo lo principal. */
+      const caben = MENU + todo.offsetHeight + lejos + globo.current.offsetHeight + borde <= h;
+      el = (apilado && !caben && todo.querySelector("[data-principal]")) || todo;
+      /* Se alinea por arriba para que el globo quepa debajo, o si no cabe en la pantalla: arriba está lo que importa. */
+      el.scrollIntoView({ block: apilado || el.offsetHeight > h - MENU ? "start" : "center" });
       medir();
     };
+    /* Al girar el teléfono se coloca de nuevo. Si solo cambia el alto, es el navegador que esconde su barra: mover la página estorbaría. */
+    const alCambiar = () => (window.innerWidth === ancho ? medir() : colocar());
     colocar();
-    window.addEventListener("resize", colocar);     // también al girar el teléfono
+    window.addEventListener("resize", alCambiar);
     window.addEventListener("scroll", medir, true);
     return () => {
-      window.removeEventListener("resize", colocar);
+      window.removeEventListener("resize", alCambiar);
       window.removeEventListener("scroll", medir, true);
     };
   }, [step]);

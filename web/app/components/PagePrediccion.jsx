@@ -529,7 +529,7 @@ export default function PagePrediccion() {
               {!esperando && !viejo && (
                 <div className="result-empty">
                   <div className="lupa"><Icon.search size={30} /></div>
-                  <h2 className="head">Tu resultado aparecerá aquí</h2>
+                  <h2 className="head" data-principal>Tu resultado aparecerá aquí</h2>
                   <ul className="empty-list">
                     <li><Icon.check /> Toneladas por hectárea que se esperan cosechar</li>
                     <li><Icon.check /> Rango estimado y qué tan estable ha sido el cultivo</li>
@@ -543,7 +543,7 @@ export default function PagePrediccion() {
               {pronostico.datos?.sin_datos && (
                 <div className="result-empty" role="status">
                   <div className="lupa"><Icon.info size={28} /></div>
-                  <h2 className="head">Sin pronóstico para esta combinación</h2>
+                  <h2 className="head" data-principal>Sin pronóstico para esta combinación</h2>
                   <p className="sub">{pronostico.datos.motivo} Prueba con otro cultivo o año.</p>
                 </div>
               )}

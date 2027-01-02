@@ -2275,7 +2275,7 @@ test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omi
 });
 
 test("la guía no tapa el campo que explica, tampoco con el teléfono acostado", { skip: omitir }, async () => {
-  for (const [ancho, alto] of [[844, 390], [740, 290], [667, 325], [568, 320], [932, 430], [390, 664], [900, 800], [1366, 641]]) {
+  for (const [ancho, alto] of [[844, 390], [740, 290], [667, 325], [568, 320], [915, 412], [932, 430], [390, 664], [375, 553], [800, 500], [900, 800], [1366, 641]]) {
     const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");
     for (let paso = 1; paso <= 4; paso++) {
@@ -2304,21 +2304,30 @@ test("si se gira el teléfono con la guía abierta, se sigue viendo el campo que
     assert.deepEqual(r, { tapa: false, visible: true }, `de ${antes.join(" × ")} a ${despues.join(" × ")}`);
     await p.cerrar();
   }
+  /* Cuando el navegador del teléfono esconde su barra solo cambia el alto: la página se queda donde la persona la dejó. */
+  const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 390, alto: 700, movimientoReducido: true });
+  await pulsar(p, ".btn-tour-start");
+  const lugar = await p.evaluar(() => { window.scrollBy({ top: 60, behavior: "instant" }); return scrollY; });
+  await p.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 756, deviceScaleFactor: 1, mobile: true });
+  await p.reposo();
+  assert.equal(await p.evaluar(() => scrollY), lugar);
+  await p.cerrar();
 });
 
-test("el último paso de la guía muestra la cifra principal", { skip: omitir }, async () => {
-  for (const medidas of [[1280, 720], [900, 800], [375, 812], [844, 390], [740, 290], [667, 375], [568, 320]].map(([ancho, alto]) => ({ ancho, alto }))) {
-    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ...medidas, movimientoReducido: true });
+test("el último paso de la guía muestra la cifra principal o, sin consulta, dónde saldrá", { skip: omitir }, async () => {
+  const CON = "?municipio=73268&cultivo=1&anio=2026", tamanos = [[1280, 720], [900, 800], [800, 500], [375, 812], [375, 553], [320, 568], [915, 412], [844, 390], [740, 290], [667, 375], [568, 320]];
+  for (const [ancho, alto, consulta] of [...tamanos.map((t) => [...t, CON]), [390, 844, ""], [740, 290, ""], [568, 320, ""]]) {
+    const p = await abrir("datos", `/prediccion${consulta}`, { ancho, alto, movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");
     for (let i = 0; i < 4; i++) await pulsar(p, ".tour-next");
     const r = await p.evaluar(() => {
       const [globo, menu] = [".tour-tooltip", "header"].map((s) => document.querySelector(s).getBoundingClientRect()), escrito = document.createRange();
-      escrito.selectNodeContents(document.querySelector(".result-num"));
+      escrito.selectNodeContents(document.querySelector(".result-num, .result-empty .head"));
       const cifra = escrito.getBoundingClientRect();
       const tapada = cifra.left < globo.right && cifra.right > globo.left && cifra.top < globo.bottom && cifra.bottom > globo.top;
       return { titulo: document.getElementById("tour-titulo").innerText, tapada, visible: cifra.top >= menu.bottom && cifra.bottom <= innerHeight, sale: globo.left < 0 || globo.right > innerWidth || globo.bottom > innerHeight };
     });
-    assert.deepEqual(r, { titulo: "Tu resultado", tapada: false, visible: true, sale: false }, `a ${medidas.ancho} × ${medidas.alto}`);
+    assert.deepEqual(r, { titulo: "Tu resultado", tapada: false, visible: true, sale: false }, `a ${ancho} × ${alto}${consulta && ", con pronóstico"}`);
     await p.cerrar();
   }
 });
