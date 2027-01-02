@@ -28,7 +28,7 @@ function Lectura({ fuentes }) {
   if (atrasadas.length > 0) {
     return (
       <p className="prior-balance">
-        <strong>{plural(atrasadas.length, "fuente está atrasada", "fuentes están atrasadas")}</strong>: {enLista(atrasadas.map((f) => f.titulo))}.
+        <strong>{plural(atrasadas.length, "fuente está atrasada", "fuentes están atrasadas")}</strong>: {enLista(atrasadas.map((f) => cifrasEnteras(f.titulo)))}.
         Mira la fecha de esas cifras antes de decidir.
       </p>
     );

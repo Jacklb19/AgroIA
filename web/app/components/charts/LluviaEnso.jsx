@@ -6,7 +6,7 @@ import { fmtNum, signed } from "@/lib/format";
 import { SIN_CONCLUIR } from "@/lib/lluvia";
 import datos from "@/public/lluvia_enso.json";   // lo escribe validate/lluvia_enso.py
 
-const FASES = [["el_nino", "El Niño"], ["la_nina", "La Niña"]];
+const FASES = [["el_nino", "El\u00a0Niño"], ["la_nina", "La\u00a0Niña"]];
 const pct = (v) => `${signed(v)}\u00a0%`;
 
 /* Cuánto se aparta la lluvia de cada región de lo normal con El Niño y con La Niña. Las barras salen del centro, que es

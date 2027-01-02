@@ -121,7 +121,8 @@
 .data-table th > .foto-producto { position: absolute; left: var(--espacio-5); top: 50%; translate: 0 -50%; }
 .datos-tabla { margin-top: var(--espacio-3); }
 .datos-tabla summary { display: flex; align-items: center; width: fit-content; min-height: var(--toque); color: var(--aviso); font-size: var(--letra-dato); font-weight: var(--peso-fuerte); cursor: pointer; }
-.datos-tabla .table-scroll { max-height: 320px; border-radius: var(--redondeo-2); background: var(--hueco); }
+/* La sombra de un borde dice que la tabla sigue hacia ese lado. Cuando ya no hay más la tapa el fondo, que se mueve con la tabla. */
+.datos-tabla .table-scroll { --sombra-lado: color-mix(in srgb, var(--campo) 24%, transparent), transparent; max-height: 320px; border-radius: var(--redondeo-2); background: linear-gradient(90deg, var(--hueco) 40%, transparent) left / 36px 100% no-repeat local, linear-gradient(-90deg, var(--hueco) 40%, transparent) right / 36px 100% no-repeat local, linear-gradient(90deg, var(--sombra-lado)) left / 12px 100% no-repeat, linear-gradient(-90deg, var(--sombra-lado)) right / 12px 100% no-repeat, var(--hueco); }
 .datos-tabla .data-table { min-width: 460px; }
 
 /* ── Pestañas (Radix Tabs) ── */
@@ -395,6 +396,8 @@ input::-webkit-search-cancel-button { appearance: none; width: 16px; height: 16p
   .tabla-justa.compact :is(th, td) { padding-inline: 0 var(--espacio-2); }
   .tabla-justa.compact :is(th, td):last-child { padding-right: 0; }
   .tabla-justa :is(td, thead th), .tabla-justa.de-nombres .num { white-space: normal; }
+  .datos-tabla .data-table { min-width: 0; }
+  .datos-tabla .data-table :is(th, td) { padding-inline: var(--espacio-2); }
   .tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; border-radius: var(--redondeo-3); }
   .tab { padding-inline: var(--espacio-2); border-radius: var(--redondeo-2); line-height: var(--renglon-corto); white-space: normal; }
   .tab svg { display: none; }

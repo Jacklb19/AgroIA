@@ -199,7 +199,7 @@ async function revisar(p, nombre) {
         return i.checkVisibility() && texto.getClientRects()[0].top >= i.getBoundingClientRect().bottom;
       }).length,
       /* «El Niño» con un espacio corriente, que se puede partir en dos renglones; solo, es un rótulo. */
-      partidos: [...document.querySelectorAll("main *")].flatMap((e) => [...e.childNodes]).map((n) => (n.nodeType === Node.TEXT_NODE ? n.data.trim() : ""))
+      partidos: [...document.querySelectorAll("main *")].map((e) => [...e.childNodes].map((n) => (n.nodeType === Node.TEXT_NODE ? n.data : "")).join("").trim())
         .filter((t) => /(El|La) Niñ[oa]/.test(t) && !/^(El|La) Niñ[oa]$/.test(t)),
     };
   });
@@ -1055,13 +1055,13 @@ test("Explorar datos dice de cuándo es cada fuente y cuál está atrasada", { s
     ({ id, titulo, entidad: "Entidad", uri: "https://ejemplo.gov.co", periodo, dato_hasta, consultada: "2026-12-30", frecuencia, estado });
   const respuestas = { "/api/estado": { fromDB: true, atrasadas: 1, fuentes: [
     fuente("SIPRA", "Mapas de suelo", null, null, null, "Mapas vigentes"), fuente("uejq-wxrr", "Cosechas", "anual", "al_dia", "2025-12-31", "2019-2025"),
-    fuente("CHIRPS", "Lluvia", "mensual", "atrasada", "2026-08-31", "1991-01 a 2026-08"), fuente("CNA-2014", "Censo", "unica", null, "2014-12-31", "2014"),
+    fuente("ONI", "Índice El Niño (ONI)", "mensual", "atrasada", "2026-08-31", "1991-01 a 2026-08"), fuente("CNA-2014", "Censo", "unica", null, "2014-12-31", "2014"),
   ] } };
   const q = await abrir("datos", "/datos?vista=actualizacion", { respuestas });
-  assert.match(await texto(q, "[role=tabpanel]:not([hidden])"), /^1 fuente está atrasada: Lluvia\./);
+  assert.match(await texto(q, "[role=tabpanel]:not([hidden])"), /^1 fuente está atrasada: Índice El Niño \(ONI\)\./);
   const filas = await q.evaluar(() => [...document.querySelectorAll(".fichas tbody tr")].map((f) => f.innerText.replace(/\s+/g, " ")));
   assert.deepEqual(filas, [
-    "Lluvia Entidad ago 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
+    "Índice El Niño (ONI) Entidad ago 2026 Cada mes 30 dic 2026 Atrasada", "Cosechas Entidad 2025 Cada año 30 dic 2026 Al día",
     "Censo Entidad 2014 No se repite 30 dic 2026 No aplica", "Mapas de suelo Entidad Mapas vigentes Sin fecha fija 30 dic 2026 No aplica",
   ]);
   await revisar(q, "una fuente atrasada");
