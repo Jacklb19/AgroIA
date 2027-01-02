@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, before, test as prueba } from "node:test";
 import { promisify } from "node:util";
 import axe from "axe-core";
 import { fechaDe } from "../app/components/lecturas.js";
@@ -22,6 +22,10 @@ const PAGINAS = ["/", "/prioridades", "/prediccion", "/precios", "/precios?vista
    al terminar. */
 const PROPIA = !process.env.DB_VACIA;
 const VACIA = process.env.DB_VACIA || `alpa_paginas_${process.pid}`;
+/* En GitHub se reparten entre varias máquinas: PARTE=2/3 corre una de cada tres, desde la segunda. */
+const [PARTE, PARTES] = (process.env.PARTE || "1/1").split("/").map(Number);
+let turno = 0;
+const test = (...datos) => { if (turno++ % PARTES === PARTE - 1) prueba(...datos); };
 const omitir = !EJECUTABLE && !process.env.CI && "No hay un Chrome o Edge instalado (CHROME_PATH permite indicarlo).";
 
 /* El ETL prefiere sus nombres (SUPABASE_DB_*) y los lee de .env: sin fijarlos aquí, migraría la base de quien corre las pruebas. */

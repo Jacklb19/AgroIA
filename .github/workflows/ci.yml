@@ -65,9 +65,15 @@ jobs:
       - run: pytest -q tests/test_precios_diarios.py tests/test_precio_forecast.py tests/test_precios_bd.py
 
   web:
-    name: Web, API y contrato
+    name: Web, API y contrato (${{ matrix.parte }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ["1/3", "2/3", "3/3"]       # las pruebas de páginas, que son las que tardan, van repartidas
+    env:
+      PARTE: ${{ matrix.parte }}
     services:
       postgres:
         image: postgres:16-alpine
