@@ -2097,10 +2097,38 @@ test("la consulta no se va de la vista si crece mientras acompaña al pronóstic
   await p.cerrar();
 });
 
-test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al formulario", { skip: omitir }, async () => {
-  /* Con más de ocho cultivos la lista trae buscador: si al abrirla con el dedo el cursor cayera en él, saldría el teclado. */
+/* Con más de ocho cultivos la lista trae buscador. */
+const conMuchosCultivos = async () => {
   const reales = await fetch(`${web.datos.url}/api/cultivos?muni=73268`).then((r) => r.json());
-  const muchos = [...reales, ...Array.from({ length: 9 }, (_, i) => ({ ...reales[0], id: 900 + i, nombre: `Otro más ${i}` }))];
+  return [reales, [...reales, ...Array.from({ length: 9 }, (_, i) => ({ ...reales[0], id: 900 + i, nombre: `Otro más ${i}` }))]];
+};
+
+test("en una ventana baja, o con el teclado abierto, la lista deja ver al menos tres opciones enteras", { skip: omitir }, async () => {
+  const [, muchos] = await conMuchosCultivos();
+  for (const [ancho, alto, queda] of [[740, 290], [667, 325], [740, 360], [360, 640, 256]]) {
+    const p = await abrir("datos", "/prediccion", { ancho, alto, respuestas: { "/api/cultivos?muni=73268": muchos } });
+    await tocar(p, "#f-cultivo", "", { dedo: true });
+    if (queda) {       // al tocar el buscador sale el teclado, que se lleva buena parte del alto
+      await tocar(p, ".selector-buscar input", "", { dedo: true });
+      await p.cdp("Emulation.setDeviceMetricsOverride", { width: ancho, height: queda, deviceScaleFactor: 1, mobile: true });
+      await p.reposo();
+    }
+    const enteras = await p.evaluar(() => {
+      const caja = document.querySelector(".selector-opciones").getBoundingClientRect(), opciones = [...document.querySelectorAll("[role=option]")].map((e) => e.getBoundingClientRect());
+      return opciones.filter((r) => r.height && r.top >= Math.max(0, caja.top) && r.bottom <= Math.min(innerHeight, caja.bottom)).length;
+    });
+    assert.ok(enteras >= 3, `a ${ancho} × ${queda ?? alto} se ven ${enteras}`);
+    await p.cdp("Input.insertText", { text: "mas 7" });
+    await p.reposo();
+    await tocar(p, "[role=option]", "Otro más 7", { dedo: true });
+    assert.equal(await elegida(p, "#f-cultivo"), "Otro más 7");
+    await p.cerrar();
+  }
+});
+
+test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al formulario", { skip: omitir }, async () => {
+  /* Si al abrir la lista con el dedo el cursor cayera en su buscador, saldría el teclado. */
+  const [reales, muchos] = await conMuchosCultivos();
   const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: 390, alto: 844, respuestas: { "/api/cultivos?muni=73268": muchos } });
   await tocar(p, "#otro-cultivo", "", { dedo: true });
   const { abierta, buscador, escribiendo, opciones } = await p.evaluar(() => {
