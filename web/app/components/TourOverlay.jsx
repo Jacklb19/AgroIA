@@ -1,24 +1,25 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const PAD = 10, GAP = 22;
+const PAD = 10;                                          // lo que el resalte deja alrededor de cada elemento
 const MENU = 88;                                         // lo que tapa el menú fijo: scroll-padding-top de estilos/base.css
 const entre = (min, v, max) => Math.max(min, Math.min(v, max));
+/* En un teléfono acostado el globo es una franja baja (estilos/paginas.css), va más cerca y solo se resalta lo principal. */
+const acostado = () => matchMedia("(max-width: 900px) and (max-height: 480px)").matches;
 
 /* Dónde va el globo, según lo que mide, respecto al elemento resaltado: siempre dentro de la pantalla. */
 function posicion({ rect, ancho, alto }, placement) {
   const { innerWidth: w, innerHeight: h } = window;
-  const lado = w < 900 ? (rect.top > h / 2 ? "top" : "bottom") : placement;
+  const lado = w <= 900 ? (rect.top > h / 2 ? "top" : "bottom") : placement;
+  const borde = acostado() ? 8 : 16, lejos = PAD + (acostado() ? 8 : 22);
   if (lado === "right" || lado === "left") {
-    const top = entre(16, rect.top + rect.height / 2 - alto / 2, h - alto - 16);
-    return lado === "right" ? { top, left: rect.right + PAD + GAP } : { top, right: w - rect.left + PAD + GAP };
+    const top = entre(borde, rect.top + rect.height / 2 - alto / 2, h - alto - borde);
+    return lado === "right" ? { top, left: rect.right + lejos } : { top, right: w - rect.left + lejos };
   }
-  /* Si no cabe debajo tapa una parte de lo que explica: se pega a la derecha, porque la cifra va a la izquierda. */
-  const cabe = lado === "top" || rect.bottom + PAD + GAP + alto + 16 <= h;
-  const left = cabe ? entre(16, rect.left, w - ancho - 20) : w - ancho - 20;
+  const left = entre(borde, rect.left, w - ancho - borde);
   return lado === "top"
-    ? { bottom: entre(16, h - rect.top + PAD + GAP, h - alto - 16), left }
-    : { top: entre(16, rect.bottom + PAD + GAP, h - alto - 16), left };
+    ? { bottom: entre(borde, h - rect.top + lejos, h - alto - borde), left }
+    : { top: entre(borde, rect.bottom + lejos, h - alto - borde), left };
 }
 
 /* Guía paso a paso: resalta cada elemento (refs) y lo explica en un globo. Es un <dialog> modal: el navegador retiene el
@@ -40,16 +41,21 @@ export default function TourOverlay({ steps, refs, onClose }) {
   }, []);
 
   useEffect(() => {
-    const el = refs[current.refKey].current;
-    /* En el teléfono se alinea por arriba, para que el globo quepa debajo. También si no cabe en la pantalla: arriba está lo principal. */
-    el.scrollIntoView({ block: window.innerWidth < 900 || el.offsetHeight > window.innerHeight - MENU ? "start" : "center" });
-    const update = () => setMedidas({ rect: el.getBoundingClientRect(), ancho: globo.current.offsetWidth, alto: globo.current.offsetHeight });
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
+    let el;
+    const medir = () => setMedidas({ rect: el.getBoundingClientRect(), ancho: globo.current.offsetWidth, alto: globo.current.offsetHeight });
+    const colocar = () => {
+      const todo = refs[current.refKey].current;
+      el = (acostado() && todo.querySelector("[data-principal]")) || todo;
+      /* En el teléfono se alinea por arriba, para que el globo quepa debajo. También si no cabe en la pantalla: arriba está lo principal. */
+      el.scrollIntoView({ block: window.innerWidth <= 900 || el.offsetHeight > window.innerHeight - MENU ? "start" : "center" });
+      medir();
+    };
+    colocar();
+    window.addEventListener("resize", colocar);     // también al girar el teléfono
+    window.addEventListener("scroll", medir, true);
     return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", colocar);
+      window.removeEventListener("scroll", medir, true);
     };
   }, [step]);
 

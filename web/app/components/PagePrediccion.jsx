@@ -65,7 +65,7 @@ function ResultPanel({ r, modelo, otros, alElegir }) {
         {otros.length > 0 && <Selector id="otro-cultivo" clase="otro-cultivo" etiqueta="Ver otro cultivo" oculta guia="Ver otro cultivo" opciones={otros} onCambio={alElegir} />}
       </div>
 
-      <div className="result-main">
+      <div className="result-main" data-principal>
         <div>
           <div className="result-num"><Cifra valor={r.yhat} formato={tHa} /><small><Termino id="t_ha">t/ha</Termino></small></div>
           <div className="result-lbl">Rendimiento esperado en {r.anio}, sin El&nbsp;Niño ni La&nbsp;Niña</div>
