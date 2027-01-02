@@ -1,54 +1,31 @@
-"use client";
+import Link from "next/link";
+import { REPO_URL, DOCS_URL } from "./contenido";
+import EnlacePagina from "./EnlacePagina";
 
-const REPO = "https://github.com/Jacklb19/AgroIA";
-const externo = { target: "_blank", rel: "noopener noreferrer" };
+const PAGINAS = [
+  ["/prioridades", "Qué revisar primero"], ["/prediccion", "Predicción"], ["/precios", "Precios"],
+  ["/datos", "Explorar datos"], ["/asistente", "Asistente"], ["/metodologia", "Cómo funciona"], ["/sistema", "Sistema de diseño"],
+];
+const FUERA = [
+  [REPO_URL, "Código en GitHub"], [DOCS_URL, "Documentación"], ["/api/openapi", "API pública"],
+  ["https://www.datos.gov.co", "datos.gov.co"], ["https://www.upra.gov.co", "UPRA"], ["https://www.dane.gov.co", "DANE"],
+  ["https://www.ideam.gov.co", "IDEAM"], ["https://www.cpc.ncep.noaa.gov/", "NOAA"],
+];
 
-/* Enlaces reales (con href): se pueden usar con teclado y abrir en otra pestaña. Sin versiones ni fechas inventadas. */
-export default function Footer({ onNav }) {
-  const ir = (destino) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
-    e.preventDefault();
-    onNav(destino);
-  };
+export default function Footer() {
   return (
-    <footer className="footer">
-      <div className="container">
-        <div className="footer-grid">
-          <div>
-            <div className="footer-brand">
-              <span className="mark">A</span>
-              AgroIA Colombia
-            </div>
-            <p className="footer-tagline">
-              Plataforma de inteligencia agroclimática con datos abiertos. Una solución madura, aplicable y auditable para el sector agropecuario colombiano.
-            </p>
-          </div>
-          <nav className="footer-col" aria-label="Plataforma">
-            <p className="footer-h">Plataforma</p>
-            <a href="#inicio" onClick={ir("inicio")}>Inicio</a>
-            <a href="#precios" onClick={ir("precios")}>Precios</a>
-            <a href="#prediccion" onClick={ir("prediccion")}>Predicción</a>
-            <a href="#dashboards" onClick={ir("dashboards")}>Dashboards</a>
-          </nav>
-          <nav className="footer-col" aria-label="Transparencia">
-            <p className="footer-h">Transparencia</p>
-            <a href="#datos" onClick={ir("datos")}>Datos y transparencia</a>
-            <a href="#metodologia" onClick={ir("metodologia")}>Metodología</a>
-            <a href="#impacto" onClick={ir("impacto")}>Impacto</a>
-            <a href={REPO} {...externo}>Repositorio</a>
-          </nav>
-          <div className="footer-col">
-            <p className="footer-h">Fuentes</p>
-            <a href="https://www.dane.gov.co" {...externo}>DANE (SIPSA)</a>
-            <a href="https://www.datos.gov.co" {...externo}>datos.gov.co (EVA)</a>
-            <a href="https://www.ideam.gov.co" {...externo}>IDEAM</a>
-            <a href="https://www.cpc.ncep.noaa.gov" {...externo}>NOAA (ENSO)</a>
-          </div>
+    <footer className="pie">
+      <div className="container pie-marco">
+        <div>
+          <div className="pie-saludo">Hecho con datos abiertos</div>
+          <p>Alpa pronostica el rendimiento de los cultivos en los municipios de Colombia. La hizo el equipo SUMAK, de la Universidad Cooperativa de Colombia.</p>
         </div>
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} AgroIA Colombia · Datos abiertos</span>
-          <span>Herramienta de apoyo: no reemplaza la asistencia técnica agropecuaria</span>
-        </div>
+        <nav aria-label="Páginas de Alpa">{PAGINAS.map(([href, nombre]) => <EnlacePagina key={href} href={href}>{nombre}</EnlacePagina>)}</nav>
+        <nav aria-label="Proyecto y fuentes">{FUERA.map(([href, nombre]) => <a key={href} href={href} target="_blank" rel="noopener noreferrer">{nombre}</a>)}</nav>
+        <p className="pie-imprenta">
+          © Alpa. Fotografías de Neil Palmer para el CIAT, recortadas (<a href="https://creativecommons.org/licenses/by-sa/2.0/deed.es" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>). Relieve: SRTM, NASA. Letras: Archivo y Manuale, de Omnibus-Type.
+          {" "}<Link href="/metodologia#relieve">Créditos de cada foto y del relieve</Link>
+        </p>
       </div>
     </footer>
   );

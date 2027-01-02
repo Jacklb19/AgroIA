@@ -1,233 +1,145 @@
 """
-run_prices.py — Orquestador de precios mayoristas diarios (SIPSA - DANE).
+Precios mayoristas de cada día (SIPSA, DANE): carga, pronóstico a diez días hábiles e informe.
 
-Uso:
-  python run_prices.py --mode init               # crea/actualiza tablas y vista de precios
-  python run_prices.py --mode backfill           # historial completo por SOAP (una vez, ~300 MB)
-  python run_prices.py --mode soap [--dias 14]   # actualización por SOAP (últimos N días)
-  python run_prices.py --mode hourly             # sondeo horario (Railway cron: 0 * * * *)
-  python run_prices.py --mode informe            # regenera el informe diario del último día con datos
-  python run_prices.py --mode forecast           # reentrena (con backtest) y pronostica 1-10 días hábiles
+  python run_prices.py                      lo que haya nuevo; es lo que corre cada día hábil
+  python run_prices.py --mode historial     todo el historial, desde febrero de 2020 (descarga unos 300 MB)
+  python run_prices.py --mode pronostico    repite la validación del modelo y el pronóstico
+  python run_prices.py --mode informe       rehace los informes guardados y el del último día
+  python run_prices.py --mode catalogo      pone al día el catálogo de fuentes con lo que ya está cargado
 
-DANE publica una vez por día hábil, así que "cada hora" significa revisar si hay
-dato nuevo:
-  1. Excel diario (HEAD ~1 KB): si cambió, se descarga y se cargan ~16 mercados.
-  2. El Excel no trae Pasto, mín/máx ni varios mercados: si el SOAP va atrasado
-     respecto al Excel, se hace una carga incremental por SOAP (reintento cada 2 h).
-  3. Una vez por semana se reconcilia el historial completo por SOAP.
+El boletín en Excel sale primero y trae menos mercados. El servicio web los trae todos, con mínimo y máximo, pero solo entrega
+el historial completo: se descarga cuando va por detrás del boletín y una vez por semana, para recoger las correcciones del DANE.
+
+Si algo falla o los precios llevan días sin cambiar, avisa y termina con código 1.
 """
 import argparse
 import logging
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-from config.settings import LOGS_DIR
+import numpy as np
+
+from clean.clean_precios_diarios import limpiar_boletin, limpiar_diarios
+from config.precios import SIN_MERCADO
+from extract.extract_sipsa import extract_precios_diarios
+from extract.extract_sipsa_diario import buscar_boletin, extract_boletin
+from load.db import get_engine, init_schema
+from load.ingest_log import BOLETIN, INFORME, PRONOSTICO, SERVICIO_WEB, pendiente, registrar_etapa, ultima_correcta
+from load.load_precios import actualizar_catalogo, cargar_precios, ultima_fecha
+from utils.alertas import enviar_alerta
 
 logger = logging.getLogger("precios")
 
-FUENTE_EXCEL = "sipsa_excel"
-FUENTE_SOAP = "sipsa_soap"
-FUENTE_FORECAST = "forecast_precio"
-SOAP_VENTANA_DIAS = 7          # cuántos días atrás re-cargar en una actualización incremental
-SOAP_REINTENTO = timedelta(hours=2)
-RECONCILIACION = timedelta(days=7)
+COLOMBIA = timezone(timedelta(hours=-5))
+HISTORIAL = "historial"
+REVISION = timedelta(days=7)      # cada cuánto se vuelve a cargar todo el historial
+VENTANA = timedelta(days=7)       # días que se vuelven a cargar en los demás casos: el DANE completa los más recientes
+ATRASO_MAXIMO = 4                 # días hábiles; dos festivos seguidos no son una falla
 
 
-def _ahora() -> datetime:
-    return datetime.now(timezone.utc)
+def cargar_boletin(engine, hoy: date) -> date | None:
+    """Carga el último boletín si es nuevo o el DANE lo cambió. Devuelve su fecha."""
+    boletin = buscar_boletin(hoy)
+    if boletin is None:
+        logger.warning("No hay boletín en la última semana")
+        return None
+    dia = f"{boletin.fecha}"
+    previa = ultima_correcta(engine, BOLETIN, dia)
+    with registrar_etapa(engine, BOLETIN, dia) as etapa:
+        etapa.fecha_dato, etapa.publicado = boletin.fecha, boletin.publicado
+        if previa and previa.source_last_modified == boletin.publicado:
+            etapa.estado = "sin_cambios"
+        else:
+            etapa.filas = cargar_precios(engine, limpiar_boletin(extract_boletin(boletin)), "excel")
+    return boletin.fecha
 
 
-# ── Pasos ────────────────────────────────────────────────────────────────
-def run_soap(engine, desde: date | None) -> dict:
-    """Carga por SOAP. desde=None recarga todo el historial (backfill / reconciliación)."""
-    from extract.extract_sipsa_soap import extract_sipsa_soap
-    from load.load_precios import cargar_precios, cerrar_run, iniciar_run
-
-    ref = "full" if desde is None else f"desde={desde.isoformat()}"
-    id_run = iniciar_run(engine, FUENTE_SOAP, ref)
-    try:
-        df = extract_sipsa_soap(desde=desde)
-        n = cargar_precios(engine, df, "soap")
-        fecha_max = df["fecha"].max().date() if not df.empty else None
-        cerrar_run(engine, id_run, "ok", filas_nuevas=n, fecha_dato_max=fecha_max)
-        return {"status": "ok", "ref": ref, "filas": n, "fecha_dato_max": fecha_max}
-    except Exception as exc:
-        cerrar_run(engine, id_run, "error", error=repr(exc))
-        raise
+def cargar_servicio_web(engine, desde: date | None = None):
+    """Descarga todo el historial y carga lo publicado a partir de `desde` (sin fecha, todo)."""
+    with registrar_etapa(engine, SERVICIO_WEB, f"desde {desde}" if desde else HISTORIAL) as etapa:
+        precios = limpiar_diarios(extract_precios_diarios())
+        etapa.fecha_dato = precios["fecha"].max().date()
+        etapa.filas = cargar_precios(engine, precios[precios["fecha"] >= str(desde)] if desde else precios, "soap")
 
 
-def run_excel(engine, hoy: date | None = None) -> dict:
-    """Sondeo del boletín diario: HEAD siempre; descarga y carga solo si hay archivo nuevo."""
-    from extract.extract_sipsa_diario import buscar_ultimo_boletin, extract_sipsa_diario, token_fecha
-    from load.load_precios import cargar_precios, cerrar_run, iniciar_run, ultimo_run
-
-    meta = buscar_ultimo_boletin(hoy)
-    if meta is None:
-        id_run = iniciar_run(engine, FUENTE_EXCEL, None)
-        cerrar_run(engine, id_run, "sin_cambios", error="Sin boletin publicado en los ultimos dias")
-        logger.warning("SIPSA Excel: no hay boletín publicado en los últimos días")
-        return {"status": "sin_boletin", "fecha": None}
-
-    ref = token_fecha(meta.fecha)
-    previo = ultimo_run(engine, FUENTE_EXCEL, status="ok", source_ref=ref)
-    id_run = iniciar_run(engine, FUENTE_EXCEL, ref)
-
-    if previo and meta.last_modified and previo["source_last_modified"] == meta.last_modified:
-        cerrar_run(engine, id_run, "sin_cambios", fecha_dato_max=meta.fecha, source_last_modified=meta.last_modified)
-        logger.info("SIPSA Excel %s sin cambios (Last-Modified %s)", ref, meta.last_modified)
-        return {"status": "sin_cambios", "fecha": meta.fecha}
-
-    try:
-        df = extract_sipsa_diario(meta)
-        n = cargar_precios(engine, df, "excel", crear_mercados=False)
-        cerrar_run(
-            engine, id_run, "ok", filas_nuevas=n, fecha_dato_max=meta.fecha,
-            source_last_modified=meta.last_modified,
-        )
-        return {"status": "ok", "fecha": meta.fecha, "filas": n}
-    except Exception as exc:
-        cerrar_run(engine, id_run, "error", error=repr(exc))
-        raise
+def actualizar_servicio_web(engine, esperado: date, ahora: datetime):
+    """Decide si hace falta la descarga: la primera vez, cada semana o si falta el día `esperado`."""
+    ultima, revision = ultima_fecha(engine, "soap"), ultima_correcta(engine, SERVICIO_WEB, HISTORIAL)
+    if ultima is None or revision is None or ahora - revision.finished_at >= REVISION:
+        cargar_servicio_web(engine)
+    elif ultima < esperado:
+        cargar_servicio_web(engine, ultima - VENTANA)
 
 
-def run_soap_si_corresponde(engine, fecha_esperada: date | None, ahora: datetime | None = None) -> dict:
-    """Decide si toca una carga por SOAP (reconciliación semanal o puesta al día)."""
-    from load.load_precios import fecha_max_precios, ultimo_run
+def pronosticar(engine, revalidar: bool = False):
+    from models.train_precio_forecast import pronosticar as calcular      # xgboost tarda en cargar y casi nunca hace falta
 
-    ahora = ahora or _ahora()
-    max_soap = fecha_max_precios(engine, "soap")
-    if max_soap is None:
-        logger.warning("Sin historial SOAP en la base: ejecuta `python run_prices.py --mode backfill`")
-        return {"status": "omitido", "motivo": "sin_backfill"}
-
-    ult_full = ultimo_run(engine, FUENTE_SOAP, status="ok", source_ref="full")
-    if ult_full is None or ahora - ult_full["finished_at"] >= RECONCILIACION:
-        logger.info("Reconciliación semanal del historial completo por SOAP")
-        return run_soap(engine, None)
-
-    if fecha_esperada and max_soap < fecha_esperada:
-        ult = ultimo_run(engine, FUENTE_SOAP)
-        if ult is None or ahora - ult["started_at"] >= SOAP_REINTENTO:
-            logger.info("SOAP atrasado (%s < %s): carga incremental", max_soap, fecha_esperada)
-            return run_soap(engine, max_soap - timedelta(days=SOAP_VENTANA_DIAS))
-        return {"status": "espera", "motivo": "reintento reciente"}
-
-    return {"status": "al_dia", "fecha_dato_max": max_soap}
+    with registrar_etapa(engine, PRONOSTICO) as etapa:
+        etapa.fecha_dato = ultima_fecha(engine)
+        etapa.filas = len(calcular(engine, revalidar))
 
 
-def run_informe(engine, fecha: date | None = None, solo_si_pendiente: bool = False) -> dict:
-    """Genera el informe diario. Un fallo aquí no debe tumbar la ingesta (se registra y se sigue)."""
-    from models.informe_precios import generar_informe, informe_pendiente
+def informar(engine, rehacer: bool = False):
+    """El informe del último día y, con `rehacer`, también los que ya estaban: hace falta si cambia cómo se calculan."""
+    from models.informe_precios import generar_informe, informes_guardados
 
-    try:
-        if solo_si_pendiente and not informe_pendiente(engine):
-            return {"status": "al_dia"}
-        informe = generar_informe(engine, fecha)
-        return {"status": "ok" if informe else "sin_datos", "fecha": informe["fecha"] if informe else None}
-    except Exception as exc:
-        logger.exception("Informe diario falló")
-        return {"status": "error", "error": repr(exc)}
+    with registrar_etapa(engine, INFORME) as etapa:
+        etapa.fecha_dato = ultima_fecha(engine)
+        for fecha in informes_guardados(engine) if rehacer else []:
+            if fecha != etapa.fecha_dato:
+                generar_informe(engine, fecha)
+        etapa.filas = generar_informe(engine, etapa.fecha_dato)["cobertura"]["series_con_dato"]
 
 
-def run_forecast(engine, solo_si_pendiente: bool = False, forzar_backtest: bool = False) -> dict:
-    """
-    Pronóstico a 1-10 días hábiles. Con solo_si_pendiente solo corre cuando hay un día de datos
-    más reciente que el usado en el último pronóstico. Un fallo no debe tumbar la ingesta.
-    """
-    from load.load_precios import cerrar_run, fecha_max_precios, iniciar_run, ultimo_run
-    from models.train_precio_forecast import forecast_y_guardar
+def actualizar(engine, ahora: datetime) -> list[str]:
+    """Hace lo que toque hoy. Un paso que falla no detiene a los demás. Devuelve los problemas."""
+    hoy, problemas, boletin = ahora.astimezone(COLOMBIA).date(), [], None
 
-    try:
-        fecha_max = fecha_max_precios(engine)
-        if solo_si_pendiente:
-            previo = ultimo_run(engine, FUENTE_FORECAST, status="ok")
-            if previo and previo["fecha_dato_max"] and fecha_max and previo["fecha_dato_max"] >= fecha_max:
-                return {"status": "al_dia"}
-        id_run = iniciar_run(engine, FUENTE_FORECAST, None)
+    def intentar(nombre, paso, *args):
         try:
-            res = forecast_y_guardar(engine, forzar_backtest=forzar_backtest)
+            return paso(*args)
         except Exception as exc:
-            cerrar_run(engine, id_run, "error", error=repr(exc))
-            raise
-        cerrar_run(
-            engine, id_run, "ok" if res.get("status") == "ok" else "sin_cambios",
-            filas_nuevas=res.get("predicciones"), fecha_dato_max=res.get("fecha_dato_max"),
-        )
-        return res
-    except Exception as exc:
-        logger.exception("Pronóstico de precios falló")
-        return {"status": "error", "error": repr(exc)}
+            logger.exception("Falló: %s", nombre)
+            problemas.append(f"{nombre}: {type(exc).__name__}: {exc}")
 
+    boletin = intentar("boletín", cargar_boletin, engine, hoy)
+    # Sin boletín se espera el último día de mercado. Si fue festivo y no hubo precios, a lo sumo se descarga una vez de más.
+    esperado = boletin or np.busday_offset(hoy, 0, roll="backward", holidays=SIN_MERCADO).item()
+    intentar("servicio web", actualizar_servicio_web, engine, esperado, ahora)
+    intentar("catálogo", actualizar_catalogo, engine)
+    if intentar("pronóstico", pendiente, engine, PRONOSTICO):
+        intentar("pronóstico", pronosticar, engine)
+    if intentar("informe", pendiente, engine, INFORME):
+        intentar("informe", informar, engine)
 
-def run_hourly(engine) -> dict:
-    from load.db import init_schema_precios
-
-    from load.ingest_log import avisar_frescura
-    from utils.alertas import enviar_alerta
-
-    init_schema_precios(engine)
-    excel = run_excel(engine)
-    soap = run_soap_si_corresponde(engine, excel.get("fecha"))
-    forecast = run_forecast(engine, solo_si_pendiente=True)
-    informe = run_informe(engine, solo_si_pendiente=True)
-    resultado = {"excel": excel, "soap": soap, "forecast": forecast, "informe": informe}
-
-    # El pronóstico y el informe no tumban la ingesta, pero un fallo sostenido debe enterarse alguien.
-    fallos = {paso: r.get("error") for paso, r in resultado.items() if r.get("status") == "error"}
-    if fallos:
-        enviar_alerta("Fallo parcial en el job horario de precios", "; ".join(f"{p}: {e}" for p, e in fallos.items()), nivel="aviso")
-    avisar_frescura(engine)
-    return resultado
-
-
-# ── CLI ──────────────────────────────────────────────────────────────────
-def _configurar_logging() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-        handlers=[
-            logging.FileHandler(LOGS_DIR / "prices_run.log", encoding="utf-8"),
-            logging.StreamHandler(sys.stderr),
-        ],
-    )
+    ultima = intentar("últimos precios", ultima_fecha, engine)
+    if ultima and (atraso := np.busday_count(ultima, hoy, holidays=SIN_MERCADO)) > ATRASO_MAXIMO:
+        problemas.append(f"el último precio es del {ultima}, hace {atraso} días hábiles")
+    return problemas
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Orquestador de precios diarios SIPSA")
-    parser.add_argument("--mode", choices=["init", "backfill", "soap", "hourly", "informe", "forecast"], required=True)
-    parser.add_argument("--dias", type=int, default=None, help="Solo los últimos N días (backfill/soap)")
-    args = parser.parse_args(argv)
-
-    _configurar_logging()
-    from load.db import get_engine, init_schema_precios
-
+    parser = argparse.ArgumentParser(description="Precios mayoristas de cada día")
+    parser.add_argument("--mode", choices=["diario", "historial", "pronostico", "informe", "catalogo"], default="diario")
+    modo = parser.parse_args(argv).mode
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     try:
         engine = get_engine()
-        if args.mode == "init":
-            init_schema_precios(engine, force=True)
-            logger.info("Esquema de precios listo")
-            return 0
-
-        init_schema_precios(engine)
-        if args.mode in ("backfill", "soap"):
-            defecto = None if args.mode == "backfill" else SOAP_VENTANA_DIAS * 2
-            dias = args.dias if args.dias is not None else defecto
-            desde = date.today() - timedelta(days=dias) if dias else None
-            resultado = run_soap(engine, desde)
-        elif args.mode == "informe":
-            resultado = run_informe(engine)
-        elif args.mode == "forecast":
-            resultado = run_forecast(engine, forzar_backtest=True)
+        init_schema(engine)
+        if modo == "diario":
+            problemas = actualizar(engine, datetime.now(timezone.utc))
         else:
-            resultado = run_hourly(engine)
-        logger.info("Resultado: %s", resultado)
-        return 0
+            problemas = []
+            {"historial": lambda e: (cargar_servicio_web(e), actualizar_catalogo(e)),
+             "pronostico": lambda e: pronosticar(e, revalidar=True), "informe": lambda e: informar(e, rehacer=True),
+             "catalogo": actualizar_catalogo}[modo](engine)
     except Exception as exc:
-        logger.exception("Falló run_prices (%s)", args.mode)
-        from utils.alertas import enviar_alerta
-
-        enviar_alerta(f"Falló run_prices ({args.mode})", f"{type(exc).__name__}: {exc}")
-        return 1
+        logger.exception("No se pudo terminar")
+        problemas = [f"{type(exc).__name__}: {exc}"]
+    if problemas:
+        enviar_alerta("Problemas en la carga de precios", "\n".join(problemas))
+        logger.error("Terminó con problemas: %s", "; ".join(problemas))
+    return 1 if problemas else 0
 
 
 if __name__ == "__main__":

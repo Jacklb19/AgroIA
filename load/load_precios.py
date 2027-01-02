@@ -1,11 +1,8 @@
 """
-load_precios.py — Carga de precios mayoristas diarios (SIPSA) a Postgres.
+Carga de los precios diarios en fact_precio_diario, con los mercados de dim_central_abastos.
 
-- Dimensiones: dim_producto_precio y dim_central_abastos (mercado).
-- Hecho: fact_precio_diario, upsert masivo con execute_values (700k filas
-  con executemany fila a fila tardaría demasiado sobre Supabase).
-- Precedencia: una fila 'soap' (trae mín/máx) nunca es sobrescrita por una 'excel'.
-- Bitácora: ingest_run alimenta /api/precios/estado y la lógica de "sin cambios".
+Aquí no se reemplaza la tabla, como en load_facts.py: son 700.000 filas y cada día cambian unas 400. Se insertan las nuevas,
+se corrigen las que el DANE cambió y las demás no se tocan.
 """
 import logging
 from datetime import date
@@ -14,209 +11,106 @@ import pandas as pd
 from psycopg2.extras import execute_values
 from sqlalchemy import text
 
+from clean.clean_precios import CIUDAD, cultivo_de
+from utils.texto import clave
+
+from .db import _filas, upsert
+from .fuentes import anotar
+from .load_dimensions import load_dim_central_abastos
+from .load_facts import _unir
+
 logger = logging.getLogger(__name__)
 
-PAGE_SIZE = 5_000
-
-_SQL_FACT = """
-    INSERT INTO fact_precio_diario
-        (id_central, id_producto, fecha, precio_min_kg, precio_max_kg, precio_prom_kg, fuente)
-    VALUES %s
-    ON CONFLICT (id_central, id_producto, fecha) DO UPDATE SET
-        precio_prom_kg = EXCLUDED.precio_prom_kg,
-        precio_min_kg  = COALESCE(EXCLUDED.precio_min_kg, fact_precio_diario.precio_min_kg),
-        precio_max_kg  = COALESCE(EXCLUDED.precio_max_kg, fact_precio_diario.precio_max_kg),
-        fuente         = EXCLUDED.fuente,
-        ingested_at    = NOW()
-    WHERE (EXCLUDED.fuente = 'soap' OR fact_precio_diario.fuente <> 'soap')
-      AND (   fact_precio_diario.precio_prom_kg IS DISTINCT FROM EXCLUDED.precio_prom_kg
-           OR fact_precio_diario.precio_min_kg  IS DISTINCT FROM COALESCE(EXCLUDED.precio_min_kg, fact_precio_diario.precio_min_kg)
-           OR fact_precio_diario.precio_max_kg  IS DISTINCT FROM COALESCE(EXCLUDED.precio_max_kg, fact_precio_diario.precio_max_kg)
-           OR fact_precio_diario.fuente         IS DISTINCT FROM EXCLUDED.fuente)
-    RETURNING 1
+LOTE = 5000
+# Lo del servicio web gana siempre: trae mínimo y máximo, y el boletín no.
+INSERTAR = """
+INSERT INTO fact_precio_diario AS f (id_central, id_producto, fecha, precio_min_kg, precio_max_kg, precio_prom_kg, fuente)
+VALUES %s
+ON CONFLICT (id_producto, id_central, fecha) DO UPDATE SET
+    precio_min_kg = EXCLUDED.precio_min_kg, precio_max_kg = EXCLUDED.precio_max_kg, precio_prom_kg = EXCLUDED.precio_prom_kg,
+    fuente = EXCLUDED.fuente, ingested_at = NOW()
+WHERE (EXCLUDED.fuente = 'soap' OR f.fuente = 'excel')
+  AND (f.precio_min_kg, f.precio_max_kg, f.precio_prom_kg, f.fuente)
+      IS DISTINCT FROM (EXCLUDED.precio_min_kg, EXCLUDED.precio_max_kg, EXCLUDED.precio_prom_kg, EXCLUDED.fuente)
+RETURNING 1
 """
 
 
-def _nulo(valor):
-    """NaN/NaT/pd.NA -> None para que psycopg2 envíe NULL."""
-    return None if pd.isna(valor) else valor
+# Lo que hay en la tabla, para el catálogo. La huella se calcula por días: así no hace falta traer ni juntar todas las filas.
+RESUMEN = """
+WITH dias AS (
+    SELECT f.fecha, COUNT(*) AS filas, COUNT(p.grupo) AS grupo, COUNT(c.id_municipio) AS municipio, COUNT(f.precio_min_kg) AS minimo,
+           COUNT(f.precio_max_kg) AS maximo, MAX(f.ingested_at) AS llegada,
+           sha256(convert_to(string_agg(ROW(p.nombre_normalizado, c.nombre_central, f.precio_min_kg, f.precio_max_kg, f.precio_prom_kg)::text,
+                                        E'\\n' ORDER BY p.nombre_normalizado COLLATE "C", c.nombre_central COLLATE "C"), 'UTF8')) AS huella
+    FROM fact_precio_diario f JOIN dim_producto_precio p USING (id_producto) JOIN dim_central_abastos c USING (id_central)
+    GROUP BY f.fecha)
+SELECT SUM(filas)::int AS filas, MIN(fecha) AS desde, MAX(fecha) AS hasta, (MAX(llegada) AT TIME ZONE 'America/Bogota')::date AS llegada,
+       SUM(grupo)::int AS grupo, SUM(municipio)::int AS id_municipio, SUM(minimo)::int AS precio_min, SUM(maximo)::int AS precio_max,
+       encode(sha256(string_agg(huella, ''::bytea ORDER BY fecha)), 'hex') AS sha256
+FROM dias
+"""
 
 
-# ── Dimensiones ──────────────────────────────────────────────────────────
-def asegurar_productos(engine, df: pd.DataFrame) -> dict[str, int]:
-    """Inserta productos nuevos (no pisa el nombre visible de los existentes). Retorna {producto_norm: id}."""
-    prods = (
-        df[["producto", "producto_norm", "grupo"]]
-        .drop_duplicates(subset=["producto_norm"])
-        .to_dict("records")
-    )
-    filas = [
-        {"nombre": p["producto"], "norm": p["producto_norm"], "grupo": _nulo(p["grupo"])}
-        for p in prods
-    ]
-    with engine.begin() as conn:
-        if filas:
-            conn.execute(
-                text("""
-                    INSERT INTO dim_producto_precio (nombre, nombre_normalizado, grupo)
-                    VALUES (:nombre, :norm, :grupo)
-                    ON CONFLICT (nombre_normalizado) DO UPDATE
-                    SET grupo = COALESCE(dim_producto_precio.grupo, EXCLUDED.grupo)
-                """),
-                filas,
-            )
-        res = conn.execute(text("SELECT id_producto, nombre_normalizado FROM dim_producto_precio"))
-        return {norm: idp for idp, norm in res.fetchall()}
+def cargar_dimensiones(engine, precios: pd.DataFrame):
+    """Mercados y productos del servicio web. Un producto que ya tiene precio mensual se llama igual en las dos tablas."""
+    mercados = precios.drop_duplicates("mercado", keep="last")
+    load_dim_central_abastos(engine, pd.DataFrame({
+        "nombre_central": mercados["mercado"], "ciudad": [CIUDAD.match(m)["ciudad"] for m in mercados["mercado"]],
+        "id_municipio": mercados["id_municipio"]}))
+
+    mensuales = pd.read_sql("SELECT nombre_producto FROM dim_producto_mayorista", engine)["nombre_producto"]
+    nombres = {clave(n): n for n in mensuales}
+    cultivos = pd.read_sql("SELECT nombre_cultivo, id_cultivo FROM dim_cultivo", engine).set_index("nombre_cultivo")["id_cultivo"]
+    df = precios[["producto", "grupo"]].drop_duplicates("producto", keep="last")
+    normalizado = df["producto"].map(clave)
+    upsert(engine, "dim_producto_precio", pd.DataFrame({
+        "nombre": normalizado.map(nombres).fillna(df["producto"]), "nombre_normalizado": normalizado, "grupo": df["grupo"],
+        "id_cultivo": df["producto"].map(cultivo_de).map(cultivos).astype("Int64")}), ["nombre_normalizado"])
 
 
-def vincular_productos_cultivos(engine) -> int:
+def cargar_precios(engine, precios: pd.DataFrame, fuente: str) -> int:
     """
-    Enlaza dim_producto_precio con dim_cultivo (columna id_cultivo) según config.precios.PRODUCTO_A_CULTIVO.
-    Permite usar los precios diarios como rasgo del modelo de rendimiento. Idempotente; si dim_cultivo
-    está vacío (todavía no se cargó la producción) no hace nada. Retorna cuántos productos quedaron enlazados.
+    `precios`: resultado de clean_precios_diarios. Devuelve cuántas filas son nuevas o cambiaron.
+
+    El boletín ('excel') no dice en qué municipio queda cada mercado: lo que no se conozca se deja para el servicio web.
     """
-    from config.precios import PRODUCTO_A_CULTIVO
-
-    with engine.begin() as conn:
-        cultivos = {n: i for i, n in conn.execute(text("SELECT id_cultivo, nombre_normalizado FROM dim_cultivo")).fetchall()}
-        filas = [
-            {"prod": p, "cult": cultivos[c]}
-            for p, c in PRODUCTO_A_CULTIVO.items() if c in cultivos
-        ]
-        if filas:
-            conn.execute(
-                text("UPDATE dim_producto_precio SET id_cultivo = :cult WHERE nombre_normalizado = :prod"),
-                filas,
-            )
-        n = conn.execute(text("SELECT COUNT(*) FROM dim_producto_precio WHERE id_cultivo IS NOT NULL")).scalar()
-    return int(n)
-
-
-def asegurar_mercados(engine, df: pd.DataFrame) -> dict[str, int]:
-    """
-    Inserta/actualiza mercados en dim_central_abastos. Retorna {mercado: id_central}.
-    id_municipio solo se asigna si el municipio existe en dim_municipio (FK).
-    """
-    # La identidad del mercado es su nombre canónico. El nombre del municipio que trae
-    # el SOAP cambia con el tiempo (p. ej. 'Cúcuta' -> 'San José de Cúcuta'), así que
-    # se toma el más reciente y nunca se usa para distinguir mercados.
-    if "fecha" in df.columns:
-        df = df.sort_values("fecha")
-    mercados = (
-        df[["mercado", "ciudad", "id_municipio", "id_departamento", "departamento"]]
-        .drop_duplicates(subset=["mercado"], keep="last")
-        .to_dict("records")
-    )
-    with engine.begin() as conn:
-        validos = {r[0] for r in conn.execute(text("SELECT id_municipio FROM dim_municipio")).fetchall()}
-        for m in mercados:
-            id_muni = _nulo(m["id_municipio"])
-            p = {
-                "central": m["mercado"],
-                "ciudad": _nulo(m["ciudad"]) or m["mercado"].split(",")[0],
-                "muni": id_muni if id_muni in validos else None,
-                "dep": _nulo(m["id_departamento"]),
-                "dep_nombre": _nulo(m["departamento"]),
-            }
-            existente = conn.execute(
-                text("SELECT MIN(id_central) FROM dim_central_abastos WHERE nombre_central = :central"), p
-            ).scalar()
-            if existente is None:
-                conn.execute(
-                    text("""
-                        INSERT INTO dim_central_abastos
-                            (nombre_central, ciudad, id_municipio, id_departamento, nombre_departamento)
-                        VALUES (:central, :ciudad, :muni, :dep, :dep_nombre)
-                    """),
-                    p,
-                )
-            else:
-                conn.execute(
-                    text("""
-                        UPDATE dim_central_abastos SET
-                            id_municipio        = COALESCE(:muni, id_municipio),
-                            id_departamento     = COALESCE(:dep, id_departamento),
-                            nombre_departamento = COALESCE(:dep_nombre, nombre_departamento)
-                        WHERE id_central = :id
-                    """),
-                    {**p, "id": existente},
-                )
-    return _mapa_mercados(engine)
-
-
-# ── Hecho ────────────────────────────────────────────────────────────────
-def _mapa_mercados(engine) -> dict[str, int]:
-    """{nombre canónico: id_central}. Si hubiera filas duplicadas por ciudad, gana la más antigua."""
-    with engine.connect() as conn:
-        filas = conn.execute(
-            text("SELECT nombre_central, MIN(id_central) FROM dim_central_abastos GROUP BY nombre_central")
-        ).fetchall()
-    return {nombre: idc for nombre, idc in filas}
-
-
-def cargar_precios(engine, df: pd.DataFrame, fuente: str, crear_mercados: bool = True) -> int:
-    """
-    Upsert de precios normalizados (ver clean_precios_diarios.COLUMNAS_SALIDA).
-    Retorna cuántas filas se insertaron o cambiaron (las idénticas se omiten).
-
-    crear_mercados=False (Excel): el boletín no trae municipio ni departamento, así que
-    solo se aceptan mercados ya registrados por el SOAP; el resto se descarta con aviso.
-    """
-    if df.empty:
-        logger.info("Sin precios para cargar (%s)", fuente)
-        return 0
-
-    df = df.copy()
-    df["fuente"] = fuente
-    mapa_prod = asegurar_productos(engine, df)
-    vincular_productos_cultivos(engine)
-    mapa_merc = asegurar_mercados(engine, df) if crear_mercados else _mapa_mercados(engine)
-
-    df["id_producto"] = df["producto_norm"].map(mapa_prod)
-    df["id_central"] = df["mercado"].map(mapa_merc)
-    if not crear_mercados:
-        desconocidos = sorted(df.loc[df["id_central"].isna(), "mercado"].unique())
-        if desconocidos:
-            logger.warning("Mercados sin registrar (se cargan con el SOAP): %s", desconocidos)
-    sin_id = df["id_producto"].isna() | df["id_central"].isna()
-    if sin_id.any():
-        logger.warning("Precios sin producto/mercado en dimensiones: %s filas descartadas", int(sin_id.sum()))
-        df = df[~sin_id]
-
-    filas = [
-        (
-            int(r.id_central), int(r.id_producto), r.fecha.date(),
-            _nulo(r.precio_min_kg), _nulo(r.precio_max_kg), float(r.precio_prom_kg), fuente,
-        )
-        for r in df.itertuples(index=False)
-    ]
-
-    raw = engine.raw_connection()
-    try:
-        with raw.cursor() as cur:
-            devueltas = execute_values(cur, _SQL_FACT, filas, page_size=PAGE_SIZE, fetch=True)
-        raw.commit()
-    except Exception:
-        raw.rollback()
-        raise
-    finally:
-        raw.close()
-
-    cambiadas = len(devueltas)
-    logger.info("fact_precio_diario (%s): %s filas leidas, %s nuevas o cambiadas", fuente, len(filas), cambiadas)
+    if fuente == "soap":
+        cargar_dimensiones(engine, precios)
+    productos = pd.read_sql("SELECT id_producto, nombre_normalizado FROM dim_producto_precio", engine)
+    mercados = pd.read_sql("SELECT id_central, nombre_central AS mercado FROM dim_central_abastos", engine)
+    df = precios.assign(nombre_normalizado=precios["producto"].map({p: clave(p) for p in precios["producto"].unique()}))
+    if fuente == "excel":
+        conocidos = df["nombre_normalizado"].isin(productos["nombre_normalizado"]) & df["mercado"].isin(mercados["mercado"])
+        if not conocidos.all():
+            nuevos = df.loc[~conocidos, ["mercado", "producto"]].drop_duplicates().to_dict("records")[:5]
+            logger.warning("Boletín: %s precios de mercados o productos que no están en la base. Por ejemplo: %s",
+                           int((~conocidos).sum()), nuevos)
+        df = df[conocidos]
+    df = _unir(_unir(df, mercados, ["mercado"], "id_central"), productos, ["nombre_normalizado"], "id_producto").assign(fuente=fuente)
+    filas = _filas(df[["id_central", "id_producto", "fecha", "precio_min", "precio_max", "precio_promedio", "fuente"]])
+    with engine.begin() as conn, conn.connection.driver_connection.cursor() as cur:
+        cambiadas = len(execute_values(cur, INSERTAR, filas, page_size=LOTE, fetch=True))
+    logger.info("fact_precio_diario (%s): %s filas leídas, %s nuevas o distintas", fuente, len(filas), cambiadas)
     return cambiadas
 
 
-# ── Bitácora de ingestas ─────────────────────────────────────────────────
-# Vive en load/ingest_log.py (la usan también las etapas del pipeline); se reexporta aquí por compatibilidad.
-from load.ingest_log import cerrar_run, iniciar_run, ultimo_run  # noqa: E402,F401
-
-
-def fecha_max_precios(engine, fuente: str | None = None) -> date | None:
-    sql = "SELECT MAX(fecha) FROM fact_precio_diario"
-    params: dict = {}
-    if fuente:
-        sql += " WHERE fuente = :f"
-        params["f"] = fuente
+def actualizar_catalogo(engine):
+    """
+    Anota en fuente_dato lo que hay en fact_precio_diario. Los precios llegan por el boletín y por el servicio web: contar solo
+    lo de una descarga dejaría el catálogo por detrás de los datos.
+    """
     with engine.connect() as conn:
-        return conn.execute(text(sql), params).scalar()
+        r = conn.execute(text(RESUMEN)).mappings().one()
+    if not r["filas"]:
+        return
+    completas = dict.fromkeys(("producto", "mercado", "fecha", "precio_promedio"), 100.0)
+    parciales = {c: round(100 * r[c] / r["filas"], 2) for c in ("grupo", "id_municipio", "precio_min", "precio_max")}
+    anotar(engine, "SIPSA-DIARIO", f"{r['desde']} a {r['hasta']}", r["filas"], r["sha256"],
+           {"completitud_pct": completas | parciales, "duplicados": 0}, descarga=r["llegada"])
+    logger.info("Catálogo: %s precios, del %s al %s", r["filas"], r["desde"], r["hasta"])
+
+
+def ultima_fecha(engine, fuente: str | None = None) -> date | None:
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT MAX(fecha) FROM fact_precio_diario WHERE fuente = COALESCE(:f, fuente)"), {"f": fuente}).scalar()

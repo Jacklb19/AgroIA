@@ -1,0 +1,79 @@
+{
+  "nota": "SINTÉTICO: cifras inventadas de web/tests/precios.sql. No es evidencia del concurso.",
+  "ruta": "/api/insumos/serie?insumo=1&departamento=63",
+  "estado": 200,
+  "respuesta": {
+    "fromDB": true,
+    "insumo": {
+      "id": 1,
+      "nombre": "Urea sintética",
+      "presentacion": "bulto por 50 kilogramos",
+      "tipo": "Fertilizante"
+    },
+    "departamentos": [
+      {
+        "id": "05",
+        "nombre": "Antioquia"
+      },
+      {
+        "id": "63",
+        "nombre": "Quindío"
+      },
+      {
+        "id": "73",
+        "nombre": "Tolima"
+      },
+      {
+        "id": "76",
+        "nombre": "Valle del Cauca"
+      }
+    ],
+    "ultimo": {
+      "departamento": {
+        "id": "63",
+        "nombre": "Quindío"
+      },
+      "mes": "2026-11",
+      "precio": 128000,
+      "marcas": 3,
+      "cambio_anual": null
+    },
+    "recorte_meses": null,
+    "serie": [
+      {
+        "mes": "2026-11",
+        "precio": 128000,
+        "marcas": 3
+      }
+    ],
+    "comparacion": [
+      {
+        "departamento": {
+          "id": "63",
+          "nombre": "Quindío"
+        },
+        "mes": "2026-11",
+        "precio": 128000,
+        "marcas": 3
+      },
+      {
+        "departamento": {
+          "id": "73",
+          "nombre": "Tolima"
+        },
+        "mes": "2026-11",
+        "precio": 134000,
+        "marcas": 8
+      },
+      {
+        "departamento": {
+          "id": "76",
+          "nombre": "Valle del Cauca"
+        },
+        "mes": "2026-09",
+        "precio": 140000,
+        "marcas": 5
+      }
+    ]
+  }
+}

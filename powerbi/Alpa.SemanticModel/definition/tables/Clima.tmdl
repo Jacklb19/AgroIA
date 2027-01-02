@@ -1,0 +1,130 @@
+/// Clima mensual estimado en la cabecera de cada municipio (CHIRPS y NASA POWER, ajustados con el IDEAM).
+table Clima
+	lineageTag: 30611845-cefa-5ce1-bf9b-e4a781293239
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: 8ebed210-a870-5b32-b269-f66c9fdb6817
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 621e8a49-ca9f-50e7-915a-67ff9b66c08c
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column Lluvia
+		dataType: double
+		isHidden
+		formatString: #,0.0
+		lineageTag: d1f3ba6b-2dc5-5388-99bf-dd64d71aa7ea
+		summarizeBy: none
+		sourceColumn: Lluvia
+
+		annotation SummarizationSetBy = User
+
+	column 'Lluvia normal'
+		dataType: double
+		isHidden
+		formatString: #,0.0
+		lineageTag: 6fbfdf15-cd65-546e-8545-65d2422ad683
+		summarizeBy: none
+		sourceColumn: Lluvia normal
+
+		annotation SummarizationSetBy = User
+
+	column 'SPI-3'
+		dataType: double
+		isHidden
+		formatString: 0.00
+		lineageTag: b7055107-e5e8-537d-a02c-699ec7e5f8c6
+		summarizeBy: none
+		sourceColumn: SPI-3
+
+		annotation SummarizationSetBy = User
+
+	column 'Clase de lluvia'
+		dataType: string
+		lineageTag: 8c4617a1-be4f-5be2-ad5f-761b0203e06f
+		summarizeBy: none
+		sourceColumn: Clase de lluvia
+
+		annotation SummarizationSetBy = User
+
+	column 'Temperatura media'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 780ac774-6199-573d-8220-a5d30505f681
+		summarizeBy: none
+		sourceColumn: Temperatura media
+
+		annotation SummarizationSetBy = User
+
+	column 'Temperatura máxima'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: bbadc82f-09a2-562e-ac37-9b74e48eb1f4
+		summarizeBy: none
+		sourceColumn: Temperatura máxima
+
+		annotation SummarizationSetBy = User
+
+	column 'Temperatura mínima'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: ea81503f-3045-5ac5-b098-d0f20dd58d29
+		summarizeBy: none
+		sourceColumn: Temperatura mínima
+
+		annotation SummarizationSetBy = User
+
+	column 'Diferencia de temperatura'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 02264fec-99fe-5265-a8c3-b992bfab1b06
+		summarizeBy: none
+		sourceColumn: Diferencia de temperatura
+
+		annotation SummarizationSetBy = User
+
+	column 'Humedad relativa'
+		dataType: double
+		isHidden
+		formatString: 0
+		lineageTag: ab476f59-498a-5fbe-a0fb-3065cd0d8285
+		summarizeBy: none
+		sourceColumn: Humedad relativa
+
+		annotation SummarizationSetBy = User
+
+	column 'Brillo solar'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: aa678a52-a84b-5e5d-b91c-b407738adfd3
+		summarizeBy: none
+		sourceColumn: Brillo solar
+
+		annotation SummarizationSetBy = User
+
+	partition Clima = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/clima.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

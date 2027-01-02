@@ -1,96 +1,101 @@
-import pool from "@/lib/db";
-import { errorBD, redondear, sinDatos } from "@/lib/api";
-import { NOTA_REGLAS, ajusteEscenario } from "@/lib/reglas";
+import { anioDe, divipola, entero, leerJson, redondear, ruta } from "@/lib/api";
+import { consultar } from "@/lib/db";
+import { evidenciaDe, prioridadDe } from "@/lib/evidencia";
+import { REFERENCIA, REFERENCIA_ANIO, RENDIMIENTO_REAL, VERSION_ACTIVA, VERSION_JSON, titulo, variabilidad } from "@/lib/modelo";
 
-export const dynamic = "force-dynamic";
+/* Diferencia, en logaritmo, desde la que una cifra de la EVA no repite la anterior. Es la del entrenador. */
+const CAMBIO_MINIMO = 0.001;
 
-const MAX_TEXTO = 120;
+const SQL = `
+  SELECT
+    (SELECT json_build_object('nombre', m.nombre_municipio, 'departamento', m.nombre_departamento)
+     FROM dim_municipio m WHERE m.id_municipio = $1) AS municipio,
+    (SELECT json_build_object('nombre', c.nombre_cultivo, 'ciclo', c.tipo_ciclo)
+     FROM dim_cultivo c WHERE c.id_cultivo = $2) AS cultivo,
+    ${VERSION_JSON} AS version,
+    (SELECT json_agg(
+              json_build_object('escenario', p.escenario, 'yhat', p.rendimiento_predicho, 'low', p.limite_inferior,
+                                'high', p.limite_superior, 'shap', p.shap_top,
+                                'referencia_t_ha', ${REFERENCIA}, 'referencia_anio', ${REFERENCIA_ANIO})
+              ORDER BY array_position(ARRAY['Neutral', 'El Niño', 'La Niña'], p.escenario::text))
+     FROM pred_pronostico p
+     WHERE p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico'
+       AND p.id_municipio = $1 AND p.id_cultivo = $2 AND p.anio = $3) AS pronostico,
+    (SELECT json_agg(
+              json_build_object('anio', t.anio, 'real', ${RENDIMIENTO_REAL}, 'backtest', b.rendimiento_predicho)
+              ORDER BY t.anio)
+     FROM fact_produccion_agricola f
+     JOIN dim_tiempo t ON t.id_tiempo = f.id_tiempo
+     LEFT JOIN pred_pronostico b
+       ON b.id_version = ${VERSION_ACTIVA} AND b.tipo = 'backtest'
+      AND b.id_municipio = f.id_municipio AND b.id_cultivo = f.id_cultivo AND b.anio = t.anio
+     WHERE f.id_municipio = $1 AND f.id_cultivo = $2) AS historia,
+    (SELECT json_build_object(
+              'error', PERCENTILE_CONT(0.5) WITHIN GROUP (
+                ORDER BY ABS(b.rendimiento_real - b.rendimiento_predicho) / NULLIF(b.rendimiento_real, 0)),
+              'cobertura', AVG(CASE WHEN b.rendimiento_real BETWEEN b.limite_inferior AND b.limite_superior THEN 1.0 ELSE 0 END),
+              'n', COUNT(*))
+     FROM (SELECT c.id_municipio, c.anio, c.valor, LAG(c.valor) OVER (PARTITION BY c.id_municipio ORDER BY c.anio) AS anterior
+           FROM (SELECT f.id_municipio, t.anio, ${RENDIMIENTO_REAL} AS valor
+                 FROM fact_produccion_agricola f JOIN dim_tiempo t ON t.id_tiempo = f.id_tiempo
+                 WHERE f.id_cultivo = $2) c
+           WHERE c.valor IS NOT NULL) r
+     JOIN pred_pronostico b
+       ON b.id_version = ${VERSION_ACTIVA} AND b.tipo = 'backtest'
+      AND b.id_cultivo = $2 AND b.id_municipio = r.id_municipio AND b.anio = r.anio
+     WHERE ABS(LN(r.valor / r.anterior)) > ${CAMBIO_MINIMO}) AS precision`;
 
-/* Predicción de rendimiento (t/ha) guardada por el modelo para un municipio y cultivo.
-   Sin datos -> 404 "no disponible". Nunca se calcula un valor de reemplazo. */
-export async function POST(request) {
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "El cuerpo debe ser JSON válido." }, { status: 400 });
+/* Pronóstico de rendimiento para municipio × cultivo × año. Cuerpo: { id_municipio, id_cultivo, anio }.
+   Una combinación válida sin pronóstico responde 200 con sin_datos: nunca se inventa un valor. */
+export const POST = ruta("prediccion", async (request) => {
+  const cuerpo = await leerJson(request);
+  const idMunicipio = divipola(cuerpo.id_municipio);
+  const idCultivo = entero(cuerpo.id_cultivo, "id_cultivo");
+  const anio = anioDe(cuerpo.anio);
+
+  const [r] = await consultar(SQL, [idMunicipio, idCultivo, anio]);
+  if (!r.municipio || !r.cultivo) {
+    return { fromDB: true, sin_datos: true, motivo: "Municipio o cultivo no encontrado." };
   }
-  const { muni, cultivo, year, semester, enso = "Neutral", lluvia = "Normal" } = body ?? {};
-  if (typeof muni !== "string" || typeof cultivo !== "string" || !muni.trim() || !cultivo.trim()
-      || muni.length > MAX_TEXTO || cultivo.length > MAX_TEXTO) {
-    return Response.json({ error: "Indica 'muni' y 'cultivo' como texto (máx. 120 caracteres)." }, { status: 400 });
+  const base = {
+    fromDB: true,
+    municipio: { id: idMunicipio, nombre: titulo(r.municipio.nombre), departamento: titulo(r.municipio.departamento) },
+    cultivo: { id: idCultivo, nombre: r.cultivo.nombre, ciclo: r.cultivo.ciclo },
+    anio,
+  };
+  if (!r.pronostico) {
+    return { ...base, sin_datos: true, motivo: "No hay pronóstico para esta combinación y año." };
   }
 
-  const nombreMuni = muni.split(",")[0].trim();
-  const anioPedido = Number.parseInt(year, 10);
+  const escenarios = r.pronostico.map(({ escenario, yhat, low, high }) => ({
+    escenario, yhat: redondear(yhat), low: redondear(low), high: redondear(high),
+  }));
+  const central = escenarios.find((e) => e.escenario === "Neutral") || escenarios[0];
+  const guardado = r.pronostico.find((p) => p.escenario === central.escenario);
+  const historia = (r.historia || []).map((h) => ({ anio: h.anio, real: redondear(h.real), backtest: redondear(h.backtest) }));
+  const ultimo = historia.findLast((h) => h.real != null);
+  const evidencia = evidenciaDe(r.version);
+  /* Lo que la EVA publica después de la referencia es un dato que el modelo descartó o que salió después de entrenarlo. */
+  const aceptada = historia.filter((h) => !(h.anio > guardado.referencia_anio && guardado.referencia_anio != null));
 
-  const SELECT = `
-    SELECT t.anio,
-           pr.rendimiento_predicho_t_ha    AS yhat,
-           pr.intervalo_confianza_inferior AS low,
-           pr.intervalo_confianza_superior AS high,
-           pr.shap_top                     AS shap_top,
-           pa.nivel_riesgo                 AS risk,
-           pa.score_probabilidad           AS score,
-           fp.rendimiento_t_ha             AS hist
-    FROM pred_rendimiento pr
-    JOIN dim_municipio m ON pr.id_municipio = m.id_municipio
-    JOIN dim_cultivo   c ON pr.id_cultivo   = c.id_cultivo
-    JOIN dim_tiempo    t ON pr.id_tiempo    = t.id_tiempo
-    LEFT JOIN pred_alerta_climatica pa
-      ON pa.id_municipio = pr.id_municipio AND pa.id_tiempo = pr.id_tiempo
-    LEFT JOIN fact_produccion_agricola fp
-      ON fp.id_municipio = pr.id_municipio AND fp.id_cultivo = pr.id_cultivo AND fp.id_tiempo = pr.id_tiempo
-    WHERE m.nombre_municipio ILIKE $1 AND c.nombre_cultivo ILIKE $2
-  `;
-
-  try {
-    const params = [`%${nombreMuni}%`, `%${cultivo.trim()}%`];
-    let rows = [];
-    if (Number.isInteger(anioPedido)) {
-      ({ rows } = await pool.query(`${SELECT} AND t.anio = $3 ORDER BY t.mes DESC LIMIT 1`, [...params, anioPedido]));
-    }
-    if (!rows.length) {
-      ({ rows } = await pool.query(`${SELECT} ORDER BY t.anio DESC, t.mes DESC LIMIT 1`, params));
-    }
-    if (!rows.length) {
-      return sinDatos("No hay predicciones del modelo para esa combinación de municipio y cultivo.");
-    }
-
-    const [{ rows: modelo }] = await Promise.all([
-      pool.query(`SELECT (metricas_json->>'mae')::float AS mae, (metricas_json->>'r2')::float AS r2,
-                         to_char(fecha_entrenamiento, 'YYYY-MM-DD') AS entrenado
-                  FROM model_version WHERE activo AND nombre_modelo LIKE '%rendimiento%'
-                  ORDER BY id_version DESC LIMIT 1`),
-    ]);
-
-    const row = rows[0];
-    const yhat = parseFloat(row.yhat);
-    const ajuste = ajusteEscenario(enso, lluvia, yhat);   // regla orientativa proporcional
-    const num = (v) => (v != null ? parseFloat(v) : null);
-    let shap = null;
-    if (row.shap_top) {
-      try { shap = typeof row.shap_top === "string" ? JSON.parse(row.shap_top) : row.shap_top; } catch { shap = null; }
-    }
-
-    return Response.json({
-      fromDB: true,
-      muni, cultivo, year, semester,
-      anio: row.anio,                                   // año realmente usado (puede diferir del pedido)
-      yhat_modelo: redondear(yhat, 2),
-      yhat: redondear(yhat + ajuste, 2),
-      low:  num(row.low)  != null ? Math.max(0, redondear(num(row.low) + ajuste, 2)) : null,
-      high: num(row.high) != null ? redondear(num(row.high) + ajuste, 2) : null,
-      risk: row.risk ?? null,
-      score: num(row.score),
-      hist: num(row.hist),
-      shap,
-      escenario: { enso, lluvia, ajuste_t_ha: ajuste, nota: ajuste !== 0 ? NOTA_REGLAS : null },
-      modelo: modelo[0]
-        ? { error_tipico_t_ha: redondear(modelo[0].mae, 2), r2: redondear(modelo[0].r2, 2), entrenado: modelo[0].entrenado }
-        : null,
-    });
-  } catch (err) {
-    return errorBD("prediccion", err);
-  }
-}
+  return {
+    ...base,
+    yhat: central.yhat,
+    low: central.low,
+    high: central.high,
+    escenarios,
+    shap: guardado.shap || [],
+    historia,
+    ultimo_real: ultimo ? { anio: ultimo.anio, valor: ultimo.real } : null,
+    variabilidad: variabilidad(aceptada.map((h) => h.real)),
+    precision_cultivo: r.precision.n >= 20
+      ? { error_relativo: redondear(r.precision.error * 100, 1), cobertura: redondear(r.precision.cobertura * 100, 0), n: r.precision.n }
+      : null,
+    evidencia,
+    prioridad_revision: prioridadDe({
+      evidencia,
+      high: central.high,
+      referencia: { valor: redondear(guardado.referencia_t_ha), anio: guardado.referencia_anio },
+    }),
+  };
+});

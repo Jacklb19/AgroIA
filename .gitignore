@@ -176,9 +176,6 @@ scratch/
 *.xlsx
 *.xls
 
-# Excepción: catálogos pequeños de configuración (sinónimos de municipios, etc.)
-!config/*.csv
-
 # Imágenes generadas por scripts
 *.png
 *.jpg
@@ -186,24 +183,49 @@ scratch/
 *.gif
 *.svg
 
-# Excepción: imágenes estáticas del frontend (necesarias para Vercel)
-!web/public/images/*.png
-!web/public/images/*.jpg
-!web/public/images/*.svg
-
 # Next.js
 web/.next/
 web/node_modules/
 web/out/
+web/copia/
 
-# Secrets (.env.example SÍ se versiona: solo tiene marcadores de posición)
+# Secrets
 .env
-.env.local
+.env.*
 !.env.example
-ENV_BACKUP.md
 AgroIA_Informe_Diseno_Web.docx
-.claude
-venv
-# iconos de la app (Next los recoge por convencion)
-!web/app/icon.svg
-!web/app/opengraph-image.png
+.vercel
+
+# Terraform: el estado guarda la contraseña de la base sin cifrar
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+plan.bin
+
+# Clave SSH del despliegue: su sitio es ~/.ssh
+alpa_despliegue*
+
+# Estado del despliegue en el servidor
+infra/ecs/.version
+infra/ecs/.candado
+infra/ecs/despliegues.log
+infra/ecs/rds-ca.pem
+/ca.pem
+
+# Carpetas del entrenamiento en ModelArts (docs/alpa/modelarts.md)
+/datos_modelo/
+/ensayo_local/
+/version_modelarts/
+
+# Power BI: datos exportados y archivos locales de Desktop
+web/public/datos/
+powerbi/**/.pbi/
+*.pbix
+
+# Rediseño: notas de trabajo y la maqueta armada, que se rehace con arte/relieve/preparar.py
+.taste-skill/
+arte/relieve/maqueta/
+
+# Lo escribe `next dev` cada vez que arranca
+web/AGENTS.md

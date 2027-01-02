@@ -1,90 +1,30 @@
-import pool from "@/lib/db";
-import { CACHE_5MIN, acotar, errorBD, redondear, toId } from "@/lib/precios";
+import { CACHE_5_MIN, entero, parametros, quiereCsv, ruta } from "@/lib/api";
+import { descargaCsv } from "@/lib/csv";
+import { ErrorEntrada } from "@/lib/errores";
+import { seriePrecio } from "@/lib/preciosBd";
 
-export const dynamic = "force-dynamic";
+const COLUMNAS = ["Producto", "Mercado", "Fecha", "Tipo", "Precio mayorista (COP/kg)", "Mínimo", "Máximo", "Fuente"];
 
-/* Serie histórica de un producto en un mercado (+ pronóstico si existe).
-   /api/precios/serie?producto=<id>&mercado=<id>&dias=90 */
-export async function GET(request) {
-  const sp = new URL(request.url).searchParams;
-  const producto = toId(sp.get("producto"));
-  const mercado = toId(sp.get("mercado"));
-  const dias = acotar(sp.get("dias"), 7, 2200, 90);
+/* Un producto en un mercado: último precio, historia de ?dias= (90 si falta) y pronóstico de los próximos días hábiles. */
+export const GET = ruta("precios_serie", async (request) => {
+  const q = parametros(request);
+  const producto = entero(q.get("producto"), "producto"), mercado = entero(q.get("mercado"), "mercado");
+  const dias = q.get("dias") ? entero(q.get("dias"), "dias", { min: 7, max: 4000 }) : 90;
+  const enCsv = quiereCsv(q);
 
-  if (!producto || !mercado) {
-    return Response.json({ error: "Parámetros 'producto' y 'mercado' (ids) son obligatorios." }, { status: 400 });
+  const r = await seriePrecio(producto, mercado, dias);
+  if (!r) {
+    const motivo = "No hay precios de ese producto en ese mercado.";
+    if (enCsv) throw new ErrorEntrada(motivo, 404);     // no hay archivo que entregar
+    return { fromDB: true, sin_datos: true, motivo };
   }
-
-  try {
-    const [meta, serie, pred, calidad] = await Promise.all([
-      pool.query(
-        `SELECT p.nombre AS producto, ca.nombre_central AS mercado, ca.ciudad, ca.nombre_departamento AS departamento
-         FROM dim_producto_precio p, dim_central_abastos ca
-         WHERE p.id_producto = $1 AND ca.id_central = $2`,
-        [producto, mercado],
-      ),
-      pool.query(
-        `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, precio_prom_kg, precio_min_kg, precio_max_kg
-         FROM fact_precio_diario
-         WHERE id_producto = $1 AND id_central = $2 AND fecha >= CURRENT_DATE - $3::int
-         ORDER BY fecha`,
-        [producto, mercado, dias],
-      ),
-      pool.query(
-        `SELECT to_char(fecha_objetivo, 'YYYY-MM-DD') AS fecha, horizonte_dias,
-                precio_pred_kg, p10_kg, p90_kg, confianza, metodo
-         FROM pred_precio
-         WHERE id_producto = $1 AND id_central = $2 AND fecha_objetivo >= CURRENT_DATE
-         ORDER BY fecha_objetivo`,
-        [producto, mercado],
-      ),
-      /* Calidad del pronóstico en el backtest (errores en escala logarítmica ≈ error relativo). */
-      pool.query(
-        `SELECT metricas_json->'por_producto'->($1::int)::text AS q,
-                metricas_json->'backtest'->'n_test' AS n_test,
-                metricas_json->>'entrenado_hasta' AS entrenado_hasta
-         FROM model_version
-         WHERE nombre_modelo = 'xgboost_precio_diario' AND activo
-         ORDER BY id_version DESC LIMIT 1`,
-        [producto],
-      ),
+  const { ultimo, serie, pronostico } = r;
+  if (enCsv) {
+    const quien = [ultimo.producto.nombre, ultimo.mercado.nombre];
+    return descargaCsv(`alpa-precio-${producto}-${mercado}-${ultimo.fecha}`, COLUMNAS, [
+      ...serie.map((s) => [...quien, s.fecha, "Observado", s.precio, s.minimo, s.maximo, "SIPSA, DANE"]),
+      ...(pronostico?.dias ?? []).map((d) => [...quien, d.fecha, d.sin_cambio ? "Repite el último precio" : "Pronóstico", d.precio, d.low, d.high, "Alpa"]),
     ]);
-
-    if (!meta.rows.length) {
-      return Response.json({ error: "Producto o mercado no encontrado." }, { status: 404 });
-    }
-
-    const q = calidad.rows[0]?.q ?? null;
-    return Response.json(
-      {
-        fromDB: true,
-        ...meta.rows[0],
-        calidad_pronostico: q && {
-          error_modelo_pct:  redondear(q.mae_modelo * 100, 1),   // error medio en pruebas con datos pasados
-          error_precio_hoy_pct: redondear(q.mae_naive * 100, 1), // error si se asumiera que el precio no cambia
-          mejora_pct:        redondear(q.mejora * 100, 1),
-          n_pruebas:         q.n,
-          entrenado_hasta:   calidad.rows[0].entrenado_hasta,
-        },
-        serie: serie.rows.map((r) => ({
-          fecha: r.fecha,
-          prom: redondear(r.precio_prom_kg, 0),
-          min:  redondear(r.precio_min_kg, 0),
-          max:  redondear(r.precio_max_kg, 0),
-        })),
-        prediccion: pred.rows.map((r) => ({
-          fecha: r.fecha,
-          horizonte_dias: r.horizonte_dias,
-          precio: redondear(r.precio_pred_kg, 0),
-          p10: redondear(r.p10_kg, 0),
-          p90: redondear(r.p90_kg, 0),
-          confianza: r.confianza,
-          metodo: r.metodo,
-        })),
-      },
-      { headers: CACHE_5MIN },
-    );
-  } catch (err) {
-    return errorBD("precios/serie", err);
   }
-}
+  return { fromDB: true, ...r };
+}, { cache: CACHE_5_MIN });

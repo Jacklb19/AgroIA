@@ -1,0 +1,31 @@
+/// Productos de los mercados mayoristas y el cultivo al que pertenecen.
+table Producto
+	lineageTag: b7ae4e50-6203-58c4-9c98-35631d0d8ac7
+
+	column Producto
+		dataType: string
+		isKey
+		lineageTag: b610a106-aee0-5a03-9f88-5944826e015d
+		summarizeBy: none
+		sourceColumn: Producto
+
+		annotation SummarizationSetBy = User
+
+	column Cultivo
+		dataType: string
+		isHidden
+		lineageTag: 72c213e2-d5b8-5fe8-ae27-8dad74751d23
+		summarizeBy: none
+		sourceColumn: Cultivo
+
+		annotation SummarizationSetBy = User
+
+	partition Producto = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/producto.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

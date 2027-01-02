@@ -1,19 +1,20 @@
-import pool from "@/lib/db";
-import { CACHE_1H, errorBD } from "@/lib/api";
+import { divipola, parametros, ruta } from "@/lib/api";
+import { consultar } from "@/lib/db";
+import { VERSION_ACTIVA } from "@/lib/modelo";
 
-export const dynamic = "force-dynamic";
-
-/* Cultivos con producción registrada. (dim_cultivo también contiene productos de precios SIPSA.) */
-export async function GET() {
-  try {
-    const { rows } = await pool.query(`
-      SELECT DISTINCT c.nombre_cultivo
-      FROM dim_cultivo c
-      WHERE EXISTS (SELECT 1 FROM fact_produccion_agricola fp WHERE fp.id_cultivo = c.id_cultivo)
-      ORDER BY c.nombre_cultivo
-    `);
-    return Response.json(rows.map((r) => r.nombre_cultivo), { headers: CACHE_1H });
-  } catch (err) {
-    return errorBD("cultivos", err);
-  }
-}
+/* Cultivos con pronóstico. Con ?muni=<código DIVIPOLA> devuelve solo los de ese municipio, para no ofrecer
+   combinaciones sin datos. */
+export const GET = ruta("cultivos", async (request) => {
+  const valor = parametros(request).get("muni");
+  const muni = valor === null ? null : divipola(valor, "muni");
+  const filas = await consultar(`
+    SELECT c.id_cultivo AS id, c.nombre_cultivo AS nombre, c.tipo_ciclo AS ciclo
+    FROM dim_cultivo c
+    WHERE EXISTS (
+      SELECT 1 FROM pred_pronostico p
+      WHERE p.id_cultivo = c.id_cultivo AND p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico'
+        AND ($1::text IS NULL OR p.id_municipio = $1)
+    )
+  `, [muni]);
+  return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+});

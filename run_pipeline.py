@@ -1,342 +1,242 @@
 """
-run_pipeline.py — Orquestador profesional del ETL AgroIA Colombia
-Uso: python run_pipeline.py --mode all --once
+Carga de datos y entrenamiento de Alpa.
+
+  python run_pipeline.py --once                  todos los datos y el modelo
+  python run_pipeline.py --once --mode core      municipios, calendario, El Niño y producción
+  python run_pipeline.py --once --mode extended  clima, precios, insumos, suelo y censo
+  python run_pipeline.py --once --mode models    reentrena el pronóstico y publica la versión nueva
+  python run_pipeline.py                         queda programado: lunes a las 2:00 a. m.
+
+Cada fuente es un paso independiente. Si una falla, su tabla queda como estaba, las demás siguen y el programa termina
+con código 1. Ningún paso sustituye un dato que falta por uno simulado.
 """
 import argparse
 import logging
+import sys
+import time
+from datetime import date
+from functools import cached_property
+
 import pandas as pd
-import numpy as np
-from config.settings import LOGS_DIR
 from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
-from rich.progress import Progress, TextColumn
 
-# Configuración de consola profesional
-console = Console(safe_box=True, legacy_windows=False)
+from clean.clean_clima import limpiar_lluvia
+from clean.clean_municipios import Municipios, asignar_estaciones
+from clean.clean_precios import catalogo_mercados, normalizar_sipsa, resumir_abastecimiento, unir_precios
+from clean.clean_produccion import agregar_produccion, catalogo_cultivos
+from clean.clima_municipal import REFERENCIA, clima_completo, lluvia_municipal
+from config.settings import CLIMA_YEAR_START, LOGS_DIR, YEAR_START
+from extract.extract_aptitud import extract_aptitud
+from extract.extract_chirps import extract_chirps, ultimo_publicado
+from extract.extract_cna import extract_cna
+from extract.extract_divipola import extract_divipola
+from extract.extract_elevacion import extract_elevacion
+from extract.extract_ideam_clima import extract_lluvia_estaciones
+from extract.extract_ideam_estaciones import extract_estaciones
+from extract.extract_insumos import extract_insumos
+from extract.extract_insumos_sipsa import LLAVE as LLAVE_INSUMO
+from extract.extract_insumos_sipsa import extract_insumos_departamento
+from extract.extract_nasa_power import extract_nasa_power
+from extract.extract_noaa_enso import extract_noaa_enso
+from extract.extract_normales import extract_normales
+from extract.extract_produccion import extract_produccion
+from extract.extract_sipsa import extract_abastecimiento, extract_precios_diarios, extract_precios_mensuales
+from load import load_dimensions as dim
+from load import load_facts as fact
+from load.db import MINIMO, get_engine, init_schema
+from load.fuentes import registrar
 
-# Logging (Silencioso en consola, detallado en archivo)
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    handlers=[
-        logging.FileHandler(LOGS_DIR / "etl_run.log", encoding="utf-8"),
-        # Eliminamos el StreamHandler de logging para manejarlo con Rich
-    ],
-)
+console = Console(legacy_windows=False)
 logger = logging.getLogger("pipeline")
-
-def print_banner():
-    console.print(Panel.fit(
-        "[bold green]Plataforma AgroIA Colombia[/bold green]\n"
-        "[dim]Sistema de Inteligencia para la Resiliencia Agrícola 2026[/dim]",
-        border_style="green"
-    ))
-
-def run_core_etl(engine=None):
-    console.rule("[bold blue]PASO 1: ETL CORE (Producción y Clima)")
-    
-    with Progress(
-        TextColumn("[progress.description]{task.description}"),
-        console=console
-    ) as progress:
-        
-        task = progress.add_task("Inicializando componentes...", total=None)
-        
-        from extract.extract_divipola    import extract_divipola
-        from extract.extract_produccion  import extract_produccion
-        from clean.clean_municipios      import (
-            agregar_id_municipio,
-            asignar_estaciones_a_municipios,
-            build_region_map_from_divipola,
-        )
-        from clean.clean_clima           import unificar_clima_mensual
-        from clean.clean_produccion      import normalizar_produccion
-        from load.load_facts             import _normalizar_nombre
-        from load.db                     import get_engine, init_schema
-        from load.load_dimensions        import (
-            load_dim_region_natural, load_dim_tiempo,
-            load_dim_municipio, load_dim_cultivo,
-            load_dim_estacion_ideam
-        )
-        from load.load_facts             import load_all_facts, load_fact_clima_mensual
-        from validate.quality_report     import run_quality_report
-
-        if engine is None:
-            engine = get_engine()
-
-        # ── 1. Schema ──
-        progress.update(task, description="[cyan]Configurando base de datos...")
-        init_schema(engine)
-
-        # ── 2. Extracción ──
-        progress.update(task, description="[cyan]Extrayendo DIVIPOLA y Producción A04/A05...")
-        df_divipola    = extract_divipola()
-        df_produccion  = extract_produccion()
-        
-        # Nombres del esquema (acepta las columnas crudas de Socrata y las ya renombradas por el extractor)
-        df_produccion = normalizar_produccion(df_produccion)
-
-        progress.update(task, description="[cyan]Obteniendo catálogo IDEAM...")
-        from extract.extract_ideam_estaciones import extract_estaciones
-        df_estaciones = extract_estaciones()
-
-        progress.update(task, description="[cyan]Descargando series climáticas (V4)...")
-        from extract.extract_ideam_clima import extract_all_clima
-        df_precip_mensual, df_combinado_mensual = extract_all_clima()
-
-        # ── 3. Dimensiones ──
-        progress.update(task, description="[cyan]Cargando dimensiones maestras...")
-        load_dim_region_natural(engine)
-        load_dim_tiempo(engine)
-        df_region_map = build_region_map_from_divipola(df_divipola)
-        load_dim_municipio(engine, df_divipola, df_region_map=df_region_map)
-        
-        df_cultivos = df_produccion[["cultivo", "grupo_de_cultivo", "ciclo_de_cultivo"]].drop_duplicates()
-        df_cultivos = df_cultivos.rename(columns={
-            "cultivo": "nombre_cultivo", "grupo_de_cultivo": "familia_botanica", "ciclo_de_cultivo": "tipo_ciclo"
-        })
-        # Misma normalización (sin tildes) que usa load_all_facts para unir producción con dim_cultivo:
-        # con solo upper() los cultivos con tilde (Café, Plátano, Maíz, Caña...) no coincidían y se perdían.
-        df_cultivos["nombre_normalizado"] = df_cultivos["nombre_cultivo"].astype(str).map(_normalizar_nombre)
-        df_cultivos["tipo_ciclo"] = df_cultivos["tipo_ciclo"].astype(str).str.lower()
-        df_cultivos.loc[~df_cultivos["tipo_ciclo"].isin(['transitorio','permanente']), "tipo_ciclo"] = None
-        df_cultivos = df_cultivos.replace({np.nan: None, "nan": None, "None": None})
-        load_dim_cultivo(engine, df_cultivos)
-
-        # ── 4. Limpieza ──
-        progress.update(task, description="[cyan]Ejecutando limpieza espacial...")
-        if "id_municipio" in df_produccion.columns:
-            df_produccion["id_municipio"] = df_produccion["id_municipio"].astype(str).str.zfill(5)
-        else:
-            df_produccion = agregar_id_municipio(df_produccion, col_nombre="municipio")
-            
-        df_estaciones = asignar_estaciones_a_municipios(df_estaciones, df_divipola, fallback_col="municipio")
-        
-        # Cargar estaciones
-        df_estaciones_dim = df_estaciones.rename(columns={
-            "codigo": "id_estacion", "nombre": "nombre_estacion", "categoria": "tipo_estacion",
-            "latitud": "latitud", "longitud": "longitud", "altitud": "altitud_msnm"
-        })
-        df_estaciones_dim["latitud"] = pd.to_numeric(df_estaciones_dim["latitud"], errors="coerce")
-        df_estaciones_dim["longitud"] = pd.to_numeric(df_estaciones_dim["longitud"], errors="coerce")
-        df_estaciones_dim["estado_activa"] = df_estaciones_dim["estado"].astype(str).str.upper() == "ACTIVA"
-        cols_estacion = ["id_estacion", "nombre_estacion", "tipo_estacion", "latitud", "longitud", "altitud_msnm", "id_municipio", "estado_activa"]
-        df_estaciones_dim = df_estaciones_dim[cols_estacion].dropna(subset=["id_estacion"])
-        df_estaciones_dim = df_estaciones_dim.replace({np.nan: None})
-        load_dim_estacion_ideam(engine, df_estaciones_dim)
-
-        # ── 5/6. Hechos ──
-        progress.update(task, description="[cyan]Cargando hechos de producción y clima...")
-        load_all_facts(engine, df_produccion.dropna(subset=["id_municipio"]), pd.DataFrame())
-        
-        df_clima_mensual = unificar_clima_mensual(df_precip_mensual, df_combinado_mensual)
-        if not df_clima_mensual.empty:
-            load_fact_clima_mensual(engine, df_clima_mensual)
-
-        # ── 7. Calidad ──
-        progress.update(task, description="[cyan]Generando reporte de calidad...")
-        reporte = run_quality_report(engine)
-        progress.update(task, description="[bold green]ETL CORE Completado.")
-
-    # Mostrar reporte de calidad elegante
-    table = Table(title="Reporte de Calidad de Datos", box=None)
-    table.add_column("Indicador", style="cyan")
-    table.add_column("Valor", justify="right")
-    table.add_column("Estado", justify="center")
-
-    for _, row in reporte.iterrows():
-        color = "green" if row["estado"] == "OK" else "bold red"
-        table.add_row(row["indicador"], str(row["valor"]), f"[{color}]{row['estado']}[/{color}]")
-    
-    console.print(table)
-    return reporte
+MES = ["anio", "mes"]
 
 
-def run_extended_etl(engine=None):
-    console.rule("[bold magenta]PASO 2: ETL EXTENDIDO (Insumos, Suelos, Alertas)")
-    
-    with Progress(
-        TextColumn("[progress.description]{task.description}"),
-        console=console
-    ) as progress:
-        
-        task = progress.add_task("Iniciando procesos extendidos...", total=None)
-
-        from load.db import get_engine, init_schema
-        from extract.extract_noaa_enso import extract_noaa_enso
-        from extract.extract_sipsa import extract_sipsa
-        from extract.extract_sipra import extract_sipra
-        from clean.clean_precios import normalizar_precios_sipsa, construir_dim_centrales
-        from clean.clean_suelo import resumir_aptitud_suelo_por_municipio
-        from load.load_dimensions import load_dim_central_abastos, load_dim_region_natural, load_dim_tiempo
-        from load.load_facts import (
-            load_fact_alerta_enso, load_fact_precios_mayoristas,
-            load_fact_aptitud_suelo, load_fact_censo_agropecuario,
-            load_fact_precios_insumos
-        )
-        from extract.extract_insumos import extract_insumos
-        from clean.clean_insumos import normalizar_insumos
-        from extract.extract_divipola import extract_divipola
-        from extract.extract_cna import extract_cna
-        
-        if engine is None:
-            engine = get_engine()
-        init_schema(engine)
-        load_dim_region_natural(engine)
-        load_dim_tiempo(engine)
-
-        # Boletines ENSO (Reemplazado por NOAA API)
-        progress.update(task, description="[magenta]Procesando Índice ONI ENSO (NOAA)...")
-        df_boletines = extract_noaa_enso()
-        if not df_boletines.empty:
-            load_fact_alerta_enso(engine, df_boletines)
-            # Índices derivados de datos reales: años Niño desde el ONI y SPI/anomalía desde el clima
-            from load.derive_clima_indices import actualizar_es_anio_nino, actualizar_indices_precipitacion
-            actualizar_es_anio_nino(engine)
-            actualizar_indices_precipitacion(engine)
-
-        # Insumos (Usando el extractor robusto con datos sintéticos)
-        progress.update(task, description="[magenta]Actualizando Precios de Insumos (IPIA)...")
-        df_insumos_raw = extract_insumos()
-        if not df_insumos_raw.empty:
-            df_insumos = normalizar_insumos(df_insumos_raw)
-            if not df_insumos.empty:
-                load_fact_precios_insumos(engine, df_insumos)
-
-        # SIPSA
-        progress.update(task, description="[magenta]Obteniendo Precios Mayoristas (SIPSA)...")
-        df_sipsa_raw = extract_sipsa()
-        df_precios = normalizar_precios_sipsa(df_sipsa_raw)
-        if not df_precios.empty:
-            df_centrales = construir_dim_centrales(df_precios)
-            if not df_centrales.empty:
-                load_dim_central_abastos(engine, df_centrales)
-            load_fact_precios_mayoristas(engine, df_precios)
-
-        # SIPRA (Suelos)
-        progress.update(task, description="[magenta]Analizando Aptitud de Suelos (SIPRA)...")
-        df_divipola = extract_divipola()
-        df_sipra = extract_sipra()
-        df_suelo = resumir_aptitud_suelo_por_municipio(df_sipra, df_divipola)
-        if not df_suelo.empty:
-            load_fact_aptitud_suelo(engine, df_suelo)
-
-        # CNA
-        progress.update(task, description="[magenta]Consolidando Censo Agropecuario (CNA)...")
-        df_censo = extract_cna()
-        if not df_censo.empty:
-            load_fact_censo_agropecuario(engine, df_censo)
-
-        progress.update(task, description="[bold green]ETL EXTENDIDO Completado.")
+def _periodo(df: pd.DataFrame) -> str:
+    """Primer y último periodo de una tabla: "2019-2025" o "2018-12 a 2026-10"."""
+    if "mes" not in df:
+        return f"{int(df['anio'].min())}-{int(df['anio'].max())}"
+    meses = df["anio"].astype(int) * 100 + df["mes"].astype(int)
+    return " a ".join(f"{m // 100}-{m % 100:02d}" for m in (meses.min(), meses.max()))
 
 
-def run_models(engine=None):
-    console.rule("[bold yellow]PASO 3: FEATURE STORE Y MACHINE LEARNING")
-    failures = []
-    
-    with Progress(
-        TextColumn("[progress.description]{task.description}"),
-        console=console
-    ) as progress:
-        task = progress.add_task("Construyendo variables para ML...", total=None)
-        
-        from models.build_features import build_ml_features
-        df_features = build_ml_features(engine)
-        if df_features.empty:
-            raise RuntimeError("No fue posible construir el feature store")
-        
-        progress.update(task, description="[yellow]Entrenando Modelo: Rendimiento Agrícola...")
+class Carga:
+    """Una ejecución. Lo que comparten varios pasos se descarga una sola vez."""
+
+    def __init__(self, engine, minimo: float = MINIMO):
+        self.engine, self.minimo = engine, minimo
+
+    @cached_property
+    def divipola(self) -> pd.DataFrame:
+        return extract_divipola()
+
+    @cached_property
+    def cabeceras(self) -> pd.DataFrame:
+        puntos = self.divipola.rename(columns={"id_municipio": "id"})[["id", "lat", "lon"]]
+        return puntos.assign(altitud=extract_elevacion(puntos))
+
+    @cached_property
+    def ultimo_mes(self) -> pd.Period:
+        """Último mes completo que ya publicaron las fuentes de clima."""
+        return ultimo_publicado(pd.Period(date.today(), "M") - 1)
+
+    @cached_property
+    def nasa(self) -> dict[str, pd.DataFrame]:
+        return extract_nasa_power(date(REFERENCIA[0], 1, 1), self.ultimo_mes.start_time.date())
+
+    @cached_property
+    def normales(self) -> pd.DataFrame:
+        return extract_normales()
+
+    # ── Pasos ───────────────────────────────────────────────────────────
+
+    def municipios(self):
+        """Municipios, calendario y El Niño"""
+        oni = extract_noaa_enso()
+        dim.load_dim_region_natural(self.engine)
+        dim.load_dim_tiempo(self.engine, oni)
+        dim.load_dim_municipio(self.engine, self.divipola, self.cabeceras["altitud"])
+        fact.load_fact_alerta_enso(self.engine, oni, self.minimo)
+        registrar(self.engine, "gdxc-w37w", self.divipola, "División vigente", ["id_municipio"])
+        registrar(self.engine, "GLO-90", self.cabeceras, "2021", ["id"], date(2021, 1, 1))
+        registrar(self.engine, "ONI", oni, _periodo(oni), MES)
+
+    def produccion(self):
+        """Producción agrícola (EVA)"""
+        eva = extract_produccion()
+        dim.load_dim_cultivo(self.engine, catalogo_cultivos(eva))
+        fact.load_fact_produccion(self.engine, agregar_produccion(eva), self.minimo)
+        registrar(self.engine, "uejq-wxrr", eva, _periodo(eva))
+
+    def clima(self):
+        """Clima mensual de cada municipio"""
+        chirps = extract_chirps(self.cabeceras, date(REFERENCIA[0], 1, 1), self.ultimo_mes.start_time.date())
+        clima = clima_completo(self.cabeceras, self.normales, self.nasa, YEAR_START)
+        fact.load_fact_clima_municipio(self.engine, clima.merge(lluvia_municipal(chirps, YEAR_START), on=["id", *MES]), self.minimo)
+        registrar(self.engine, "CHIRPS", chirps, _periodo(chirps), ["id", *MES])
+        registrar(self.engine, "nsz2-kzcq", self.normales, "1991-2020", ["id_estacion", "variable"])
+        # Una fila por variable, mes y celda de la malla.
+        nasa = pd.concat({v: t.stack(future_stack=True) for v, t in self.nasa.items()}).rename("valor")
+        nasa = nasa.rename_axis(["variable", "periodo", "celda"]).reset_index()
+        registrar(self.engine, "NASA-POWER", nasa, f"{nasa['periodo'].min()} a {nasa['periodo'].max()}",
+                  ["variable", "periodo", "celda"])
+
+    def estaciones(self):
+        """Lluvia medida en estaciones del IDEAM"""
+        estaciones = extract_estaciones()
+        estaciones["id_municipio"] = asignar_estaciones(estaciones, self.divipola)
+        dim.load_dim_estacion_ideam(self.engine, estaciones)
+        registrar(self.engine, "hp9r-jxuu", estaciones, "Catálogo vigente", ["id_estacion"])
+
+        lluvia = extract_lluvia_estaciones(f"{CLIMA_YEAR_START}-01", str(self.ultimo_mes))
+        puntos = (estaciones[estaciones["id_estacion"].isin(lluvia["id_estacion"])]
+                  .rename(columns={"id_estacion": "id", "altitud_msnm": "altitud"})[["id", "lat", "lon", "altitud"]]
+                  .reset_index(drop=True))
+        chirps = extract_chirps(puntos, date(CLIMA_YEAR_START, 1, 1), self.ultimo_mes.start_time.date())
+        clima = clima_completo(puntos, self.normales, self.nasa, CLIMA_YEAR_START).rename(columns={"id": "id_estacion"})
+        medida = limpiar_lluvia(lluvia, chirps)
+        fact.load_fact_clima_mensual(self.engine, medida.merge(clima, on=["id_estacion", *MES]), self.minimo)
+        registrar(self.engine, "s54a-sgyg", lluvia, _periodo(medida), ["id_estacion", "sensor", *MES])
+
+    def precios(self):
+        """Precios mayoristas y abastecimiento (SIPSA)"""
+        diarios, mensuales, abasto = normalizar_sipsa(
+            extract_precios_diarios(), extract_precios_mensuales(), extract_abastecimiento(),
+            antes_de=date.today().replace(day=1))
+        precios, toneladas = unir_precios(diarios, mensuales), resumir_abastecimiento(abasto)
+        columnas = ["producto", "cultivo"]
+        dim.load_dim_central_abastos(self.engine, catalogo_mercados(
+            pd.concat([precios["mercado"], toneladas["mercado"]]), Municipios(self.divipola)))
+        dim.load_dim_producto_mayorista(self.engine, pd.concat([precios[columnas], toneladas[columnas]]))
+        fact.load_fact_precios_mayoristas(self.engine, precios, self.minimo)
+        fact.load_fact_abastecimiento(self.engine, toneladas, self.minimo)
+        fact.retirar_productos_de_dim_cultivo(self.engine)
+        fact.retirar_mercados_sin_datos(self.engine)
+        registrar(self.engine, "SIPSA", pd.concat([diarios, mensuales], join="inner"), _periodo(precios))
+        registrar(self.engine, "SIPSA-A", abasto, _periodo(toneladas))
+
+    def insumos(self):
+        """Índice de precios de insumos (IPIA)"""
+        insumos = extract_insumos()
+        fact.load_fact_precios_insumos(self.engine, insumos, self.minimo)
+        registrar(self.engine, "gwbi-fnzs", insumos, _periodo(insumos), ["nombre_insumo", *MES])
+
+    def insumos_en_pesos(self):
+        """Precios de insumos por departamento (SIPSA-I)"""
+        insumos = extract_insumos_departamento()
+        dim.load_dim_insumo(self.engine, insumos)
+        fact.load_fact_precio_insumo_departamento(self.engine, insumos, self.minimo)
+        registrar(self.engine, "SIPSA-I", insumos, _periodo(insumos), LLAVE_INSUMO)
+
+    def suelo(self):
+        """Aptitud del suelo (UPRA)"""
+        aptitud = extract_aptitud()
+        fact.load_fact_aptitud_suelo(self.engine, aptitud, self.minimo)
+        registrar(self.engine, "SIPRA", aptitud, "Mapas vigentes", ["id_municipio", "cultivo"])
+
+    def censo(self):
+        """Censo Nacional Agropecuario 2014"""
+        censo = extract_cna()
+        fact.load_fact_censo_agropecuario(self.engine, censo, self.minimo)
+        registrar(self.engine, "CNA-2014", censo, "2014", ["id_municipio"], date(2014, 12, 31))
+
+    def pronostico(self):
+        """Pronóstico de rendimiento"""
+        from models.train_pronostico import train_and_forecast
+
+        train_and_forecast(engine=self.engine, write=True)
+
+
+PASOS = {
+    "core": [Carga.municipios, Carga.produccion],
+    "extended": [Carga.clima, Carga.estaciones, Carga.precios, Carga.insumos, Carga.insumos_en_pesos,
+                 Carga.suelo, Carga.censo],
+    "models": [Carga.pronostico],
+}
+
+
+def ejecutar(mode: str = "all", engine=None, minimo: float = MINIMO) -> bool:
+    """Corre los pasos y devuelve True si todos terminaron bien."""
+    engine = engine or get_engine()
+    init_schema(engine)
+    carga, fallos = Carga(engine, minimo), 0
+    for paso in [p for grupo, pasos in PASOS.items() if mode in (grupo, "all") for p in pasos]:
+        inicio = time.monotonic()
         try:
-            from models.train_rendimiento import train_and_report as train_rendimiento
-            r1 = train_rendimiento(engine=engine)
-            logger.info(f"Rendimiento — R²: {r1['metrics']['r2']:.4f}")
-        except Exception as exc:
-            failures.append(f"rendimiento: {exc}")
-            logger.exception("Modelo rendimiento fallo")
-
-        progress.update(task, description="[yellow]Entrenando Modelo: Alerta Climática...")
-        try:
-            from models.train_alerta_climatica import train_and_report as train_alerta
-            r2 = train_alerta(engine=engine)
-            logger.info(f"Alerta climática — F1: {r2['metrics']['f1_weighted']:.4f}")
-        except Exception as exc:
-            failures.append(f"alerta_climatica: {exc}")
-            logger.exception("Modelo alerta climatica fallo")
-
-        if failures:
-            progress.update(task, description="[bold red]MODELOS IA con errores.")
-            raise RuntimeError(" ; ".join(failures))
-
-        progress.update(task, description="[bold green]MODELOS IA Completados.")
+            paso(carga)
+            console.print(f"[green]✔[/green] {paso.__doc__} [dim]{time.monotonic() - inicio:.0f} s[/dim]")
+        except Exception as exc:      # un paso no debe tumbar a los demás
+            fallos += 1
+            logger.exception("Falló: %s", paso.__doc__)
+            console.print(f"[red]✘ {paso.__doc__}[/red]: {type(exc).__name__}: {exc}")
+    console.print("Todo quedó cargado." if not fallos else f"[red]{fallos} pasos fallaron.[/red] El detalle está en {LOGS_DIR / 'etl_run.log'}")
+    return not fallos
 
 
-def run_precios(engine=None):
-    """Precios diarios (SIPSA): delega en run_prices, que ya registra cada paso en ingest_run."""
-    from load.db import get_engine
-    from run_prices import run_hourly
+def main():
+    parser = argparse.ArgumentParser(description="Carga de datos y entrenamiento de Alpa")
+    parser.add_argument("--once", action="store_true", help="ejecuta una vez y termina")
+    parser.add_argument("--mode", choices=[*PASOS, "all"], default="all", help="qué parte ejecutar")
+    parser.add_argument("--aceptar-menos", action="store_true",
+                        help="reemplaza una tabla aunque la carga traiga muchas menos filas. Solo para la primera carga sobre una "
+                             "base de una versión anterior, que tenía datos simulados")
+    args = parser.parse_args()
+    if args.aceptar_menos and not args.once:
+        parser.error("--aceptar-menos solo se usa con --once.")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+                        handlers=[logging.FileHandler(LOGS_DIR / "etl_run.log", encoding="utf-8")])
+    if args.once:
+        sys.exit(0 if ejecutar(args.mode, minimo=0 if args.aceptar_menos else MINIMO) else 1)
 
-    console.rule("[bold cyan]PRECIOS DIARIOS (SIPSA)")
-    resultado = run_hourly(engine or get_engine())
-    console.print(resultado)
-    return resultado
+    from apscheduler.schedulers.blocking import BlockingScheduler
 
-
-# Etapa → función. Cada una queda en ingest_run como `pipeline_<etapa>` (estado, filas, error).
-ETAPAS = {"core": run_core_etl, "extended": run_extended_etl, "models": run_models}
-
-
-def run_etl(mode: str = "all"):
-    print_banner()
-    from load.db import get_engine
-    from load.ingest_log import avisar_frescura, registrar_etapa
-
-    engine = get_engine()
-
-    if mode == "precios":
-        run_precios(engine)
-    elif mode != "salud":
-        etapas = list(ETAPAS) if mode == "all" else [mode]
-        for nombre in etapas:
-            with registrar_etapa(engine, f"pipeline_{nombre}"):
-                ETAPAS[nombre](engine=engine)
-        try:   # los reportes de extracción (JSON en disco) se publican en la BD para que la web los lea
-            from config.settings import DATA_RAW
-            from utils.extraction_quality import sincronizar_reportes
-
-            sincronizar_reportes(engine, DATA_RAW.parent / "quality_reports")
-        except Exception:
-            logger.exception("No se pudieron sincronizar los reportes de extracción")
-
-    avisar_frescura(engine)   # avisa por webhook si los precios o el pipeline llevan demasiado sin actualizarse
-
-    console.print("\n[bold green][OK] Pipeline finalizado con exito.[/bold green]")
+    programador = BlockingScheduler(timezone="America/Bogota")
+    programador.add_job(ejecutar, "cron", day_of_week="mon", hour=2, kwargs={"mode": args.mode})
+    console.print("Programado para los lunes a las 2:00 a. m. (Bogotá). Ctrl+C para detener.")
+    try:
+        programador.start()
+    except (KeyboardInterrupt, SystemExit):
+        console.print("Detenido.")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Orquestador AgroIA ETL")
-    parser.add_argument("--once", action="store_true", help="Ejecuta una vez y sale")
-    parser.add_argument(
-        "--mode", choices=["core", "extended", "models", "all", "precios", "salud"], default="all",
-        help="core/extended/models/all = ETL semanal · precios = ingesta diaria SIPSA · salud = solo revisa la frescura y avisa",
-    )
-    args = parser.parse_args()
-
-    if args.once:
-        run_etl(mode=args.mode)
-    else:
-        from apscheduler.schedulers.blocking import BlockingScheduler
-        scheduler = BlockingScheduler(timezone="America/Bogota")
-        scheduler.add_job(run_etl, "cron", day_of_week="mon", hour=2, minute=0, kwargs={"mode": "all"})
-        
-        console.print(Panel(
-            "[bold cyan]MODO SCHEDULER ACTIVO[/bold cyan]\n"
-            "Ejecución programada: [yellow]Todos los Lunes a las 02:00 AM (Bogotá)[/yellow]\n"
-            "Presione [bold red]Ctrl+C[/bold red] para detener.",
-            title="Reloj de Control"
-        ))
-        
-        try:
-            scheduler.start()
-        except (KeyboardInterrupt, SystemExit):
-            console.print("\n[bold red]Scheduler detenido manualmente.[/bold red]")
+    main()

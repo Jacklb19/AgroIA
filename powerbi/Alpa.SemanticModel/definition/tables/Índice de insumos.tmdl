@@ -1,0 +1,49 @@
+/// Índice de precios de insumos agrícolas (UPRA). Enero de 2021 = 100.
+table 'Índice de insumos'
+	lineageTag: 085550b0-ee6b-5e07-8dea-20c673e9fb44
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 18ee94bb-3c60-559b-8796-f4b4409dc479
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column Tipo
+		dataType: string
+		lineageTag: 52397151-456e-5739-b354-fdca58c0e450
+		summarizeBy: none
+		sourceColumn: Tipo
+
+		annotation SummarizationSetBy = User
+
+	column Insumo
+		dataType: string
+		lineageTag: 12e4ee63-f4c5-5ec3-b0f3-41d8bcf7cc83
+		summarizeBy: none
+		sourceColumn: Insumo
+
+		annotation SummarizationSetBy = User
+
+	column 'Índice'
+		dataType: double
+		isHidden
+		formatString: 0.0
+		lineageTag: 335c11d9-63d1-5949-af0f-bef30b7a9e48
+		summarizeBy: none
+		sourceColumn: Índice
+
+		annotation SummarizationSetBy = User
+
+	partition 'Índice de insumos' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/indice_insumos.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

@@ -1,315 +1,297 @@
 """
-train_precio_forecast.py — Pronóstico de precios mayoristas diarios (SIPSA), 1-10 días hábiles.
+Pronóstico de los precios mayoristas de cada día, de 1 a 10 días hábiles.
 
-Enfoque
-- Un modelo global XGBoost sobre TODAS las series (mercado x producto). Objetivo: el
-  cambio logarítmico del precio a h días hábiles, log(P[t+h] / P[t]), con pérdida
-  absoluta (mediana). Rasgos: retornos y volatilidad recientes, desvío frente a
-  medias móviles, momentum del producto en los demás mercados, calendario y h.
-- Línea base: "el precio de hoy no cambia" (naive). Un pronóstico solo se publica como
-  modelo si en el backtest supera a la línea base para ese producto; si no, se
-  publica la línea base marcada con confianza 'baja'.
-- Backtest de origen rodante ORDENADO POR FECHA: para cada corte C solo se entrena con
-  filas cuyo objetivo cae en o antes de C, y se prueba con orígenes posteriores a C.
-- Intervalos p10-p90 a partir de los residuos del backtest (por producto y horizonte).
-- Solo se guardan predicciones futuras, nunca valores ajustados sobre el histórico.
+- Un solo modelo XGBoost para todas las series (mercado y producto). Predice cuánto cambia el precio en h días hábiles,
+  log(P[t+h] / P[t]), a partir de sus cambios recientes, su volatilidad, la distancia a sus promedios móviles, el movimiento
+  del producto en los demás mercados y la época del año.
+- Un día hábil es uno de mercado: de lunes a viernes, salvo los cuatro días del año en que el SIPSA no publica (SIN_MERCADO).
+- La línea base es «el precio no cambia». En cada producto, el modelo se publica desde el día en que la supera en la
+  validación y hasta el décimo; antes de ese día se publica la línea base, con confianza baja.
+- La validación avanza en el tiempo: en cada corte el modelo entrena con lo que ya había ocurrido y se mide en los 20 días
+  hábiles siguientes, solo contra precios que el DANE sí publicó.
+- El rango p10–p90 sale de los errores de esa validación.
+
+  python -m models.train_precio_forecast      repite la validación y publica el pronóstico
 """
-import json
 import logging
-from datetime import datetime, timedelta, timezone
+import os
 
 import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
-from load.db import upsert
+from config.precios import SIN_MERCADO
+from load.db import ErrorCarga, get_engine, reemplazar
+from load.fuentes import procedencia
+from models.train_pronostico import commit_actual
+from models.versiones import insertar
 
 logger = logging.getLogger(__name__)
 
-NOMBRE_MODELO = "xgboost_precio_diario"
-H = 10                      # horizonte máximo (días hábiles)
-LAGS = (1, 2, 3, 5, 10, 20)
-MIN_OBS_SERIE = 180         # observaciones mínimas para modelar una serie
-FFILL_MAX = 3               # se rellenan huecos de hasta 3 días hábiles
-LOOKBACK_ORIGENES = 750     # ~3 años de orígenes para entrenar
-STRIDE_ENTRENAMIENTO = 2
-FOLDS = 4
-VENTANA_TEST = 20           # días hábiles por fold (4 folds = últimos ~4 meses)
-BACKTEST_MAX_EDAD = timedelta(days=7)
-MIN_RESIDUOS = 40           # mínimo de residuos para usar cuantiles propios de un producto/horizonte
-UMBRAL_ALTA = 0.10          # error <= 90 % del de la línea base -> confianza alta
-UMBRAL_MEDIA = 0.05         # mejora >= 5 % -> media; menos -> se publica la línea base con confianza baja
-MIN_FILAS_PH = 100          # mínimo de filas de prueba por (producto, horizonte) para decidir con datos propios
+NOMBRE = "xgboost_precio_diario"
+H = 10                      # días hábiles que se pronostican
+DIA = pd.offsets.CustomBusinessDay(holidays=SIN_MERCADO)
+CAMBIOS = (1, 2, 3, 5, 10, 20)
+MIN_OBSERVACIONES = 180     # con menos precios no se pronostica la serie
+HUECO_MAXIMO = 3            # días hábiles sin dato que se completan con el último precio
+ORIGENES = 750              # unos tres años de historia para entrenar
+PASO = 2                    # se entrena con un origen de cada dos: los días seguidos son casi iguales
+CORTES = 12                 # un año escaso de mercado: con cuatro, el rango aprendía de muy pocos meses y se quedaba corto
+CORTES_PREVIOS = 4          # lo publicado se prueba desde el corte que ya tiene estos detrás
+VENTANA = 20                # días hábiles que se miden en cada corte
+VIGENCIA = "7 days"         # cada cuánto se repite la validación; el modelo se reajusta en cada pronóstico
+MIN_CASOS = 100             # casos por producto y horizonte para calcular su propio rango y no usar el de todos
+MEJORA_ALTA, MEJORA_MEDIA = 0.10, 0.05      # reducción del error frente a la línea base
 
-XGB_PARAMS = dict(
-    n_estimators=250, max_depth=6, learning_rate=0.08, subsample=0.8, colsample_bytree=0.8,
-    min_child_weight=20, objective="reg:absoluteerror", tree_method="hist",
-    enable_categorical=True, n_jobs=-1, random_state=42,
-)
-
-
-# ── Datos y rasgos ───────────────────────────────────────────────────────
-def cargar_historia(engine) -> pd.DataFrame:
-    df = pd.read_sql(
-        text("SELECT id_central, id_producto, fecha, precio_prom_kg FROM fact_precio_diario"), engine
-    )
-    df["fecha"] = pd.to_datetime(df["fecha"])
-    return df
+PARAMS = {
+    "n_estimators": 250, "max_depth": 6, "learning_rate": 0.08, "subsample": 0.8, "colsample_bytree": 0.8, "min_child_weight": 20,
+    "objective": "reg:absoluteerror", "tree_method": "hist", "enable_categorical": True, "random_state": 42,
+}
 
 
-def construir_panel(df: pd.DataFrame, min_obs: int = MIN_OBS_SERIE) -> pd.DataFrame:
-    """Matriz días hábiles x series (columnas MultiIndex id_central, id_producto) con NaN en los huecos."""
-    df = df[df["fecha"].dt.dayofweek < 5]
-    cuenta = df.groupby(["id_central", "id_producto"]).size()
-    validas = cuenta[cuenta >= min_obs].index
-    df = df.set_index(["id_central", "id_producto"]).loc[validas].reset_index()
-    ancho = df.pivot_table(index="fecha", columns=["id_central", "id_producto"], values="precio_prom_kg", aggfunc="mean")
-    return ancho.reindex(pd.bdate_range(ancho.index.min(), ancho.index.max()))
+# ── Datos y rasgos ──────────────────────────────────────────────────────
+def construir_panel(precios: pd.DataFrame) -> pd.DataFrame:
+    """Un día hábil por fila y una serie (id_central, id_producto) por columna, con vacíos donde no hubo precio."""
+    df = precios.assign(fecha=pd.to_datetime(precios["fecha"]))
+    panel = df[df["fecha"].dt.day_of_week < 5].pivot(index="fecha", columns=["id_central", "id_producto"], values="precio_prom_kg")
+    panel = panel.loc[:, panel.count() >= MIN_OBSERVACIONES].sort_index(axis=1)
+    if panel.empty:
+        raise ErrorCarga(f"Ninguna serie llega a {MIN_OBSERVACIONES} precios diarios: carga antes el historial.")
+    return panel.reindex(pd.date_range(panel.index.min(), panel.index.max(), freq=DIA))
+
+
+def completar(panel: pd.DataFrame) -> pd.DataFrame:
+    """Logaritmo del precio, con los huecos cortos completados con el último precio."""
+    return np.log(panel.ffill(limit=HUECO_MAXIMO))
+
+
+def dias_siguientes(L: pd.DataFrame) -> pd.DatetimeIndex:
+    """Los H días de mercado que vienen después del último con precios."""
+    return pd.date_range(L.index[-1] + DIA, periods=H, freq=DIA)
 
 
 def calcular_rasgos(L: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """L = log(precio) con huecos rellenados. Cada rasgo es una matriz con la forma de L."""
-    F = {f"r{k}": L - L.shift(k) for k in LAGS}
-    d1 = L.diff()
-    F["vol5"] = d1.rolling(5, min_periods=3).std()
-    F["vol20"] = d1.rolling(20, min_periods=10).std()
-    F["dev20"] = L - L.rolling(20, min_periods=10).mean()
-    F["dev90"] = L - L.rolling(90, min_periods=30).mean()
-    for k in (5, 20):  # momentum promedio del producto en todos los mercados
-        F[f"prod_r{k}"] = F[f"r{k}"].T.groupby(level=1).transform("mean").T
-    return F
+    """Cada rasgo es una tabla con la forma de L y solo usa el día de la fila y los anteriores."""
+    diario = L.diff()
+    rasgos = {f"cambio_{k}": L - L.shift(k) for k in CAMBIOS}
+    rasgos |= {f"volatilidad_{n}": diario.rolling(n, min_periods=m).std() for n, m in ((5, 3), (20, 10))}
+    rasgos |= {f"distancia_{n}": L - L.rolling(n, min_periods=m).mean() for n, m in ((20, 10), (90, 30))}
+    return rasgos | {f"producto_{k}": rasgos[f"cambio_{k}"].T.groupby(level="id_producto").transform("mean").T for k in (5, 20)}
 
 
-def construir_muestras(L, F, origenes: np.ndarray, con_objetivo: bool) -> pd.DataFrame:
-    """Filas (origen, serie, h). Con objetivo: solo donde existe el precio futuro (entrenamiento/backtest)."""
-    T, S = L.shape
-    Lv = L.values
-    idx_ext = L.index.append(pd.bdate_range(L.index[-1] + pd.offsets.BDay(1), periods=H))
-    cols_c = L.columns.get_level_values(0).to_numpy()
-    cols_p = L.columns.get_level_values(1).to_numpy()
-    Fv = {k: v.values for k, v in F.items()}
+def construir_muestras(L: pd.DataFrame, rasgos: dict, origenes: np.ndarray, reales: pd.DataFrame | None = None) -> pd.DataFrame:
+    """
+    Una fila por día de origen, serie y horizonte. Con `reales` (el panel sin completar) trae el cambio que ocurrió y solo
+    los casos en que el DANE publicó ese precio: un hueco completado haría parecer que el precio no cambió.
+    """
+    dias = L.index.append(dias_siguientes(L))
+    centrales, productos = (L.columns.get_level_values(n).to_numpy() for n in ("id_central", "id_producto"))
+    precio, tablas = L.to_numpy(), {k: v.to_numpy(dtype=np.float32) for k, v in rasgos.items()}
+    futuro = None if reales is None else np.log(reales.to_numpy())
 
     partes = []
     for h in range(1, H + 1):
-        o = origenes[origenes + h < T] if con_objetivo else origenes
-        if len(o) == 0:
-            continue
-        base = Lv[o]
-        ok = np.isfinite(base)
-        if con_objetivo:
-            y = Lv[o + h] - base
-            ok &= np.isfinite(y)
-        oi, si = np.nonzero(ok)
-        datos = {
-            "orig": o[oi], "serie": si, "h": h, "base": base[oi, si],
-            "id_central": cols_c[si], "id_producto": cols_p[si],
-            "dow": idx_ext.dayofweek.to_numpy()[o[oi] + h].astype(np.int8),
-            "doy_sin": np.sin(2 * np.pi * idx_ext.dayofyear.to_numpy()[o[oi] + h] / 365.25).astype(np.float32),
-            "doy_cos": np.cos(2 * np.pi * idx_ext.dayofyear.to_numpy()[o[oi] + h] / 365.25).astype(np.float32),
-        }
-        if con_objetivo:
-            datos["y"] = y[oi, si].astype(np.float32)
-        for nombre, m in Fv.items():
-            datos[nombre] = m[o[oi], si].astype(np.float32)
-        partes.append(pd.DataFrame(datos))
-    return pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
+        o = origenes if futuro is None else origenes[origenes + h < len(L)]
+        sirve = np.isfinite(precio[o])
+        if futuro is not None:
+            cambio = futuro[o + h] - precio[o]
+            sirve &= np.isfinite(cambio)
+        i, serie = np.nonzero(sirve)
+        origen, objetivo = o[i], dias[o[i] + h]
+        angulo = 2 * np.pi * objetivo.day_of_year.to_numpy() / 365.25
+        parte = {"origen": origen, "h": h, "base": precio[origen, serie], "id_central": centrales[serie], "id_producto": productos[serie],
+                 "dia_semana": objetivo.day_of_week.to_numpy(), "epoca_sen": np.sin(angulo), "epoca_cos": np.cos(angulo),
+                 **{k: t[origen, serie] for k, t in tablas.items()}}
+        if futuro is not None:
+            parte["cambio"] = cambio[i, serie]
+        partes.append(pd.DataFrame(parte))
+    return pd.concat(partes, ignore_index=True)
 
 
-def _X(muestras: pd.DataFrame, categorias: dict) -> pd.DataFrame:
-    X = muestras.drop(columns=["orig", "serie", "base", "y"], errors="ignore").copy()
-    for c in ("id_central", "id_producto"):
-        X[c] = pd.Categorical(X[c], categories=categorias[c])
-    return X
+def _x(muestras: pd.DataFrame, L: pd.DataFrame) -> pd.DataFrame:
+    x = muestras.drop(columns=["origen", "base", "cambio"], errors="ignore")
+    return x.assign(**{c: pd.Categorical(x[c], categories=L.columns.unique(c)) for c in ("id_central", "id_producto")})
 
 
-def _modelo():
+def _ajustar(muestras: pd.DataFrame, L: pd.DataFrame):
     from xgboost import XGBRegressor
-    return XGBRegressor(**XGB_PARAMS)
+
+    return XGBRegressor(**PARAMS).fit(_x(muestras, L), muestras["cambio"])
 
 
-# ── Backtest ─────────────────────────────────────────────────────────────
-def _cuantiles(residuos: pd.DataFrame) -> dict:
-    """{'global': {h: [q10, q90]}, 'producto': {id: {h: [q10, q90]}}} con los residuos (y - pred)."""
-    def q(v):
-        return [float(np.quantile(v, 0.10)), float(np.quantile(v, 0.90))]
-    out = {"global": {int(h): q(g["res"]) for h, g in residuos.groupby("h")}, "producto": {}}
-    for (pid, h), g in residuos.groupby(["id_producto", "h"]):
-        if len(g) >= MIN_RESIDUOS:
-            out["producto"].setdefault(str(int(pid)), {})[int(h)] = q(g["res"])
-    return out
+def _origenes_de_entrenamiento(L: pd.DataFrame, hasta: int | None = None) -> np.ndarray:
+    """Los últimos ORIGENES días conocidos en la fila `hasta`; si falta, en la última."""
+    fin = len(L) - 1 if hasta is None else hasta
+    return np.arange(max(max(CAMBIOS), fin + 1 - ORIGENES), fin, PASO)
 
 
-def clasificar(mejora: float | None) -> str:
-    if mejora is None:
-        return "baja"
-    return "alta" if mejora >= UMBRAL_ALTA else "media" if mejora >= UMBRAL_MEDIA else "baja"
+# ── Validación ──────────────────────────────────────────────────────────
+def _cuantiles(errores: pd.DataFrame, columna: str) -> dict:
+    """{producto: {horizonte: [p10, p90]}}. "todos" es para los productos con pocos casos."""
+    def por(claves):
+        return errores.groupby(claves)[columna].quantile([0.1, 0.9]).unstack()
+
+    total = {"todos": {str(h): [f[0.1], f[0.9]] for h, f in por("h").iterrows()}}
+    casos = errores.groupby(["id_producto", "h"]).size()
+    for (producto, h), f in por(["id_producto", "h"])[casos >= MIN_CASOS].iterrows():
+        total.setdefault(str(producto), {})[str(h)] = [f[0.1], f[0.9]]
+    return total
 
 
-def mejora_esperada(calidad: dict, pid: int, h: int) -> float | None:
-    """Mejora del modelo frente a la línea base en el backtest: la del (producto, horizonte) si hay
-    filas suficientes; si no, la del producto. None si el producto no estuvo en el backtest."""
-    q = calidad.get(str(pid))
-    if not q:
-        return None
-    return q.get("mejora_por_h", {}).get(str(h), q.get("mejora"))
+def _rango(cuantiles: dict, producto: int, h: int) -> list[float]:
+    return cuantiles.get(str(producto), {}).get(str(h)) or cuantiles["todos"][str(h)]
 
 
-def backtest(L, F, categorias) -> dict:
-    """Origen rodante. Retorna métricas + reglas de calidad + cuantiles de residuos."""
-    T = L.shape[0]
-    orig_train = np.arange(max(20, T - LOOKBACK_ORIGENES), T - 1, STRIDE_ENTRENAMIENTO)
-    orig_test = np.arange(T - FOLDS * VENTANA_TEST, T - 1)
-    train = construir_muestras(L, F, orig_train, True)
-    test = construir_muestras(L, F, orig_test, True)
+def _errores(grupos) -> pd.DataFrame:
+    """Error absoluto medio del modelo y de la línea base. Es sobre logaritmos: 0,05 es cerca del 5 % del precio."""
+    t = grupos.agg(n=("error", "size"), mae_modelo=("error", lambda e: e.abs().mean()), mae_naive=("cambio", lambda e: e.abs().mean()))
+    return t.assign(mejora=1 - t["mae_modelo"] / t["mae_naive"].where(t["mae_naive"] > 0))
 
-    resultados = []
-    for k in range(FOLDS):
-        corte = T - FOLDS * VENTANA_TEST + k * VENTANA_TEST - 1        # último índice "conocido" en este fold
-        tr = train[train["orig"] + train["h"] <= corte]                 # el objetivo ya había ocurrido
-        te = test[(test["orig"] > corte) & (test["orig"] <= corte + VENTANA_TEST)]
-        if tr.empty or te.empty:
+
+def validar(L: pd.DataFrame, rasgos: dict, panel: pd.DataFrame) -> dict:
+    """Métricas fuera de muestra, por producto y por horizonte, y los errores con que se calculan los rangos."""
+    T = len(L)
+    prueba = construir_muestras(L, rasgos, np.arange(T - CORTES * VENTANA, T - 1), panel)
+    cortes = []
+    for k in range(CORTES):
+        corte = T - (CORTES - k) * VENTANA - 1                                                 # último día que se conoce
+        conocido = construir_muestras(L, rasgos, _origenes_de_entrenamiento(L, corte), panel)
+        conocido = conocido[conocido["origen"] + conocido["h"] <= corte]                       # el precio futuro ya había ocurrido
+        medir = prueba[prueba["origen"].between(corte + 1, corte + VENTANA)]
+        if conocido.empty or medir.empty:
             continue
-        m = _modelo()
-        m.fit(_X(tr, categorias), tr["y"])
-        pred = m.predict(_X(te, categorias))
-        resultados.append(te[["orig", "h", "id_central", "id_producto", "y"]].assign(pred=pred))
-        logger.info("Backtest fold %s/%s: corte=%s train=%s test=%s", k + 1, FOLDS, L.index[corte].date(), len(tr), len(te))
-
-    if not resultados:
-        raise RuntimeError("Backtest sin resultados: historia insuficiente")
-    r = pd.concat(resultados, ignore_index=True)
-    r["res"] = r["y"] - r["pred"]
-    r["err_m"] = r["res"].abs()
-    r["err_n"] = r["y"].abs()
-
-    por_prod = r.groupby("id_producto").agg(n=("y", "size"), mae_m=("err_m", "mean"), mae_n=("err_n", "mean"))
-    por_prod["mejora"] = 1 - por_prod["mae_m"] / por_prod["mae_n"]
-    por_prod["confianza"] = por_prod["mejora"].map(clasificar)
-    por_h = r.groupby("h").agg(mae_modelo=("err_m", "mean"), mae_naive=("err_n", "mean")).reset_index()
-    por_ph = r.groupby(["id_producto", "h"]).agg(n=("y", "size"), mae_m=("err_m", "mean"), mae_n=("err_n", "mean")).reset_index()
-    por_ph = por_ph[por_ph["n"] >= MIN_FILAS_PH]
-    mejora_h: dict[str, dict[str, float]] = {}
-    for x in por_ph.itertuples():
-        mejora_h.setdefault(str(int(x.id_producto)), {})[str(int(x.h))] = float(1 - x.mae_m / x.mae_n)
-
-    naive = r[["h", "id_producto"]].assign(res=r["y"])                 # residuo de la línea base = y
+        estimado = _ajustar(conocido, L).predict(_x(medir, L))
+        cortes.append(medir[["origen", "h", "id_producto", "cambio"]].assign(error=medir["cambio"] - estimado, corte=k))
+        logger.info("Validación %s de %s: entrena hasta %s con %s casos y mide %s", k + 1, CORTES, L.index[corte].date(), len(conocido), len(medir))
+    if not cortes:
+        raise ErrorCarga("No hay historia suficiente para validar el pronóstico de precios.")
+    casos = pd.concat(cortes, ignore_index=True)
+    total = _errores(casos.groupby(np.zeros(len(casos)))).iloc[0]
     return {
-        "folds": FOLDS, "ventana_bdays": VENTANA_TEST, "n_test": int(len(r)),
-        "mae_log_modelo": float(r["err_m"].mean()), "mae_log_naive": float(r["err_n"].mean()),
-        "mejora_global": float(1 - r["err_m"].mean() / r["err_n"].mean()),
-        "por_horizonte": [{"h": int(x.h), "mae_modelo": float(x.mae_modelo), "mae_naive": float(x.mae_naive)} for x in por_h.itertuples()],
-        "por_producto": {
-            str(int(pid)): {"n": int(x.n), "mae_modelo": float(x.mae_m), "mae_naive": float(x.mae_n),
-                            "mejora": float(x.mejora), "confianza": x.confianza,
-                            "mejora_por_h": mejora_h.get(str(int(pid)), {})}
-            for pid, x in por_prod.iterrows()
+        "backtest": {
+            "folds": CORTES, "ventana_bdays": VENTANA, "n_test": int(total["n"]), "mae_log_modelo": total["mae_modelo"],
+            "mae_log_naive": total["mae_naive"], "mejora_global": total["mejora"],
+            "por_horizonte": _errores(casos.groupby("h")).reset_index()[["h", "mae_modelo", "mae_naive"]].to_dict("records"),
         },
-        "cuantiles_modelo": _cuantiles(r),
-        "cuantiles_naive": _cuantiles(naive),
+        "publicado": probar_lo_publicado(casos), **_aprender(casos),
+        "horizonte_max": H, "unidad_horizonte": "dias_habiles", "entrenado_hasta": f"{L.index[-1]:%Y-%m-%d}",
     }
 
 
-# ── Predicción final ─────────────────────────────────────────────────────
-def _cuantil(cuantiles: dict, pid: int, h: int) -> list[float]:
-    propio = cuantiles.get("producto", {}).get(str(pid), {}).get(str(h))
-    return propio or cuantiles["global"].get(str(h)) or [-0.1, 0.1]
-
-
-def predecir(L, F, categorias, metricas: dict) -> pd.DataFrame:
-    """Ajusta con todo el histórico disponible y predice desde el último día con datos."""
-    T = L.shape[0]
-    orig_train = np.arange(max(20, T - LOOKBACK_ORIGENES), T - 1, STRIDE_ENTRENAMIENTO)
-    train = construir_muestras(L, F, orig_train, True)
-    modelo = _modelo()
-    modelo.fit(_X(train, categorias), train["y"])
-
-    futuro = construir_muestras(L, F, np.array([T - 1]), False)
-    futuro["pred_log"] = modelo.predict(_X(futuro, categorias))
-    calidad = metricas["por_producto"]
-
-    filas = []
-    fechas = pd.bdate_range(L.index[-1] + pd.offsets.BDay(1), periods=H)
-    for r in futuro.itertuples(index=False):
-        pid, h = int(r.id_producto), int(r.h)
-        conf = clasificar(mejora_esperada(calidad, pid, h))
-        usa_modelo = conf in ("alta", "media")
-        pred = r.pred_log if usa_modelo else 0.0
-        q10, q90 = _cuantil(metricas["cuantiles_modelo" if usa_modelo else "cuantiles_naive"], pid, h)
-        base = float(np.exp(r.base))
-        filas.append({
-            "id_central": int(r.id_central), "id_producto": pid,
-            "fecha_objetivo": fechas[h - 1].date(), "horizonte_dias": h,
-            "precio_pred_kg": base * float(np.exp(pred)),
-            "p10_kg": base * float(np.exp(pred + q10)), "p90_kg": base * float(np.exp(pred + q90)),
-            "metodo": "xgboost" if usa_modelo else "naive", "confianza": conf,
-        })
-    return pd.DataFrame(filas)
-
-
-# ── Orquestación ─────────────────────────────────────────────────────────
-def _ultimo_backtest(engine) -> dict | None:
-    with engine.connect() as conn:
-        fila = conn.execute(text("""
-            SELECT id_version, fecha_entrenamiento, metricas_json FROM model_version
-            WHERE nombre_modelo = :n AND activo ORDER BY id_version DESC LIMIT 1
-        """), {"n": NOMBRE_MODELO}).first()
-    if not fila:
-        return None
-    m = fila[2] if isinstance(fila[2], dict) else json.loads(fila[2])
-    return {"id_version": fila[0], "fecha": fila[1], "metricas": m}
-
-
-def forecast_y_guardar(engine, forzar_backtest: bool = False) -> dict:
-    from models.train_rendimiento import _registrar_version
-
-    df = cargar_historia(engine)
-    if df.empty:
-        return {"status": "sin_datos"}
-    panel = construir_panel(df)
-    L = np.log(panel.ffill(limit=FFILL_MAX))
-    F = calcular_rasgos(L)
-    categorias = {
-        "id_central": sorted(set(L.columns.get_level_values(0))),
-        "id_producto": sorted(set(L.columns.get_level_values(1))),
-    }
-    logger.info("Panel de precios: %s días hábiles x %s series", L.shape[0], L.shape[1])
-
-    previo = _ultimo_backtest(engine)
-    vigente = (
-        previo is not None and not forzar_backtest
-        and datetime.now(timezone.utc) - previo["fecha"] < BACKTEST_MAX_EDAD
-    )
-    if vigente:
-        metricas, id_version = previo["metricas"], previo["id_version"]
-    else:
-        bt = backtest(L, F, categorias)
-        metricas = {
-            "backtest": {k: v for k, v in bt.items() if not k.startswith("cuantiles") and k != "por_producto"},
-            "por_producto": bt["por_producto"],
-            "cuantiles_modelo": bt["cuantiles_modelo"], "cuantiles_naive": bt["cuantiles_naive"],
-            "horizonte_max": H, "unidad_horizonte": "dias_habiles",
-            "entrenado_hasta": L.index[-1].date().isoformat(),
-        }
-        metricas = json.loads(json.dumps(metricas))       # mismas claves (texto) que al leerlas de la BD
-        id_version = _registrar_version(engine, NOMBRE_MODELO, metricas)
-        logger.info(
-            "Backtest: MAE(log) modelo=%.4f naive=%.4f mejora=%.1f %%",
-            bt["mae_log_modelo"], bt["mae_log_naive"], 100 * bt["mejora_global"],
-        )
-
-    pred = predecir(L, F, categorias, metricas)
-    pred["id_version"] = id_version
-    upsert(engine, "pred_precio", pred, ["id_central", "id_producto", "fecha_objetivo"])
-    resumen = pred.groupby("confianza").size().to_dict()
-    logger.info("pred_precio: %s predicciones (%s)", len(pred), resumen)
+def _aprender(casos: pd.DataFrame) -> dict:
+    """Lo que la validación deja para pronosticar: desde qué día sirve el modelo en cada producto y qué tan grandes son los errores."""
+    grupos = casos.groupby("id_producto")
     return {
-        "status": "ok", "predicciones": int(len(pred)), "confianza": resumen,
-        "backtest_reutilizado": bool(vigente), "id_version": id_version,
-        "fecha_dato_max": L.index[-1].date(),
+        "por_producto": {str(p): {**f.to_dict(), "n": int(f["n"]), **desde_que_dia(grupos.get_group(p))} for p, f in _errores(grupos).iterrows()},
+        "cuantiles_modelo": _cuantiles(casos, "error"), "cuantiles_naive": _cuantiles(casos, "cambio"),
     }
+
+
+def desde_que_dia(casos: pd.DataFrame) -> dict:
+    """
+    Primer día en que conviene el modelo para un producto: de ahí al décimo reduce el error al menos MEJORA_MEDIA y ningún día falla
+    más que repetir el último precio. `desde` es None si no hay ninguno. Decidir cada día por separado daba precios en zigzag.
+    """
+    suma = casos[["error", "cambio"]].abs().groupby(casos["h"]).sum()
+    for h in suma.index:
+        tramo = suma.loc[h:]
+        mejora = 1 - tramo["error"].sum() / tramo["cambio"].sum()
+        if mejora >= MEJORA_MEDIA and (tramo["error"] <= tramo["cambio"]).all():
+            return {"desde": int(h), "mejora_desde": float(mejora), "confianza": "alta" if mejora >= MEJORA_ALTA else "media"}
+    return {"desde": None, "mejora_desde": None, "confianza": "baja"}
+
+
+def probar_lo_publicado(casos: pd.DataFrame) -> dict | None:
+    """
+    Error y cobertura de lo que se habría publicado en cada corte, decidiendo solo con los anteriores: elegir dónde usar el modelo y
+    medirlo con los mismos casos lo haría ver mejor de lo que es. Los primeros CORTES_PREVIOS solo sirven para aprender. La cobertura debería
+    ser 0,8; `por_corte` deja ver cuánto cambia de un mes a otro.
+    """
+    partes = []
+    for k in sorted(casos["corte"].unique())[CORTES_PREVIOS:]:
+        corte = casos[casos["corte"] == k].reset_index(drop=True)
+        antes = casos[casos["corte"] < k]
+        antes = antes[antes["origen"] + antes["h"] < corte["origen"].min()]      # al empezar el corte, esos precios ya se conocían
+        d = decidir(_aprender(antes), corte)
+        error = corte["error"].where(d["con_modelo"], corte["cambio"])
+        partes.append(pd.DataFrame({"h": corte["h"], "corte": k, "mae_log_publicado": error.abs(), "mae_log_naive": corte["cambio"].abs(),
+                                    "cobertura_p10_p90": error.between(d["p10"], d["p90"]), "parte_con_modelo": d["con_modelo"]}))
+    if not partes:
+        return None
+    t = pd.concat(partes)
+    total = t.drop(columns=["h", "corte"]).mean().to_dict()
+    return {"n": len(t), **total, "mejora": 1 - total["mae_log_publicado"] / total["mae_log_naive"],
+            "por_horizonte": t.drop(columns="corte").groupby("h").mean().reset_index().to_dict("records"),
+            "por_corte": t.groupby("corte")["cobertura_p10_p90"].agg(n="size", cobertura_p10_p90="mean").reset_index().to_dict("records")}
+
+
+def decidir(aprendido: dict, casos: pd.DataFrame) -> pd.DataFrame:
+    """Si se publica el modelo, con qué confianza y con qué rango, para cada caso y en el mismo orden."""
+    filas = []
+    for p, h in casos[["id_producto", "h"]].drop_duplicates().itertuples(index=False):
+        del_producto = aprendido["por_producto"].get(str(p), {"desde": None})       # sin validación, no hay modelo
+        con_modelo = del_producto["desde"] is not None and h >= del_producto["desde"]
+        filas.append((p, h, con_modelo, del_producto["confianza"] if con_modelo else "baja",
+                      *_rango(aprendido["cuantiles_modelo" if con_modelo else "cuantiles_naive"], p, h)))
+    decisiones = pd.DataFrame(filas, columns=["id_producto", "h", "con_modelo", "confianza", "p10", "p90"])
+    return casos[["id_producto", "h"]].merge(decisiones, on=["id_producto", "h"], how="left")
+
+
+# ── Pronóstico ──────────────────────────────────────────────────────────
+def predecir(L: pd.DataFrame, rasgos: dict, panel: pd.DataFrame, metricas: dict) -> pd.DataFrame:
+    """Ajusta el modelo con toda la historia y pronostica desde el último día con precios."""
+    modelo = _ajustar(construir_muestras(L, rasgos, _origenes_de_entrenamiento(L), panel), L)
+    f = construir_muestras(L, rasgos, np.array([len(L) - 1]))
+    d = decidir(metricas, f)
+    cambio = np.where(d["con_modelo"], modelo.predict(_x(f, L)), 0.0)
+    ultimo_dia = panel.apply(pd.Series.last_valid_index)
+    precio = np.exp(f["base"])
+    return pd.DataFrame({
+        "id_central": f["id_central"], "id_producto": f["id_producto"], "fecha_objetivo": dias_siguientes(L)[f["h"].to_numpy() - 1], "horizonte_dias": f["h"],
+        "fecha_base": ultimo_dia.loc[list(zip(f["id_central"], f["id_producto"], strict=True))].to_numpy(), "precio_base_kg": precio,
+        # El rango siempre contiene el valor central, aunque los errores de la validación estuvieran cargados hacia un lado.
+        "precio_pred_kg": precio * np.exp(cambio), "p10_kg": precio * np.exp(cambio + np.minimum(d["p10"], 0)),
+        "p90_kg": precio * np.exp(cambio + np.maximum(d["p90"], 0)),
+        "metodo": np.where(d["con_modelo"], "xgboost", "naive"), "confianza": d["confianza"],
+    })
+
+
+def _version_vigente(engine):
+    """(id_version, métricas) si la última validación es reciente."""
+    with engine.connect() as conn:
+        return conn.execute(text("""
+            SELECT id_version, metricas_json FROM model_version
+            WHERE nombre_modelo = :n AND activo AND fecha_entrenamiento > NOW() - CAST(:v AS INTERVAL)"""),
+            {"n": NOMBRE, "v": VIGENCIA}).first()
+
+
+def pronosticar(engine, revalidar: bool = False) -> pd.DataFrame:
+    """Publica en pred_precio el pronóstico de todas las series con precios recientes, en lugar del anterior."""
+    panel = construir_panel(pd.read_sql("SELECT id_central, id_producto, fecha, precio_prom_kg FROM fact_precio_diario", engine))
+    L = completar(panel)
+    rasgos = calcular_rasgos(L)
+    vigente = None if revalidar else _version_vigente(engine)
+    if vigente:
+        id_version, metricas = vigente
+    else:
+        metricas = validar(L, rasgos, panel)
+        with engine.begin() as conn:
+            id_version = insertar(conn, NOMBRE, {
+                "metricas": metricas, "fecha_corte": L.index[-1].date(), "fuentes": procedencia(engine, ["SIPSA-DIARIO"]),
+                "commit_codigo": commit_actual(), "ejecucion": os.getenv("EJECUCION") or None})
+        b, p = metricas["backtest"], metricas["publicado"]
+        logger.info("Error del modelo %.2f %%; si el precio no cambiara, %.2f %% (%s casos)",
+                    100 * b["mae_log_modelo"], 100 * b["mae_log_naive"], b["n_test"])
+        if p:
+            logger.info("Error de lo que se publica %.2f %%; si el precio no cambiara, %.2f %% (%s casos, cobertura %.1f %%)",
+                        100 * p["mae_log_publicado"], 100 * p["mae_log_naive"], p["n"], 100 * p["cobertura_p10_p90"])
+    pronostico = predecir(L, rasgos, panel, metricas).assign(id_version=id_version, generado_at=pd.Timestamp.now(tz="UTC"))
+    # Cuántas series hay cambia de un día a otro, según los mercados que reporten: no se exige un mínimo.
+    reemplazar(engine, "pred_precio", pronostico, minimo=0)
+    logger.info("Pronóstico desde %s: %s", L.index[-1].date(), pronostico.groupby(["metodo", "confianza"]).size().to_dict())
+    return pronostico
 
 
 if __name__ == "__main__":
-    from load.db import get_engine
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
-    print(forecast_y_guardar(get_engine(), forzar_backtest=True))
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    pronosticar(get_engine(), revalidar=True)

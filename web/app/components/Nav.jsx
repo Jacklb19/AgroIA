@@ -1,88 +1,62 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useSelectedLayoutSegment } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
+import { motion } from "motion/react";
+import EnlacePagina from "./EnlacePagina";
 import { Icon } from "./icons";
+import { Pildora } from "./Segmentos";
 
 const LINKS = [
-  { id: "inicio",      label: "Inicio" },
-  { id: "dashboards",  label: "Dashboards" },
-  { id: "prediccion",  label: "Predicción" },
-  { id: "precios",     label: "Precios" },
-  { id: "asistente",   label: "Asistente IA" },
-  { id: "datos",       label: "Datos" },
-  { id: "metodologia", label: "Metodología" },
-  { id: "impacto",     label: "Impacto" },
+  { href: "/",            label: "Inicio" },
+  { href: "/prioridades", label: "Qué revisar primero" },
+  { href: "/prediccion",  label: "Predicción" },
+  { href: "/precios",     label: "Precios" },
+  { href: "/datos",       label: "Explorar datos" },
+  { href: "/asistente",   label: "Asistente" },
+  { href: "/metodologia", label: "Cómo funciona" },
 ];
 
-export default function Nav({ active, onNav }) {
-  const [open, setOpen] = useState(false);
+const Marca = (props) => <EnlacePagina href="/" className="brand" aria-label="Alpa, inicio" {...props}><Icon.sprout size={26} /> <strong>Alpa</strong></EnlacePagina>;
 
-  /* Son enlaces reales (#pagina): se pueden abrir en otra pestaña o copiar. El clic normal se maneja aquí. */
-  const ir = (id) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // dejar que el navegador abra en pestaña nueva
-    e.preventDefault();
-    onNav(id);
-    setOpen(false);
-  };
+/* En el teléfono el menú es un diálogo de Radix: ocupa la pantalla, retiene el foco y se cierra con Escape. */
+export default function Nav() {
+  const pagina = useSelectedLayoutSegment();      // null en Inicio; una dirección que no existe no es de ninguna, aunque empiece como una que sí
+  const [abierto, setAbierto] = useState(false);
+  const boton = useRef(null);
+  const cerrar = () => setAbierto(false);
+  /* El navegador subiría la página para mostrar el botón, que ya se ve: está en la barra fija. */
+  const devolverFoco = (e) => { e.preventDefault(); boton.current.focus({ preventScroll: true }); };
+  const esta = (href) => href === `/${pagina ?? ""}`;
+  const actual = (href) => (esta(href) ? "page" : undefined);
 
   return (
     <header className="nav">
       <div className="container nav-inner">
-        <div className="brand">
-          <div className="brand-mark">A</div>
-          <div className="brand-text">
-            <strong>AgroIA Colombia</strong>
-            <span>Inteligencia Agro-Climática</span>
-          </div>
-        </div>
-
-        <nav className="nav-links" aria-label="Secciones">
-          {LINKS.map((l) => (
-            <a
-              key={l.id}
-              href={`#${l.id}`}
-              className={`nav-link ${active === l.id ? "active" : ""}`}
-              aria-current={active === l.id ? "page" : undefined}
-              onClick={ir(l.id)}
-            >
-              {l.label}
-            </a>
+        <Marca />
+        <motion.nav layoutRoot className="nav-links" aria-label="Principal">
+          {LINKS.slice(1).map(({ href, label }) => (
+            <EnlacePagina key={href} href={href} className="nav-link" aria-current={actual(href)}>
+              {esta(href) && <Pildora grupo="menu" elegida={href} />}
+              {label}
+            </EnlacePagina>
           ))}
-        </nav>
+        </motion.nav>
 
-        <a href="#prediccion" className="nav-cta" onClick={ir("prediccion")}>
-          Consultar Predicción <Icon.arrow className="arrow" />
-        </a>
-
-        <button
-          className={`nav-hamburger ${open ? "open" : ""}`}
-          onClick={() => setOpen(!open)}
-          aria-label="Menú"
-          aria-expanded={open}
-        >
-          <span />
-          <span />
-          <span />
-        </button>
+        <Dialog.Root open={abierto} onOpenChange={setAbierto}>
+          <Dialog.Trigger ref={boton} className="nav-hamburger" aria-label="Abrir menú"><Icon.menu /></Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Content className="nav-mobile" aria-describedby={undefined} onCloseAutoFocus={devolverFoco}>
+              <Dialog.Title className="solo-lector">Menú</Dialog.Title>
+              <div className="nav-mobile-cabeza">
+                <Marca onClick={cerrar} />
+                <Dialog.Close className="nav-hamburger" aria-label="Cerrar menú"><Icon.close /></Dialog.Close>
+              </div>
+              <nav aria-label="Principal móvil">{LINKS.map(({ href, label }, i) => <EnlacePagina key={href} href={href} className="nav-mobile-link" style={{ "--turno": i }} aria-current={actual(href)} onClick={cerrar}>{label}</EnlacePagina>)}</nav>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       </div>
-
-      {open && (
-        <nav className="nav-mobile" aria-label="Secciones (móvil)">
-          {LINKS.map((l) => (
-            <a
-              key={l.id}
-              href={`#${l.id}`}
-              className={`nav-mobile-link ${active === l.id ? "active" : ""}`}
-              aria-current={active === l.id ? "page" : undefined}
-              onClick={ir(l.id)}
-            >
-              {l.label}
-            </a>
-          ))}
-          <a href="#prediccion" className="nav-mobile-cta" onClick={ir("prediccion")}>
-            Consultar Predicción
-          </a>
-        </nav>
-      )}
     </header>
   );
 }

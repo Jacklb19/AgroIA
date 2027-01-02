@@ -1,0 +1,250 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
+  "name": "a4698e1dae76535eac83",
+  "position": {
+    "x": 8,
+    "y": 134,
+    "z": 400,
+    "height": 375,
+    "width": 344,
+    "tabOrder": 400
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fuente"
+                    }
+                  },
+                  "Property": "Fuente"
+                }
+              },
+              "queryRef": "Fuente.Fuente",
+              "nativeQueryRef": "Fuente",
+              "displayName": "Fuente"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fuente"
+                    }
+                  },
+                  "Property": "Entidad"
+                }
+              },
+              "queryRef": "Fuente.Entidad",
+              "nativeQueryRef": "Entidad",
+              "displayName": "Entidad"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fuente"
+                    }
+                  },
+                  "Property": "Fecha de consulta"
+                }
+              },
+              "queryRef": "Fuente.Fecha de consulta",
+              "nativeQueryRef": "Fecha de consulta",
+              "displayName": "Consulta"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fuente"
+                    }
+                  },
+                  "Property": "Enlace"
+                }
+              },
+              "queryRef": "Fuente.Enlace",
+              "nativeQueryRef": "Enlace",
+              "displayName": "Enlace"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Fuente"
+                  }
+                },
+                "Property": "Fuente"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": false
+      }
+    },
+    "objects": {
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "113.5D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Fuente.Fuente"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "73.1D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Fuente.Entidad"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "71.2D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Fuente.Fecha de consulta"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "42.3D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Fuente.Enlace"
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "urlIcon": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "grid": [
+        {
+          "properties": {
+            "rowPadding": {
+              "expr": {
+                "Literal": {
+                  "Value": "5L"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Fuentes de los datos'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Los mapas usan los límites municipales del DANE publicados por OCHA (CC BY-IGO), con San Andrés y Providencia acercadas al continente.'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Tabla de las fuentes de datos del informe'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

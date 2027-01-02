@@ -1,41 +1,52 @@
-import { Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
-import "./globals.css";
-import "./styles.css";
+import localFont from "next/font/local";
+import "./estilos/propiedades.css";
+import "./estilos/base.css";
+import "./estilos/componentes.css";
+import "./estilos/paginas.css";
+import "./estilos/inicio.css";
+import { TITULO } from "./components/contenido";
+import Nav from "./components/Nav";
+import Footer from "./components/Footer";
+import Movimiento from "./components/Movimiento";
 
-/* Fuentes autoalojadas por Next (sin pedir nada a Google en el navegador, sin salto de texto al cargar). */
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--f-inter", display: "swap" });
-const interTight = Inter_Tight({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--f-inter-tight", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--f-mono", display: "swap" });
-
-const sitio =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
-
-const DESCRIPCION =
-  "Datos abiertos del agro colombiano en un solo lugar: precios mayoristas diarios por mercado, predicción de rendimiento por municipio y alertas climáticas, con la fuente y la fecha de cada cifra.";
+/* Archivo y Manuale, las dos de Omnibus-Type (licencia OFL), servidas desde la propia página. */
+const archivo = localFont({
+  src: "../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2",
+  weight: "100 900", declarations: [{ prop: "font-stretch", value: "62% 125%" }], variable: "--letra-archivo", display: "swap",
+});
+const manuale = localFont({
+  src: "../node_modules/@fontsource-variable/manuale/files/manuale-latin-wght-normal.woff2", weight: "300 800", variable: "--letra-manuale", display: "swap",
+});
 
 export const metadata = {
-  metadataBase: new URL(sitio),
-  title: "AgroIA Colombia — Inteligencia Agroclimática",
-  description: DESCRIPCION,
-  openGraph: {
-    title: "AgroIA Colombia — Inteligencia Agroclimática",
-    description: DESCRIPCION,
-    type: "website",
-    locale: "es_CO",
-    siteName: "AgroIA Colombia",
+  title: {
+    default: TITULO,
+    template: "%s · Alpa",
   },
-  twitter: { card: "summary_large_image", title: "AgroIA Colombia", description: DESCRIPCION },
+  description:
+    "Consulta el rendimiento esperado de un cultivo en los municipios de Colombia, su rango y la evidencia detrás, con datos abiertos de la UPRA, el IDEAM, el DANE y la NOAA.",
 };
 
-export const viewport = { width: "device-width", initialScale: 1, themeColor: "#155436" };
+/* Un enlace a un departamento abre la misma página que Inicio: antes de pintarla se avisa al estilo, que tapa la portada del país
+   (inicio.css), y se pide la imagen del departamento. MapaInicio quita el aviso. */
+const DIRECTO = `{
+  const pedido = location.pathname === "/" && /[?&](?:departamento|municipio)=(\\d\\d)/.exec(location.search);
+  if (pedido) { document.documentElement.dataset.directo = ""; new Image().src = "/mapa3d/portadas/" + pedido[1] + ".webp"; }
+}`;
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="es" className={`${inter.variable} ${interTight.variable} ${mono.variable}`}>
+    <html lang="es" className={`${archivo.variable} ${manuale.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: DIRECTO }} />
         <a href="#main" className="skip-link">Saltar al contenido principal</a>
-        <div className="app">{children}</div>
+        <Movimiento>
+          <div className="app">
+            <Nav />
+            <main id="main" className="main" tabIndex={-1}>{children}</main>
+            <Footer />
+          </div>
+        </Movimiento>
       </body>
     </html>
   );

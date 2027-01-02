@@ -1,92 +1,27 @@
-import pool from "@/lib/db";
-import { CACHE_5MIN, acotar, errorBD, redondear, toId } from "@/lib/precios";
+import { CACHE_5_MIN, codigoDepartamento, entero, opcion, parametros, quiereCsv, ruta, textoDe } from "@/lib/api";
+import { descargaCsv } from "@/lib/csv";
+import { actualizacion } from "@/lib/precios";
+import { ORDENES, listaPrecios } from "@/lib/preciosBd";
 
-import { respuestaCsv } from "@/lib/csv";
+const COLUMNAS = ["Producto", "Grupo", "Mercado", "Departamento", "Fecha del precio", "Precio mayorista (COP/kg)", "Mínimo del día", "Máximo del día",
+  "Cambio frente al dato anterior (%)", "Fecha del dato anterior", "Cambio en una semana (%)", "Cambio en un mes (%)", "Fuente"];
+const filaCsv = ({ producto, mercado, fecha, precio, minimo, maximo, cambio_dia: d, cambio_semana: s, cambio_mes: m }) =>
+  [producto.nombre, producto.grupo, mercado.nombre, mercado.departamento, fecha, precio, minimo, maximo, d?.pct, d?.fecha, s?.pct, m?.pct, "SIPSA, DANE"];
 
-export const dynamic = "force-dynamic";
+/* Último precio de cada producto en cada mercado, con ?buscar=, ?grupo=, ?departamento= (dos dígitos), ?mercado=, ?producto=,
+   ?orden= y ?limite= opcionales. Con ?formato=csv descarga todos los que cumplen el filtro. */
+export const GET = ruta("precios", async (request) => {
+  const q = parametros(request);
+  const buscar = textoDe(q.get("buscar"), "La búsqueda"), grupo = textoDe(q.get("grupo"), "El grupo");
+  const departamento = codigoDepartamento(q.get("departamento"));
+  const orden = opcion(q.get("orden"), "orden", Object.keys(ORDENES));
+  const enCsv = quiereCsv(q);
+  const numero = (nombre, limites) => (q.get(nombre) ? entero(q.get(nombre), nombre, limites) : null);
+  const limite = numero("limite", { max: 200 }) ?? 30;
 
-const COLUMNAS_CSV = [
-  { clave: "producto", titulo: "Producto" }, { clave: "grupo", titulo: "Grupo" },
-  { clave: "mercado", titulo: "Mercado" }, { clave: "departamento", titulo: "Departamento" },
-  { clave: "precio_prom_kg", titulo: "Precio promedio COP/kg" }, { clave: "precio_min_kg", titulo: "Precio mínimo COP/kg" },
-  { clave: "precio_max_kg", titulo: "Precio máximo COP/kg" }, { clave: "var_dia_pct", titulo: "Variación día %" },
-  { clave: "var_7d_pct", titulo: "Variación 7 días %" }, { clave: "fecha", titulo: "Fecha del dato" },
-];
-
-/* Último precio mayorista por mercado × producto (vista v_precio_actual).
-   Filtros: departamento (nombre exacto de /api/precios/filtros), producto (id),
-   mercado (id), grupo, max_atraso (días; por defecto 30: oculta series que dejaron de reportar). */
-export async function GET(request) {
-  const sp = new URL(request.url).searchParams;
-  const conds = [];
-  const params = [];
-  const add = (sql, valor) => { params.push(valor); conds.push(sql.replace("?", `$${params.length}`)); };
-
-  add("dias_atraso <= ?", acotar(sp.get("max_atraso"), 0, 3650, 30));
-  if (sp.get("departamento")) add("LOWER(departamento) = LOWER(?)", sp.get("departamento"));
-  if (sp.get("grupo"))        add("LOWER(grupo) = LOWER(?)", sp.get("grupo"));
-  if (toId(sp.get("producto"))) add("id_producto = ?", toId(sp.get("producto")));
-  if (toId(sp.get("mercado")))  add("id_central = ?", toId(sp.get("mercado")));
-
-  try {
-    const { rows } = await pool.query(
-      `SELECT id_central, mercado, ciudad, id_departamento, departamento,
-              id_producto, producto, grupo,
-              to_char(fecha, 'YYYY-MM-DD')          AS fecha,
-              precio_prom_kg, precio_min_kg, precio_max_kg,
-              precio_anterior,
-              to_char(fecha_anterior, 'YYYY-MM-DD') AS fecha_anterior,
-              var_dia_pct, precio_7d, var_7d_pct, dias_atraso
-       FROM v_precio_actual
-       WHERE ${conds.join(" AND ")}
-       ORDER BY departamento, producto, mercado
-       LIMIT 3000`,
-      params,
-    );
-
-    /* ?formato=csv: mismos filtros, sin sparklines (descarga para Excel / análisis). */
-    if (sp.get("formato") === "csv") {
-      const fecha = rows.reduce((m, r) => (r.fecha > m ? r.fecha : m), "");
-      return respuestaCsv(`precios-mayoristas-${fecha || "sin-datos"}`, COLUMNAS_CSV, rows.map((r) => ({
-        ...r,
-        precio_prom_kg: redondear(r.precio_prom_kg, 0), precio_min_kg: redondear(r.precio_min_kg, 0), precio_max_kg: redondear(r.precio_max_kg, 0),
-        var_dia_pct: redondear(r.var_dia_pct, 1), var_7d_pct: redondear(r.var_7d_pct, 1),
-      })));
-    }
-
-    /* Sparkline: últimos 30 días de cada serie devuelta (una sola consulta). */
-    const spark = new Map();
-    if (rows.length) {
-      const { rows: hist } = await pool.query(
-        `SELECT id_central, id_producto, array_agg(precio_prom_kg ORDER BY fecha) AS serie
-         FROM fact_precio_diario
-         WHERE id_producto = ANY($1::int[]) AND id_central = ANY($2::int[])
-           AND fecha >= CURRENT_DATE - 30
-         GROUP BY id_central, id_producto`,
-        [[...new Set(rows.map((r) => r.id_producto))], [...new Set(rows.map((r) => r.id_central))]],
-      );
-      for (const h of hist) spark.set(`${h.id_central}:${h.id_producto}`, h.serie.map((v) => redondear(v, 0)));
-    }
-
-    return Response.json(
-      {
-        fromDB: true,
-        total: rows.length,
-        precios: rows.map((r) => ({
-          ...r,
-          precio_prom_kg:  redondear(r.precio_prom_kg, 0),
-          precio_min_kg:   redondear(r.precio_min_kg, 0),
-          precio_max_kg:   redondear(r.precio_max_kg, 0),
-          precio_anterior: redondear(r.precio_anterior, 0),
-          precio_7d:       redondear(r.precio_7d, 0),
-          var_dia_pct:     redondear(r.var_dia_pct, 1),
-          var_7d_pct:      redondear(r.var_7d_pct, 1),
-          spark:           spark.get(`${r.id_central}:${r.id_producto}`) ?? [],
-        })),
-      },
-      { headers: CACHE_5MIN },
-    );
-  } catch (err) {
-    return errorBD("precios", err);
-  }
-}
+  const { boletin, conteo, filas } = await listaPrecios({
+    buscar, grupo, departamento, mercado: numero("mercado"), producto: numero("producto"), orden, limite: enCsv ? null : limite,
+  });
+  if (enCsv) return descargaCsv(`alpa-precios-mayoristas-${boletin ?? "sin-datos"}`, COLUMNAS, filas.map(filaCsv));
+  return { fromDB: true, actualizacion: actualizacion(boletin), conteo, filas };
+}, { cache: CACHE_5_MIN });

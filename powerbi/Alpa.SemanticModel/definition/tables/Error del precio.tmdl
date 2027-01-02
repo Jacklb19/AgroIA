@@ -1,0 +1,62 @@
+/// Error del pronóstico de cada producto, medido con precios que el modelo no conocía.
+table 'Error del precio'
+	lineageTag: 41961b26-78fc-517d-b908-7fedbd2eed8a
+
+	column Producto
+		dataType: string
+		isHidden
+		lineageTag: aecdf7a8-ea8f-5cdd-a832-9fe31ff0d979
+		summarizeBy: none
+		sourceColumn: Producto
+
+		annotation SummarizationSetBy = User
+
+	column Casos
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: affbc54c-c160-54f0-a62a-4359ffe37f3b
+		summarizeBy: none
+		sourceColumn: Casos
+
+		annotation SummarizationSetBy = User
+
+	column 'Error del modelo'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: 639775e5-e04f-582b-9672-cefc74368c5f
+		summarizeBy: none
+		sourceColumn: Error del modelo
+
+		annotation SummarizationSetBy = User
+
+	column 'Error del último precio'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: 5e2e200c-0334-5b9b-a7eb-cc9527082efd
+		summarizeBy: none
+		sourceColumn: Error del último precio
+
+		annotation SummarizationSetBy = User
+
+	column 'Cobertura del rango'
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: bcfc30b3-aa5f-55db-a0d0-18b7bbabf3bc
+		summarizeBy: none
+		sourceColumn: Cobertura del rango
+
+		annotation SummarizationSetBy = User
+
+	partition 'Error del precio' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/error_precio.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

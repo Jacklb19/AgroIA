@@ -1,0 +1,7 @@
+# Nada entra a la imagen salvo esto: ni datos, ni .env, ni la web.
+*
+!requirements.lock
+!config/*.py
+!load/*.py
+!models/*.py
+!infra/modelarts/entrenar.py

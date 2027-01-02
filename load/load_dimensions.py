@@ -1,94 +1,72 @@
-import pandas as pd
+"""Carga de las dimensiones: región, tiempo, municipio, cultivo, estación, producto y mercado."""
 import logging
 from datetime import date
-from config.settings import REGIONES_NATURALES, YEAR_START, YEAR_END
-from .db import upsert
+
+import pandas as pd
+
+from clean.clean_municipios import region_por_municipio
+from config.settings import REGIONES_NATURALES, YEAR_END, YEAR_START
+
+from .db import ErrorCarga, upsert
 
 logger = logging.getLogger(__name__)
 
-MESES = ["enero","febrero","marzo","abril","mayo","junio",
-         "julio","agosto","septiembre","octubre","noviembre","diciembre"]
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
+         "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
 
 def load_dim_region_natural(engine):
-    df = pd.DataFrame([
-        {"nombre_region": r} for r in REGIONES_NATURALES
-    ])
-    upsert(engine, "dim_region_natural", df, ["nombre_region"])
+    upsert(engine, "dim_region_natural", pd.DataFrame({"nombre_region": REGIONES_NATURALES}), ["nombre_region"])
 
-def load_dim_tiempo(engine, anios_nino: list = None):
-    """
-    Genera dim_tiempo con un registro por mes desde YEAR_START hasta YEAR_END.
-    anios_nino: lista de años con El Niño activo para marcar es_anio_nino=True.
-    """
-    anios_nino = anios_nino or [1997,1998,2002,2003,2009,2010,2015,2016,2018,2019,2023,2024]
-    rows = []
-    for anio in range(YEAR_START, YEAR_END + 1):
-        for mes in range(1, 13):
-            trimestre = (mes - 1) // 3 + 1
-            semestre  = "A" if mes <= 6 else "B"
-            rows.append({
-                "fecha":        date(anio, mes, 1),
-                "anio":         anio,
-                "mes":          mes,
-                "trimestre":    trimestre,
-                "semestre":     semestre,
-                "nombre_mes":   MESES[mes - 1],
-                "es_anio_nino": anio in anios_nino,
-            })
-    df = pd.DataFrame(rows)
-    upsert(engine, "dim_tiempo", df, ["fecha"])
-    logger.info(f"dim_tiempo: {len(df)} períodos cargados")
 
-def load_dim_municipio(engine, df_divipola: pd.DataFrame, df_region_map: pd.DataFrame):
-    """
-    df_divipola: resultado del extractor DIVIPOLA
-    df_region_map: mapeo id_municipio -> id_region (construido manualmente o por departamento)
-    """
-    df = df_divipola.rename(columns={
-        "cod_mpio":   "id_municipio",
-        "nom_mpio":   "nombre_municipio",
-        "cod_dpto":   "id_departamento",
-        "dpto":       "nombre_departamento",
-        "latitud":    "latitud_centroide",
-        "longitud":   "longitud_centroide",
-    })[["id_municipio","nombre_municipio","id_departamento",
-        "nombre_departamento","latitud_centroide","longitud_centroide"]]
-    df["id_municipio"] = df["id_municipio"].astype(str).str.zfill(5)
-    df["latitud_centroide"] = df["latitud_centroide"].astype(str).str.replace(",", ".").replace("nan", "0").astype(float)
-    df["longitud_centroide"] = df["longitud_centroide"].astype(str).str.replace(",", ".").replace("nan", "0").astype(float)
-    if df_region_map is not None:
-        if "nombre_region" in df_region_map.columns and "id_region" not in df_region_map.columns:
-            dim_region_db = pd.read_sql(
-                "SELECT id_region, nombre_region FROM dim_region_natural",
-                engine,
-            )
-            df_region_map = df_region_map.merge(dim_region_db, on="nombre_region", how="left")
-        df = df.merge(df_region_map, on="id_municipio", how="left")
-    expected_cols = [
-        "id_municipio",
-        "nombre_municipio",
-        "id_departamento",
-        "nombre_departamento",
-        "latitud_centroide",
-        "longitud_centroide",
-        "id_region",
-    ]
-    df = df[[col for col in expected_cols if col in df.columns]]
+def load_dim_tiempo(engine, df_oni: pd.DataFrame):
+    """Un registro por mes. Un año es "año Niño" si alguno de sus meses hace parte de un episodio según la NOAA."""
+    anios_nino = set(df_oni.loc[df_oni["episodio_nino"], "anio"])
+    upsert(engine, "dim_tiempo", pd.DataFrame([{
+        "fecha": date(anio, mes, 1), "anio": anio, "mes": mes,
+        "trimestre": (mes - 1) // 3 + 1, "semestre": "A" if mes <= 6 else "B", "nombre_mes": MESES[mes - 1],
+        "es_anio_nino": anio in anios_nino, "es_cierre_anual": mes == 12,
+    } for anio in range(YEAR_START, YEAR_END + 1) for mes in range(1, 13)]), ["fecha"])
+
+
+def load_dim_municipio(engine, divipola: pd.DataFrame, altitud: pd.Series):
+    regiones = pd.read_sql("SELECT id_region, nombre_region FROM dim_region_natural", engine)
+    df = divipola.rename(columns={"lat": "latitud_centroide", "lon": "longitud_centroide"}).assign(
+        id_region=region_por_municipio(divipola).map(regiones.set_index("nombre_region")["id_region"]),
+        altitud_msnm=altitud)
     upsert(engine, "dim_municipio", df, ["id_municipio"])
-    logger.info(f"dim_municipio: {len(df)} municipios cargados")
 
-def load_dim_cultivo(engine, df_cultivos: pd.DataFrame):
-    upsert(engine, "dim_cultivo", df_cultivos, ["nombre_normalizado"])
 
-def load_dim_estacion_ideam(engine, df_estaciones: pd.DataFrame):
-    upsert(engine, "dim_estacion_ideam", df_estaciones, ["id_estacion"])
+def load_dim_cultivo(engine, cultivos: pd.DataFrame):
+    upsert(engine, "dim_cultivo", cultivos, ["nombre_normalizado"])
 
-def load_dim_central_abastos(engine, df_centrales: pd.DataFrame):
-    df = df_centrales.copy()
-    # id_municipio NaN viola la FK — convertir a None para que Postgres acepte NULL
-    if "id_municipio" in df.columns:
-        df["id_municipio"] = df["id_municipio"].where(
-            df["id_municipio"].notna() & (df["id_municipio"] != "nan"), other=None
-        )
-    upsert(engine, "dim_central_abastos", df, ["nombre_central", "ciudad"])
 
+def load_dim_estacion_ideam(engine, estaciones: pd.DataFrame):
+    """`estaciones` ya trae id_municipio (clean_municipios.asignar_estaciones)."""
+    df = estaciones.rename(columns={"lat": "latitud", "lon": "longitud"}).assign(
+        estado_activa=estaciones["estado"] == "Activa")
+    upsert(engine, "dim_estacion_ideam", df[[
+        "id_estacion", "nombre_estacion", "tipo_estacion", "latitud", "longitud", "altitud_msnm", "id_municipio",
+        "estado_activa"]], ["id_estacion"])
+
+
+def load_dim_producto_mayorista(engine, productos: pd.DataFrame):
+    """`productos` trae producto y cultivo (nombre de la EVA)."""
+    cultivos = pd.read_sql("SELECT id_cultivo, nombre_cultivo FROM dim_cultivo", engine)
+    df = productos[["producto", "cultivo"]].drop_duplicates("producto").merge(
+        cultivos, left_on="cultivo", right_on="nombre_cultivo", how="left", validate="many_to_one")
+    if df["id_cultivo"].isna().any():
+        raise ErrorCarga(f"Cultivos que no están en la EVA: {sorted(df.loc[df['id_cultivo'].isna(), 'cultivo'].unique())}")
+    upsert(engine, "dim_producto_mayorista",
+           df[["producto", "id_cultivo"]].rename(columns={"producto": "nombre_producto"}), ["nombre_producto"])
+
+
+def load_dim_insumo(engine, insumos: pd.DataFrame):
+    llave = ["tipo_insumo", "nombre_insumo", "presentacion"]
+    upsert(engine, "dim_insumo", insumos[llave].drop_duplicates(), llave)
+
+
+def load_dim_central_abastos(engine, mercados: pd.DataFrame):
+    """`mercados`: nombre_central, ciudad e id_municipio."""
+    departamentos = pd.read_sql("SELECT id_municipio, id_departamento, nombre_departamento FROM dim_municipio", engine)
+    upsert(engine, "dim_central_abastos", mercados.merge(departamentos, on="id_municipio", how="left"), ["nombre_central", "ciudad"])

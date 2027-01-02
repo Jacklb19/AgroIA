@@ -1,57 +1,55 @@
 """
-extract_cna.py — Censo Nacional Agropecuario 2014 (DANE): uso del suelo por municipio.
+Uso del suelo por municipio según el Censo Nacional Agropecuario 2014 (DANE).
 
-Fuente: anexos municipales del Boletín 1, "Cuadro 2": área (ha) en pastos, rastrojo, agrícola e
-infraestructura agropecuaria en el área rural dispersa censada. Se cargan tal cual.
-
-Antes este extractor fabricaba `area_cultivos_permanentes_ha` = 60 % y `area_cultivos_transitorios_ha`
-= 40 % de una columna equivocada. Esas cifras NO existen en la fuente: el Cuadro 2 no separa cultivos
-permanentes y transitorios, así que esas dos columnas quedan vacías (NULL) en vez de inventarse.
+El censo publica las áreas totales por municipio, pero no las separa entre cultivos permanentes y transitorios.
 """
+import io
 import logging
 
 import pandas as pd
-import urllib3
 
-from config.settings import DATA_RAW
+from config.settings import CODIGO_ACTUAL
+from utils.descarga import bajar
 
-urllib3.disable_warnings()
 logger = logging.getLogger(__name__)
 
-URL_USO_SUELO = "https://www.dane.gov.co/files/CensoAgropecuario/entrega-definitiva/Boletin-1-Uso-del-suelo/1-Anexos-municipales.xls"
-HOJA = "Cuadro 2"
-ANIO_CENSO = 2014
-# posición de cada columna en la hoja (verificado sobre el archivo real)
-COL_ID_MUNICIPIO, COL_PASTOS, COL_RASTROJO, COL_AGRICOLA, COL_INFRA = 2, 4, 5, 6, 7
+URL = ("https://www.dane.gov.co/files/CensoAgropecuario/entrega-definitiva/Boletin-1-Uso-del-suelo/"
+       "1-Anexos-municipales.xls")
+ANIO = 2014
+
+# Cuadro del anexo → {columna del cuadro: campo}. Las columnas cuentan desde 0; el código del municipio está en la 2.
+CODIGO = 2
+CUADROS = {
+    "Cuadro 1": {4: "area_bosques_ha", 5: "area_agropecuaria_ha", 6: "area_no_agropecuaria_ha", 7: "area_otros_usos_ha"},
+    "Cuadro 2": {4: "area_pastos_ha", 5: "area_rastrojo_ha", 6: "area_agricola_ha", 7: "area_infraestructura_ha"},
+    "Cuadro 3": {4: "area_cultivos_ha", 5: "area_descanso_ha", 6: "area_barbecho_ha"},
+}
+# Cada cuadro desglosa una columna del anterior. Si no cuadran, el archivo cambió de orden y las cifras se cruzarían.
+DESGLOSES = {
+    "area_agropecuaria_ha": list(CUADROS["Cuadro 2"].values()),
+    "area_agricola_ha": list(CUADROS["Cuadro 3"].values()),
+}
 
 
-def parsear_cuadro_uso_suelo(raw: pd.DataFrame) -> pd.DataFrame:
-    """Recibe la hoja completa (header=None) y devuelve una fila por municipio con códigos DIVIPOLA válidos."""
-    df = raw[raw[COL_ID_MUNICIPIO].astype(str).str.strip().str.fullmatch(r"\d{5}")].copy()
-    out = pd.DataFrame({
-        "id_municipio": df[COL_ID_MUNICIPIO].astype(str).str.strip(),
-        "anio_censo": ANIO_CENSO,
-        "area_pastos_ha": pd.to_numeric(df[COL_PASTOS], errors="coerce"),
-        "area_rastrojo_ha": pd.to_numeric(df[COL_RASTROJO], errors="coerce"),
-        "area_agricola_ha": pd.to_numeric(df[COL_AGRICOLA], errors="coerce"),
-        "area_infraestructura_ha": pd.to_numeric(df[COL_INFRA], errors="coerce"),
-    })
-    return out.reset_index(drop=True)
+def leer_cuadro(hoja: pd.DataFrame, columnas: dict[int, str]) -> pd.DataFrame:
+    """Filas de municipio de un cuadro; descarta títulos, subtotales y notas al pie."""
+    codigo = pd.to_numeric(hoja[CODIGO], errors="coerce")
+    es_municipio = codigo.between(5001, 99999)
+    df = hoja.loc[es_municipio, list(columnas)].apply(pd.to_numeric, errors="coerce").rename(columns=columnas)
+    df.index = codigo[es_municipio].astype(int).astype(str).str.zfill(5).rename("id_municipio")
+    return df
+
+
+def unir_cuadros(libro: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    df = pd.concat([leer_cuadro(libro[c], columnas) for c, columnas in CUADROS.items()], axis=1)
+    for total, partes in DESGLOSES.items():
+        if (df[total] - df[partes].sum(axis=1)).abs().max() > 1:      # hectáreas: solo se admite el redondeo
+            raise ValueError(f"Censo 2014: {total} no es la suma de {', '.join(partes)}. ¿Cambió el archivo?")
+    df = df.rename(index=CODIGO_ACTUAL).groupby(level="id_municipio").sum()
+    return df.assign(area_total_ha=df[list(CUADROS["Cuadro 1"].values())].sum(axis=1)).round(1).reset_index()
 
 
 def extract_cna() -> pd.DataFrame:
-    """Descarga y parsea el Cuadro 2 del CNA 2014. Vacío si la fuente no responde."""
-    logger.info("Extrayendo CNA 2014 (DANE, uso del suelo por municipio)...")
-    try:
-        raw = pd.read_excel(URL_USO_SUELO, sheet_name=HOJA, header=None)
-        df = parsear_cuadro_uso_suelo(raw)
-        if df.empty:
-            logger.error("CNA: la hoja '%s' no contiene municipios con código DIVIPOLA; ¿cambió el formato?", HOJA)
-            return pd.DataFrame()
-        out = DATA_RAW / "cna_raw_automatizado.csv"
-        df.to_csv(out, index=False)
-        logger.info("CNA 2014: %s municipios -> %s", len(df), out)
-        return df
-    except Exception as e:
-        logger.error("Error descargando CNA desde DANE: %s", e)
-        return pd.DataFrame()
+    df = unir_cuadros(pd.read_excel(io.BytesIO(bajar(URL)), sheet_name=list(CUADROS), header=None))
+    logger.info("Censo agropecuario %s: %s municipios", ANIO, len(df))
+    return df.assign(anio_censo=ANIO)

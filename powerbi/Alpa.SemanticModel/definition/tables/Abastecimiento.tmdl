@@ -1,0 +1,51 @@
+/// Toneladas que entraron a cada mercado (SIPSA, DANE).
+table Abastecimiento
+	lineageTag: 64bf627e-1d4e-5d7b-919d-c65e54d73bd6
+
+	column Mercado
+		dataType: string
+		isHidden
+		lineageTag: ced8aeb0-0332-5932-827b-f848bb02df23
+		summarizeBy: none
+		sourceColumn: Mercado
+
+		annotation SummarizationSetBy = User
+
+	column Producto
+		dataType: string
+		isHidden
+		lineageTag: 39d6034b-3b64-5fc7-9c20-1715a53752d5
+		summarizeBy: none
+		sourceColumn: Producto
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: b8e84642-b2cf-5adf-bd37-bbc9c857d541
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column Toneladas
+		dataType: double
+		isHidden
+		formatString: #,0
+		lineageTag: 4d26ae45-765d-5acc-841c-7e9132d6e8d0
+		summarizeBy: none
+		sourceColumn: Toneladas
+
+		annotation SummarizationSetBy = User
+
+	partition Abastecimiento = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/abastecimiento.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

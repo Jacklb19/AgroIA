@@ -1,0 +1,51 @@
+/// Índice Oceánico El Niño (ONI) de la NOAA.
+table 'El Niño'
+	lineageTag: 3f549123-87cc-5518-ae50-858a688cca86
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 9d670635-8b0a-5025-93c0-b54e21b48407
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column ONI
+		dataType: double
+		isHidden
+		formatString: +0.00;-0.00;0.00
+		lineageTag: 719c341e-4a82-57c9-a13f-ac9d49c48b11
+		summarizeBy: none
+		sourceColumn: ONI
+
+		annotation SummarizationSetBy = User
+
+	column Fase
+		dataType: string
+		lineageTag: c7909fed-1fcf-584e-a85a-b172dc394f4e
+		summarizeBy: none
+		sourceColumn: Fase
+
+		annotation SummarizationSetBy = User
+
+	column 'Mes del índice'
+		dataType: dateTime
+		isHidden
+		formatString: mmm yyyy
+		lineageTag: 851da0b4-54c1-5de8-aab7-e8c021e17975
+		summarizeBy: none
+		sourceColumn: Mes del índice
+
+		annotation SummarizationSetBy = User
+
+	partition 'El Niño' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/el_nino.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

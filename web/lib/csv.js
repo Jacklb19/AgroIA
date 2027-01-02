@@ -1,39 +1,23 @@
-/* CSV (RFC 4180, coma). Sirve en el servidor (?formato=csv) y en el navegador (botón "Descargar CSV"). */
+/* CSV para Excel en español: punto y coma entre columnas, coma decimal y la marca BOM, sin la que las tildes salen mal.
+   Un texto que empieza como una fórmula lleva un apóstrofo delante: abrir el archivo no debe ejecutar nada. */
+const FORMULA = /^\s*[=+\-@]|^[\t\r]/;
 
-/* Una celda que empieza por = + - @ se interpretaría como fórmula en Excel; se neutraliza con una comilla. */
 function celda(valor) {
   if (valor == null) return "";
-  let s = String(valor);
-  if (typeof valor !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  if (typeof valor === "number") return String(valor).replace(".", ",");
+  const texto = (FORMULA.test(valor) ? "'" : "") + valor;
+  return /[";\r\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
 }
 
-/* columnas: [{ clave, titulo }]; filas: objetos. Devuelve el texto CSV (sin BOM). */
-export function aCsv(columnas, filas) {
-  const cab = columnas.map((c) => celda(c.titulo)).join(",");
-  const cuerpo = filas.map((f) => columnas.map((c) => celda(f[c.clave])).join(","));
-  return [cab, ...cuerpo].join("\r\n") + "\r\n";
+export const aCsv = (columnas, filas) => `\uFEFF${[columnas, ...filas].map((fila) => fila.map(celda).join(";")).join("\r\n")}\r\n`;
+
+/* El archivo por partes: Vercel no deja responder más de 4,5 MB de una sola vez. */
+function* partes(texto, tamano = 262_144) {
+  const bytes = new TextEncoder().encode(texto);
+  for (let i = 0; i < bytes.length; i += tamano) yield bytes.subarray(i, i + tamano);
 }
 
-/* Solo navegador. Con BOM para que Excel reconozca UTF-8 (tildes, ñ). */
-export function descargarCsv(nombre, columnas, filas) {
-  const blob = new Blob(["﻿", aCsv(columnas, filas)], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombre.endsWith(".csv") ? nombre : `${nombre}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function respuestaCsv(nombre, columnas, filas) {
-  return new Response("﻿" + aCsv(columnas, filas), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nombre}.csv"`,
-      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
-    },
-  });
-}
+/* Respuesta que el navegador descarga con ese nombre, sin extensión. */
+export const descargaCsv = (nombre, columnas, filas) => new Response(ReadableStream.from(partes(aCsv(columnas, filas))), {
+  headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nombre}.csv"` },
+});

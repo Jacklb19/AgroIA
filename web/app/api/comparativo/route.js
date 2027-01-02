@@ -1,63 +1,47 @@
-import pool from "@/lib/db";
-import { CACHE_5MIN, errorBD, redondear } from "@/lib/api";
+import { CACHE_5_MIN, anioDe, divipola, entero, parametros, redondear, ruta } from "@/lib/api";
+import { consultar } from "@/lib/db";
+import { REFERENCIA, REFERENCIA_ANIO, ULTIMO_REAL, VERSION_ACTIVA, titulo, ultimoReal } from "@/lib/modelo";
 
-export const dynamic = "force-dynamic";
+const MAX_FILAS = 6;
 
-/* Comparativo regional REAL: otros municipios del mismo departamento con predicción del mismo
-   cultivo y año (los vecinos ya no son una lista fija). /api/comparativo?muni=Pasto&cultivo=Papa&anio=2025 */
-export async function GET(request) {
-  const sp = new URL(request.url).searchParams;
-  const muni = (sp.get("muni") || "").split(",")[0].trim();
-  const cultivo = (sp.get("cultivo") || "").trim();
-  const anio = Number.parseInt(sp.get("anio"), 10);
-  if (!muni || !cultivo || muni.length > 120 || cultivo.length > 120) {
-    return Response.json({ error: "Parámetros 'muni' y 'cultivo' obligatorios." }, { status: 400 });
-  }
+/* Pronóstico (escenario neutral) del mismo cultivo en los municipios del departamento. Devuelve los seis mejores e
+   incluye siempre el municipio consultado. */
+export const GET = ruta("comparativo", async (request) => {
+  const q = parametros(request);
+  const muni = divipola(q.get("muni"), "muni");
+  const cultivo = entero(q.get("cultivo"), "cultivo");
+  const anio = anioDe(q.get("anio"));
 
-  try {
-    const { rows } = await pool.query(
-      `WITH base AS (
-         SELECT m.id_municipio, m.nombre_departamento
-         FROM dim_municipio m WHERE m.nombre_municipio ILIKE $1 LIMIT 1
-       ),
-       anio AS (
-         SELECT COALESCE($3::int, MAX(t.anio)) AS a
-         FROM pred_rendimiento pr JOIN dim_tiempo t ON t.id_tiempo = pr.id_tiempo
-       )
-       SELECT m.nombre_municipio, pr.rendimiento_predicho_t_ha AS yhat,
-              pa.nivel_riesgo AS riesgo, fp.rendimiento_t_ha AS hist, t.anio
-       FROM base b
-       JOIN dim_municipio m ON m.nombre_departamento = b.nombre_departamento AND m.id_municipio <> b.id_municipio
-       JOIN pred_rendimiento pr ON pr.id_municipio = m.id_municipio
-       JOIN dim_cultivo c ON c.id_cultivo = pr.id_cultivo AND c.nombre_cultivo ILIKE $2
-       JOIN dim_tiempo t ON t.id_tiempo = pr.id_tiempo
-       JOIN anio ON anio.a = t.anio
-       LEFT JOIN pred_alerta_climatica pa ON pa.id_municipio = pr.id_municipio AND pa.id_tiempo = pr.id_tiempo
-       LEFT JOIN fact_produccion_agricola fp
-         ON fp.id_municipio = pr.id_municipio AND fp.id_cultivo = pr.id_cultivo AND fp.id_tiempo = pr.id_tiempo
-       ORDER BY pr.rendimiento_predicho_t_ha DESC
-       LIMIT 6`,
-      [`%${muni}%`, `%${cultivo}%`, Number.isInteger(anio) ? anio : null],
-    );
+  const filas = await consultar(`
+    WITH dep AS (SELECT id_departamento, nombre_departamento FROM dim_municipio WHERE id_municipio = $1)
+    SELECT m.id_municipio, m.nombre_municipio, dep.nombre_departamento, p.rendimiento_predicho AS yhat,
+           ${REFERENCIA} AS referencia, ${REFERENCIA_ANIO} AS referencia_anio, ${ULTIMO_REAL} AS ultimo_real
+    FROM pred_pronostico p
+    JOIN dim_municipio m ON m.id_municipio = p.id_municipio
+    JOIN dep ON dep.id_departamento = m.id_departamento
+    WHERE p.id_version = ${VERSION_ACTIVA} AND p.tipo = 'pronostico' AND p.escenario = 'Neutral'
+      AND p.id_cultivo = $2 AND p.anio = $3
+    ORDER BY p.rendimiento_predicho DESC, m.id_municipio
+  `, [muni, cultivo, anio]);
 
-    return Response.json(
-      {
-        fromDB: true,
-        vecinos: rows.map((r) => {
-          const yhat = parseFloat(r.yhat);
-          const hist = r.hist != null ? parseFloat(r.hist) : null;
-          return {
-            municipio: r.nombre_municipio,
-            anio: r.anio,
-            yhat: redondear(yhat, 2),
-            riesgo: r.riesgo ?? null,
-            vs_historico_pct: hist ? redondear(((yhat - hist) / hist) * 100, 1) : null,
-          };
-        }),
-      },
-      { headers: CACHE_5MIN },
-    );
-  } catch (err) {
-    return errorBD("comparativo", err);
-  }
-}
+  const todas = filas.map((r) => ({
+    id: r.id_municipio.trim(),
+    municipio: titulo(r.nombre_municipio),
+    rendimiento: redondear(r.yhat),
+    cambio_pct: r.referencia ? redondear((r.yhat / r.referencia - 1) * 100, 1) : null,
+    referencia_t_ha: redondear(r.referencia),
+    referencia_anio: r.referencia_anio,
+    ultimo_real: ultimoReal(r.ultimo_real),
+    actual: r.id_municipio.trim() === muni,
+  }));
+  const posicion = todas.findIndex((f) => f.actual) + 1;
+  const visibles = posicion > MAX_FILAS ? [...todas.slice(0, MAX_FILAS - 1), todas[posicion - 1]] : todas.slice(0, MAX_FILAS);
+
+  return {
+    fromDB: true,
+    departamento: filas[0] ? titulo(filas[0].nombre_departamento) : null,
+    total: todas.length,
+    posicion: posicion || null,
+    filas: visibles,
+  };
+}, { cache: CACHE_5_MIN });

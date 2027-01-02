@@ -1,0 +1,109 @@
+/// Error de Alpa y de dos métodos sencillos, medido en los mismos casos.
+table 'Error del modelo'
+	lineageTag: 16dbd780-13a3-5482-b3ff-7d6db56fcd8d
+
+	column 'Año evaluado'
+		dataType: int64
+		formatString: 0
+		lineageTag: dd850fa1-7828-529f-8b77-15bdb5e45e0e
+		summarizeBy: none
+		sourceColumn: Año evaluado
+
+		annotation SummarizationSetBy = User
+
+	column 'Años de anticipación'
+		dataType: int64
+		formatString: 0
+		lineageTag: f839db0f-baea-5753-acf0-067125ffa99b
+		summarizeBy: none
+		sourceColumn: Años de anticipación
+
+		annotation SummarizationSetBy = User
+
+	column 'Casos evaluados'
+		dataType: string
+		lineageTag: 8fdc9426-0bac-5107-85c9-a9d4f7c2716b
+		summarizeBy: none
+		sourceColumn: Casos evaluados
+		sortByColumn: 'Orden de casos'
+
+		annotation SummarizationSetBy = User
+
+	column 'Orden de casos'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 886b2932-4943-5e66-aa5c-e830e1ed7881
+		summarizeBy: none
+		sourceColumn: Orden de casos
+
+		annotation SummarizationSetBy = User
+
+	column 'Método'
+		dataType: string
+		lineageTag: 2134e006-3cd4-58c9-818c-904d85117341
+		summarizeBy: none
+		sourceColumn: Método
+		sortByColumn: 'Orden de método'
+
+		annotation SummarizationSetBy = User
+
+	column 'Orden de método'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: d70446b3-cf1f-5a81-a514-905aeb24c011
+		summarizeBy: none
+		sourceColumn: Orden de método
+
+		annotation SummarizationSetBy = User
+
+	column Casos
+		dataType: int64
+		isHidden
+		formatString: #,0
+		lineageTag: 2f835375-0ed1-5d3a-81c2-96fe562c33ba
+		summarizeBy: none
+		sourceColumn: Casos
+
+		annotation SummarizationSetBy = User
+
+	column 'Error medio'
+		dataType: double
+		isHidden
+		formatString: 0.00
+		lineageTag: 557706d9-3a0d-5366-9bcd-a30aa4868640
+		summarizeBy: none
+		sourceColumn: Error medio
+
+		annotation SummarizationSetBy = User
+
+	column 'Error cuadrático'
+		dataType: double
+		isHidden
+		formatString: 0.00
+		lineageTag: 6ea1bc33-ec08-5732-94ef-6a1c28fad3c8
+		summarizeBy: none
+		sourceColumn: Error cuadrático
+
+		annotation SummarizationSetBy = User
+
+	column R2
+		dataType: double
+		isHidden
+		formatString: 0.000
+		lineageTag: 37e2938a-17c0-5e04-8018-15b3abc719b9
+		summarizeBy: none
+		sourceColumn: R2
+
+		annotation SummarizationSetBy = User
+
+	partition 'Error del modelo' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/error_modelo.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

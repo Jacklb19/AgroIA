@@ -18,27 +18,6 @@ from load.db import get_engine
 logger = logging.getLogger(__name__)
 
 
-_DDL = """
-CREATE TABLE IF NOT EXISTS pred_clima_forecast (
-    id              SERIAL PRIMARY KEY,
-    id_municipio    CHAR(5) NOT NULL,
-    fecha           DATE    NOT NULL,
-    horizonte_meses SMALLINT NOT NULL,
-    precipitacion_mm   DOUBLE PRECISION,
-    temperatura_med_c  DOUBLE PRECISION,
-    metodo          VARCHAR(50) NOT NULL DEFAULT 'holt_winters',
-    fecha_calculo   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (id_municipio, fecha, horizonte_meses)
-);
-"""
-
-
-def _ensure_table(engine) -> None:
-    from sqlalchemy import text
-    with engine.begin() as conn:
-        conn.execute(text(_DDL))
-
-
 def _forecast_serie(serie: pd.Series, horizon: int) -> np.ndarray | None:
     """Holt-Winters aditivo, fallback a media móvil si falla."""
     try:
@@ -62,7 +41,6 @@ def _forecast_serie(serie: pd.Series, horizon: int) -> np.ndarray | None:
 def forecast_and_persist(engine=None, horizonte_meses: int = 6) -> dict:
     if engine is None:
         engine = get_engine()
-    _ensure_table(engine)
 
     df = pd.read_sql(
         """

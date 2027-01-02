@@ -8,7 +8,7 @@ Garantiza que cada fuente entre al pipeline con:
 - Coerción de tipos numéricos sin perder filas válidas
 - Deduplicación por clave natural (mantiene la más reciente)
 - Trazabilidad: columnas `_source_uri`, `_extracted_at`, `_row_hash`
-- Reporte JSON de calidad por fuente (input para `validate/audit_sources.py`)
+- Reporte JSON de calidad por fuente
 """
 from __future__ import annotations
 
@@ -16,12 +16,15 @@ import hashlib
 import json
 import logging
 import time
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
 import pandas as pd
 import requests
+
+from config.settings import SOCRATA_TOKEN
+from utils.descarga import bajar_json
 
 logger = logging.getLogger(__name__)
 
@@ -65,23 +68,30 @@ def paginate_socrata(
     extra_params: dict | None = None,
     page_size: int = 50_000,
     max_rows: int | None = None,
-    timeout: int = 60,
+    timeout: int = 180,
+    orden: str = ":id",
 ) -> list[dict]:
-    """Pagina Socrata con $limit / $offset hasta agotar resultados."""
+    """
+    Pagina Socrata con $limit / $offset hasta agotar resultados. Sin un orden fijo la API puede repetir u omitir filas
+    entre páginas; en una consulta con $group, `orden` debe ser una de las columnas agrupadas.
+    """
+    cabeceras = {"X-App-Token": SOCRATA_TOKEN} if SOCRATA_TOKEN else None
     rows: list[dict] = []
-    offset = 0
     while True:
-        params = {"$limit": page_size, "$offset": offset, **(extra_params or {})}
-        batch = fetch_json(url, params=params, timeout=timeout)
-        if not isinstance(batch, list) or not batch:
-            break
+        params = {"$order": orden, **(extra_params or {}), "$limit": page_size, "$offset": len(rows)}
+        batch = bajar_json(url, params=params, headers=cabeceras, espera=(20, timeout))
         rows.extend(batch)
         if max_rows and len(rows) >= max_rows:
             return rows[:max_rows]
         if len(batch) < page_size:
-            break
-        offset += page_size
-    return rows
+            return rows
+
+
+def ficha_socrata(conjunto: str) -> tuple[date, str]:
+    """Fecha en que la entidad actualizó por última vez las filas de un conjunto de datos.gov.co, y su licencia."""
+    ficha = bajar_json(f"https://www.datos.gov.co/api/views/{conjunto}.json")
+    licencia = ficha.get("license", {}).get("name") or "Datos abiertos de Colombia (sin licencia declarada)"
+    return datetime.fromtimestamp(ficha["rowsUpdatedAt"], timezone.utc).date(), licencia
 
 
 # ── Validación + limpieza ───────────────────────────────────────────────
@@ -154,7 +164,7 @@ def add_provenance(df: pd.DataFrame, source_uri: str) -> pd.DataFrame:
     """Agrega columnas de trazabilidad."""
     df = df.copy()
     df["_source_uri"]   = source_uri
-    df["_extracted_at"] = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    df["_extracted_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return df
 
 
@@ -186,7 +196,7 @@ def quality_report(df: pd.DataFrame, fuente: str, source_uri: str, key_cols: lis
         "columnas":            int(df.shape[1]),
         "completitud_pct":     completitud,
         "duplicados_por_clave": duplicados,
-        "extraido_at":         datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "extraido_at":         datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
 
@@ -197,44 +207,6 @@ def save_quality_report(report: dict, base_dir: Path) -> Path:
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     logger.info("Reporte de calidad: %s", out)
     return out
-
-
-def sincronizar_reportes(engine, base_dir: Path) -> int:
-    """
-    Sube a la tabla extraction_report los reportes JSON de data/quality_reports/, así /api/calidad
-    funciona también donde no hay disco compartido (Vercel). Devuelve cuántos reportes se sincronizaron.
-    """
-    from sqlalchemy import text
-
-    if not base_dir.is_dir():
-        return 0
-    n = 0
-    for ruta in sorted(base_dir.glob("*.json")):
-        try:
-            r = json.loads(ruta.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(r, dict) or "fuente" not in r or "completitud_pct" not in r:
-            continue     # otros JSON de la carpeta (p. ej. resultados del ANOVA)
-        with engine.begin() as conn:
-            conn.execute(
-                text("""
-                    INSERT INTO extraction_report (fuente, uri, filas, columnas, duplicados, completitud_pct, extraido_at, sincronizado_at)
-                    VALUES (:fuente, :uri, :filas, :columnas, :dup, CAST(:comp AS jsonb), CAST(:ext AS timestamptz), NOW())
-                    ON CONFLICT (fuente) DO UPDATE SET
-                        uri = EXCLUDED.uri, filas = EXCLUDED.filas, columnas = EXCLUDED.columnas,
-                        duplicados = EXCLUDED.duplicados, completitud_pct = EXCLUDED.completitud_pct,
-                        extraido_at = EXCLUDED.extraido_at, sincronizado_at = NOW()
-                """),
-                {
-                    "fuente": str(r["fuente"])[:100], "uri": r.get("uri"), "filas": r.get("filas"),
-                    "columnas": r.get("columnas"), "dup": r.get("duplicados_por_clave"),
-                    "comp": json.dumps(r["completitud_pct"]), "ext": r.get("extraido_at"),
-                },
-            )
-        n += 1
-    logger.info("Reportes de extracción sincronizados con la BD: %s", n)
-    return n
 
 
 # ── Pipeline estándar para un extractor ─────────────────────────────────

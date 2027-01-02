@@ -14,18 +14,6 @@ from load.db import get_engine
 logger = logging.getLogger(__name__)
 
 
-def _ensure_anomalia_columns(engine) -> bool:
-    from sqlalchemy import text
-    try:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE pred_rendimiento ADD COLUMN IF NOT EXISTS es_anomalia BOOLEAN DEFAULT FALSE"))
-            conn.execute(text("ALTER TABLE pred_rendimiento ADD COLUMN IF NOT EXISTS anomalia_score NUMERIC"))
-        return True
-    except Exception as e:
-        logger.warning("No se pudo asegurar columnas de anomalía: %s", e)
-        return False
-
-
 def detect_and_persist(engine=None) -> dict:
     """Calcula score de anomalía por (cultivo, año, municipio) y persiste."""
     if engine is None:
@@ -46,9 +34,6 @@ def detect_and_persist(engine=None) -> dict:
     if df.empty:
         logger.warning("No hay predicciones para evaluar anomalías.")
         return {"detectadas": 0, "total": 0}
-
-    if not _ensure_anomalia_columns(engine):
-        return {"detectadas": 0, "total": len(df)}
 
     from sklearn.ensemble import IsolationForest
 

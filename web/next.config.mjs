@@ -1,15 +1,11 @@
-const dev = process.env.NODE_ENV !== "production";
-
-/* Política de contenido: la app solo carga recursos propios (las fuentes las autoaloja next/font), salvo el informe de Power BI (iframe).
-   Next.js inyecta scripts en línea para hidratar, por eso 'unsafe-inline' en script-src (sin nonces); en desarrollo
-   además se permite 'unsafe-eval' que necesita el recargador en caliente. */
-const csp = [
+/* Orígenes que usan las páginas: solo los tableros de Power BI. Todo lo demás se bloquea.
+   Next incrusta scripts en cada página, por eso 'unsafe-inline'. */
+const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  "font-src 'self'",
+  "img-src 'self' data:",
   "frame-src https://app.powerbi.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -17,22 +13,37 @@ const csp = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-const cabeceras = [
-  { key: "Content-Security-Policy", value: csp },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-  ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+const CABECERAS = [
+  /* En desarrollo Next necesita eval y un WebSocket para recargar. */
+  ...(process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value: CSP }] : []),
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options",    value: "nosniff" },
+  { key: "X-Frame-Options",           value: "SAMEORIGIN" },
+  { key: "Referrer-Policy",           value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy",        value: "camera=(), geolocation=(), microphone=(self)" },   // dictado del asistente
 ];
+
+/* La base embebida solo viaja cuando se publica con una copia (docs/alpa/vercel.md); si no, pesaría para nada. */
+const PGLITE = "./node_modules/@electric-sql/pglite/dist/**";
+const EMBEBIDA = process.env.DB_COPIA
+  ? { outputFileTracingIncludes: { "/api/**": [process.env.DB_COPIA, PGLITE] } }
+  : { outputFileTracingExcludes: { "/**": [PGLITE] } };
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  reactStrictMode: true,
+  /* web/Dockerfile usa la salida autónoma; Vercel y "next start" no la necesitan. */
+  output: process.env.SALIDA_AUTONOMA ? "standalone" : undefined,
+  serverExternalPackages: ["@electric-sql/pglite"],
+  ...EMBEBIDA,
   async headers() {
-    return [{ source: "/:path*", headers: cabeceras }];
+    return [{ source: "/(.*)", headers: CABECERAS }];
+  },
+  async redirects() {
+    return [
+      { source: "/dashboards", destination: "/datos", permanent: true },
+      { source: "/impacto",    destination: "/",      permanent: true },
+    ];
   },
 };
-
 export default nextConfig;

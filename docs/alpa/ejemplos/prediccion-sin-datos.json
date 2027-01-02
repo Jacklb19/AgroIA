@@ -1,0 +1,25 @@
+{
+  "nota": "SINTÉTICO: cifras inventadas de load/semilla_prueba.sql. No es evidencia del concurso.",
+  "peticion": {
+    "id_municipio": "73275",
+    "id_cultivo": 1,
+    "anio": 2027
+  },
+  "estado": 200,
+  "respuesta": {
+    "fromDB": true,
+    "municipio": {
+      "id": "73275",
+      "nombre": "Flandes",
+      "departamento": "Tolima"
+    },
+    "cultivo": {
+      "id": 1,
+      "nombre": "Maíz",
+      "ciclo": "transitorio"
+    },
+    "anio": 2027,
+    "sin_datos": true,
+    "motivo": "No hay pronóstico para esta combinación y año."
+  }
+}

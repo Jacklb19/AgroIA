@@ -1,29 +1,40 @@
-"""El diccionario de datos se genera del esquema real y obliga a documentar cada tabla nueva."""
-import sys
+"""El diccionario de datos describe exactamente las tablas, columnas y vistas que existen en la base."""
+import re
 from pathlib import Path
 
-import pytest
 from sqlalchemy import text
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-import gen_data_dictionary as gdd  # noqa: E402
+DICCIONARIO = Path(__file__).parents[1] / "docs" / "diccionario_datos.md"
+CONTROL = {"schema_migrations", "schema_repetibles"}        # el diccionario remite a docs/alpa/base-de-datos.md
 
 
-@pytest.mark.db
-def test_todas_las_tablas_y_vistas_tienen_descripcion(engine_migrado):
-    md = gdd.generar(engine_migrado)          # lanza DiccionarioError si falta alguna
-    assert "### `fact_precio_diario`" in md and "### `v_precio_actual`" in md
-    assert "autoincremental" in md
+def _documentado() -> dict[str, set[str]]:
+    tablas = {}
+    for seccion in re.split(r"^### ", DICCIONARIO.read_text(encoding="utf-8"), flags=re.M)[1:]:
+        nombre = re.match(r"`(\w+)`", seccion)
+        if nombre:
+            columnas = re.search(r"^\| Columna \|.*\n\|[-| :]+\n((?:\|.*\n?)+)", seccion, flags=re.M)
+            tablas[nombre[1]] = {c for fila in columnas[1].splitlines() for c in re.findall(r"`(\w+)`", fila.split("|")[1])}
+    return tablas
 
 
-@pytest.mark.db
-def test_una_tabla_nueva_sin_descripcion_hace_fallar_la_generacion(engine_migrado):
-    with engine_migrado.begin() as conn:
-        conn.execute(text("CREATE TABLE fact_sin_documentar (a int)"))
-    with pytest.raises(gdd.DiccionarioError, match="fact_sin_documentar"):
-        gdd.generar(engine_migrado)
+def test_describe_todas_las_tablas_y_columnas(bd):
+    with bd.connect() as conn:
+        filas = conn.execute(text("""
+            SELECT c.table_name, c.column_name FROM information_schema.columns c
+            JOIN information_schema.tables t USING (table_schema, table_name)
+            WHERE table_schema = 'public' AND t.table_type = 'BASE TABLE'""")).all()
+    reales = {}
+    for tabla, columna in filas:
+        if tabla not in CONTROL:
+            reales.setdefault(tabla, set()).add(columna)
+    documentado = _documentado()
+    assert documentado.keys() == reales.keys()
+    assert documentado == reales
 
 
-@pytest.mark.db
-def test_la_generacion_es_determinista(engine_migrado):
-    assert gdd.generar(engine_migrado) == gdd.generar(engine_migrado)
+def test_describe_todas_las_vistas(bd):
+    with bd.connect() as conn:
+        reales = set(conn.execute(text("SELECT viewname FROM pg_views WHERE schemaname = 'public'")).scalars())
+    vistas = DICCIONARIO.read_text(encoding="utf-8").split("## Vistas SQL")[1]
+    assert set(re.findall(r"^\| `(v_\w+)`", vistas, flags=re.M)) == reales

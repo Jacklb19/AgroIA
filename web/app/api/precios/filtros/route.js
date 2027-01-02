@@ -1,47 +1,30 @@
-import pool from "@/lib/db";
-import { CACHE_5MIN, errorBD } from "@/lib/precios";
+import { CACHE_5_MIN, ruta } from "@/lib/api";
+import { consultarSiExiste } from "@/lib/db";
+import { titulo } from "@/lib/modelo";
+import { DIAS_ACTIVA, SIN_TILDES, ULTIMO_BOLETIN } from "@/lib/precios";
 
-export const dynamic = "force-dynamic";
+const SQL = `
+  WITH activos AS (
+    SELECT DISTINCT p.nombre, p.grupo, c.id_central, c.nombre_central, c.id_departamento, c.nombre_departamento
+    FROM fact_precio_diario f
+    JOIN dim_producto_precio p ON p.id_producto = f.id_producto
+    JOIN dim_central_abastos c ON c.id_central = f.id_central
+    WHERE f.fecha > ${ULTIMO_BOLETIN} - ${DIAS_ACTIVA}
+  )
+  SELECT
+    (SELECT json_agg(nombre ORDER BY ${SIN_TILDES("nombre")}) FROM (SELECT DISTINCT nombre FROM activos) x) AS productos,
+    (SELECT json_agg(grupo ORDER BY ${SIN_TILDES("grupo")}) FROM (SELECT DISTINCT grupo FROM activos WHERE grupo IS NOT NULL) x) AS grupos,
+    (SELECT json_agg(json_build_object('id', id_departamento, 'nombre', nombre_departamento) ORDER BY ${SIN_TILDES("nombre_departamento")})
+     FROM (SELECT DISTINCT id_departamento, nombre_departamento FROM activos WHERE id_departamento IS NOT NULL) x) AS departamentos,
+    (SELECT json_agg(json_build_object('id', id_central, 'nombre', nombre_central, 'departamento', id_departamento) ORDER BY ${SIN_TILDES("nombre_central")})
+     FROM (SELECT DISTINCT id_central, nombre_central, id_departamento FROM activos) x) AS mercados`;
 
-/* Opciones de los filtros: departamentos, mercados y productos con dato reciente. */
-export async function GET() {
-  try {
-    const { rows } = await pool.query(
-      `SELECT id_central, mercado, ciudad, id_departamento, departamento,
-              id_producto, producto, grupo
-       FROM v_precio_actual
-       WHERE dias_atraso <= 30`,
-    );
-
-    const departamentos = new Map();
-    const mercados = new Map();
-    const productos = new Map();
-    for (const r of rows) {
-      if (r.departamento && !departamentos.has(r.departamento)) {
-        departamentos.set(r.departamento, { id: r.id_departamento, nombre: r.departamento });
-      }
-      if (!mercados.has(r.id_central)) {
-        mercados.set(r.id_central, {
-          id: r.id_central, nombre: r.mercado, ciudad: r.ciudad,
-          departamento: r.departamento, id_departamento: r.id_departamento,
-        });
-      }
-      if (!productos.has(r.id_producto)) {
-        productos.set(r.id_producto, { id: r.id_producto, nombre: r.producto, grupo: r.grupo });
-      }
-    }
-    const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
-
-    return Response.json(
-      {
-        fromDB: true,
-        departamentos: [...departamentos.values()].sort(porNombre),
-        mercados: [...mercados.values()].sort(porNombre),
-        productos: [...productos.values()].sort(porNombre),
-      },
-      { headers: CACHE_5MIN },
-    );
-  } catch (err) {
-    return errorBD("precios/filtros", err);
-  }
-}
+/* Lo que se puede elegir en los filtros de precios: solo lo que tiene precios recientes. */
+export const GET = ruta("precios_filtros", async () => {
+  const [r = {}] = await consultarSiExiste(SQL);
+  return {
+    fromDB: true, productos: r.productos ?? [], grupos: r.grupos ?? [],
+    departamentos: (r.departamentos ?? []).map((d) => ({ id: d.id, nombre: titulo(d.nombre) })),
+    mercados: r.mercados ?? [],
+  };
+}, { cache: CACHE_5_MIN });

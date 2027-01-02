@@ -1,0 +1,50 @@
+/// Lluvia que registraron las estaciones automáticas del IDEAM.
+table 'Lluvia medida'
+	lineageTag: 7121a2bf-7a6a-5c1c-8254-d7f1e4745cd9
+
+	column 'Código'
+		dataType: string
+		isHidden
+		lineageTag: 80f38c5f-e6c0-5ad1-b925-2a063d9589aa
+		summarizeBy: none
+		sourceColumn: Código
+
+		annotation SummarizationSetBy = User
+
+	column 'Estación'
+		dataType: string
+		lineageTag: e563317f-771d-5cde-a32b-d699f101e4cf
+		summarizeBy: none
+		sourceColumn: Estación
+
+		annotation SummarizationSetBy = User
+
+	column Fecha
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: d821e2c7-bed9-5d79-bd3c-601731bf0bd6
+		summarizeBy: none
+		sourceColumn: Fecha
+
+		annotation SummarizationSetBy = User
+
+	column 'Lluvia medida'
+		dataType: double
+		isHidden
+		formatString: #,0.0
+		lineageTag: 01f4e36f-db1b-5975-b468-72e9e0a01d5f
+		summarizeBy: none
+		sourceColumn: Lluvia medida
+
+		annotation SummarizationSetBy = User
+
+	partition 'Lluvia medida' = m
+		mode: import
+		source =
+				let
+				    Origen = Parquet.Document ( Binary.Buffer ( Web.Contents ( Servidor, [RelativePath = "datos/lluvia_estaciones.parquet"] ) ) )
+				in
+				    Origen
+
+	annotation PBI_ResultType = Table

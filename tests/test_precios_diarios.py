@@ -1,222 +1,162 @@
-"""Tests sin red ni BD del flujo de precios diarios SIPSA (extract/clean/orquestación)."""
+"""Precios de cada día: lectura del boletín y del servicio web, y cuándo se descarga cada cosa. Sin red ni base de datos."""
 import io
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-from clean.clean_precios_diarios import (
-    COLUMNAS_SALIDA,
-    canon_grupo,
-    canon_mercado,
-    canon_producto,
-    canon_titulo,
-    normalizar_excel,
-    normalizar_soap,
-)
-from extract.extract_sipsa_diario import parse_boletin, token_fecha, url_boletin
-from extract.extract_sipsa_soap import iter_filas
+import run_prices
+from clean.clean_precios import limpiar_rango
+from clean.clean_precios_diarios import limpiar_boletin, limpiar_diarios
+from extract import extract_sipsa, extract_sipsa_diario
+from utils import alertas
+from utils.descarga import ErrorDescarga
+
+RESPUESTA = """<?xml version='1.0' encoding='UTF-8'?>
+<S:Envelope xmlns:S="http://www.w3.org/2003/05/soap-envelope"><S:Body><ns2:r xmlns:ns2="http://servicios.sipsa.co.gov.dane/">
+<return><artiNombre>Papa negra*</artiNombre><deptNombre>NARIÑO</deptNombre><enmaFecha>2026-09-17T00:00:00-05:00</enmaFecha>
+<fuenNombre>Cali, Santa Helena</fuenNombre><grupNombre>TUBERCULOS, RAICES Y PLATANOS</grupNombre><maximoKg>2400.4</maximoKg>
+<minimoKg>2200.4</minimoKg><muniId>76001</muniId><promedioKg>2200</promedioKg></return></ns2:r></S:Body></S:Envelope>"""
 
 
-# ── Canonicalización ─────────────────────────────────────────────────────
-def test_canon_producto_quita_asterisco_y_unifica_variantes():
-    assert canon_producto("Papa negra*") == ("Papa negra", "PAPA NEGRA")
-    assert canon_producto("Piña *")[1] == "PINA"
-    assert canon_producto("Papa  criolla")[0] == "Papa criolla"
-    # SOAP y Excel escriben distinto: deben coincidir en la llave
-    assert canon_producto("Fríjol verde*")[1] == canon_producto("Frijol Verde")[1]
-    assert canon_producto("Limón Común")[1] == canon_producto("Limón común")[1]
+def test_el_servicio_web_queda_con_los_nombres_de_los_precios_mensuales(tmp_path, monkeypatch):
+    ruta = tmp_path / "r.xml"
+    ruta.write_text(RESPUESTA, encoding="utf-8")
+    monkeypatch.setattr(extract_sipsa, "_descargar", lambda operacion, destino: ruta)
+    fila = limpiar_diarios(extract_sipsa.extract_precios_diarios()).iloc[0]
+    assert (fila["producto"], fila["mercado"], fila["grupo"], fila["id_municipio"]) \
+        == ("Papa negra", "Cali, Santa Elena", "Tubérculos, raíces y plátanos", "76001")
+    assert fila["fecha"] == pd.Timestamp("2026-09-17")
+    # Con decimales el mínimo queda por encima del promedio, que el DANE entrega redondeado.
+    assert (fila["precio_min"], fila["precio_max"], fila["precio_promedio"]) == (2200, 2400, 2200)
 
 
-def test_canon_mercado_alias_y_espacios():
-    assert canon_mercado("Bogotá, D.C., Corabastos") == "Bogotá, Corabastos"
-    assert canon_mercado("Cali, Santa Helena") == "Cali, Santa Elena"
-    assert canon_mercado("Ibagué, \nLa 21") == "Ibagué, La 21"        # celda de Excel con salto de línea
-    assert canon_mercado("Pasto, El Potrerillo") == "Pasto, El Potrerillo"
+def test_un_minimo_o_un_maximo_imposible_queda_vacio():
+    df = limpiar_rango(pd.DataFrame({"precio_min": [0, 1500, 900.0], "precio_max": [1200, 1000, 0], "precio_promedio": [1100, 1100, 1000]}))
+    assert df["precio_min"].fillna(-1).tolist() == [-1, -1, 900]
+    assert df["precio_max"].fillna(-1).tolist() == [1200, -1, -1]
+    assert df["precio_promedio"].tolist() == [1100, 1100, 1000]
 
 
-def test_canon_titulo_departamentos():
-    assert canon_titulo("NORTE DE SANTANDER") == "Norte de Santander"
-    assert canon_titulo("VALLE DEL CAUCA") == "Valle del Cauca"
-    assert canon_titulo("ATLÁNTICO") == "Atlántico"
-    assert canon_titulo("BOGOTÁ, D. C.") == canon_titulo("BOGOTÁ, D.C.") == "Bogotá D.C."
+def test_se_omiten_los_precios_imposibles_y_los_repetidos():
+    df = pd.DataFrame({"producto": ["Yuca*", "Yuca", "Lulo", "Coco", "Mora"], "mercado": "Cali, Cavasa", "fecha": pd.Timestamp("2026-09-17"),
+                       "grupo": "FRUTAS", "id_municipio": "76001", "precio_min": 1.0, "precio_max": 9e6,
+                       "precio_promedio": [1000, 1200, 0, 9e6, None]})
+    assert limpiar_diarios(df)[["producto", "precio_promedio"]].values.tolist() == [["Yuca", 1200]]
 
 
-def test_canon_grupo():
-    assert canon_grupo("TUBERCULOS, RAICES Y PLATANOS") == "Tubérculos, raíces y plátanos"
-    assert canon_grupo("FRUTAS") == "Frutas"
-    assert canon_grupo(None) is None
+# ── Boletín en Excel ────────────────────────────────────────────────────
+def _boletin(titulo="Viernes 18 de septiembre de 2026") -> bytes:
+    filas = [[None], [titulo], ["Precio $/Kg", "Barranquilla", None, "Bogotá, \nCorabastos", None, "Pasto, El Potrerillo", None],
+             [None, "Precio", "Var %", "Precio", "Var %", "Precio", "Var %"], ["Verduras y hortalizas"],
+             ["Ahuyama*", "n.d.", "n.d.", 2275, 0.03, 1350, 0], ["Papa criolla", 4000, 0.01, 3500, -0.02, "n.d.", "n.d."],
+             ["*Variedad predominante en el mercado"]]
+    archivo = io.BytesIO()
+    pd.DataFrame(filas).to_excel(archivo, header=False, index=False)
+    return archivo.getvalue()
 
 
-# ── URL del boletín ──────────────────────────────────────────────────────
-def test_token_y_url_boletin():
-    assert token_fecha(date(2026, 9, 18)) == "18sep2026"
-    assert token_fecha(date(2026, 1, 5)) == "05ene2026"     # día con dos dígitos
-    assert url_boletin(date(2026, 9, 18)).endswith("/anex-SIPSADiario-18sep2026.xlsx")
+def test_boletin_diario():
+    df = extract_sipsa_diario.leer_boletin(_boletin())
+    assert (df["fecha"] == pd.Timestamp("2026-09-18")).all() and len(df) == 4        # ni "n.d.", ni grupos, ni notas
+    limpio = limpiar_boletin(df)
+    # Barranquilla es el promedio de sus dos mercados, no un mercado.
+    assert sorted(limpio[["producto", "mercado", "precio_promedio"]].values.tolist()) == [
+        ["Ahuyama", "Bogotá, D.C., Corabastos", 2275], ["Ahuyama", "Pasto, El Potrerillo", 1350], ["Papa criolla", "Bogotá, D.C., Corabastos", 3500]]
+    assert limpio[["precio_min", "precio_max"]].isna().all(axis=None)
+    with pytest.raises(ErrorDescarga, match="fecha"):
+        extract_sipsa_diario.leer_boletin(_boletin("Boletín"))
 
 
-# ── SOAP: parseo en streaming ────────────────────────────────────────────
-_SOAP_XML = """<?xml version='1.0' encoding='UTF-8'?>
-<S:Envelope xmlns:S="http://www.w3.org/2003/05/soap-envelope"><S:Body>
-<ns2:promediosSipsaParcialResponse xmlns:ns2="http://servicios.sipsa.co.gov.dane/">
-<return><artiNombre>Papa criolla</artiNombre><deptNombre>NARIÑO</deptNombre><enmaFecha>2026-09-17T00:00:00-05:00</enmaFecha><fuenNombre>Pasto, El Potrerillo</fuenNombre><grupNombre>TUBERCULOS, RAICES Y PLATANOS</grupNombre><maximoKg>2400</maximoKg><minimoKg>2000</minimoKg><muniId>52001</muniId><muniNombre>PASTO</muniNombre><promedioKg>2200</promedioKg></return>
-<return><artiNombre>Papa criolla</artiNombre><deptNombre>NARIÑO</deptNombre><enmaFecha>2020-02-01T00:00:00-05:00</enmaFecha><fuenNombre>Pasto, El Potrerillo</fuenNombre><grupNombre>TUBERCULOS, RAICES Y PLATANOS</grupNombre><maximoKg>900</maximoKg><minimoKg>800</minimoKg><muniId>52001</muniId><muniNombre>PASTO</muniNombre><promedioKg>850</promedioKg></return>
-</ns2:promediosSipsaParcialResponse></S:Body></S:Envelope>"""
+def test_busca_el_ultimo_boletin_publicado(monkeypatch):
+    assert extract_sipsa_diario.url_boletin(date(2026, 1, 5)).endswith("/anex-SIPSADiario-05ene2026.xlsx")
+    pedidos = []
+
+    def pedir(url, **_):
+        pedidos.append(url[-14:-5])
+        if "18sep" in url:
+            return SimpleNamespace(headers={"Content-Length": "340000", "Last-Modified": "Fri, 18 Sep 2026 16:50:00 GMT"})
+        raise ErrorDescarga("no está", 404)
+
+    monkeypatch.setattr(extract_sipsa_diario, "pedir", pedir)
+    boletin = extract_sipsa_diario.buscar_boletin(date(2026, 9, 22))
+    assert pedidos == ["22sep2026", "21sep2026", "18sep2026"]        # sin el fin de semana
+    assert boletin.fecha == date(2026, 9, 18) and boletin.publicado == datetime(2026, 9, 18, 16, 50, tzinfo=timezone.utc)
+
+    # Que el DANE no responda no es lo mismo que no haber publicado.
+    monkeypatch.setattr(extract_sipsa_diario, "pedir", lambda url, **_: (_ for _ in ()).throw(ErrorDescarga("caído", 503)))
+    with pytest.raises(ErrorDescarga, match="caído"):
+        extract_sipsa_diario.buscar_boletin(date(2026, 9, 22))
 
 
-def test_iter_filas_lee_y_filtra_por_fecha(tmp_path):
-    ruta = tmp_path / "resp.xml"
-    ruta.write_text(_SOAP_XML, encoding="utf-8")
-
-    todas = list(iter_filas(ruta))
-    assert len(todas) == 2
-    assert todas[0]["fuenNombre"] == "Pasto, El Potrerillo" and todas[0]["promedioKg"] == "2200"
-
-    recientes = list(iter_filas(ruta, desde=date(2026, 9, 1)))
-    assert [f["enmaFecha"][:10] for f in recientes] == ["2026-09-17"]
+# ── Qué se descarga y cuándo ────────────────────────────────────────────
+AHORA = datetime(2026, 9, 18, 18, 0, tzinfo=timezone.utc)
 
 
-def _fila(**kw):
-    base = {
-        "artiNombre": "Papa negra*", "grupNombre": "TUBERCULOS, RAICES Y PLATANOS",
-        "deptNombre": "NARIÑO", "muniId": "52001", "muniNombre": "PASTO",
-        "fuenNombre": "Pasto, El Potrerillo", "enmaFecha": "2026-09-17T00:00:00-05:00",
-        "minimoKg": "1000", "maximoKg": "1200", "promedioKg": "1100",
-    }
-    base.update(kw)
-    return base
+@pytest.mark.parametrize(("ultima", "dias_de_la_revision", "esperado"), [
+    (None, None, [None]),                                      # base sin precios: todo el historial
+    (date(2026, 9, 18), 1, []),                                # al día
+    (date(2026, 9, 17), 1, [date(2026, 9, 10)]),               # falta el último: se cargan los días recientes
+    (date(2026, 9, 18), 7, [None]),                            # una vez por semana, todo
+])
+def test_cuando_se_descarga_el_servicio_web(monkeypatch, ultima, dias_de_la_revision, esperado):
+    descargas = []
+    revision = None if dias_de_la_revision is None else SimpleNamespace(finished_at=AHORA - timedelta(days=dias_de_la_revision))
+    monkeypatch.setattr(run_prices, "ultima_fecha", lambda engine, fuente: ultima)
+    monkeypatch.setattr(run_prices, "ultima_correcta", lambda *_: revision)
+    monkeypatch.setattr(run_prices, "cargar_servicio_web", lambda engine, desde=None: descargas.append(desde))
+    run_prices.actualizar_servicio_web(None, date(2026, 9, 18), AHORA)
+    assert descargas == esperado
 
 
-def test_normalizar_soap_valida_y_normaliza():
-    df = normalizar_soap(pd.DataFrame([_fila()]))
-    assert list(df.columns) == COLUMNAS_SALIDA
-    r = df.iloc[0]
-    assert (r.producto, r.producto_norm) == ("Papa negra", "PAPA NEGRA")
-    assert r.departamento == "Nariño" and r.ciudad == "Pasto"
-    assert r.id_municipio == "52001" and r.id_departamento == "52"
-    assert r.grupo == "Tubérculos, raíces y plátanos" and r.fuente == "soap"
-    assert r.precio_prom_kg == 1100
+def test_un_paso_que_falla_no_detiene_a_los_demas_y_un_atraso_se_avisa(monkeypatch):
+    hechos = []
+
+    def caido(*_):
+        raise ErrorDescarga("El DANE no responde")
+
+    monkeypatch.setattr(run_prices, "cargar_boletin", caido)
+    monkeypatch.setattr(run_prices, "actualizar_servicio_web", lambda engine, esperado, ahora: hechos.append(esperado))
+    monkeypatch.setattr(run_prices, "actualizar_catalogo", lambda engine: hechos.append("catálogo"))
+    monkeypatch.setattr(run_prices, "pendiente", lambda *_: True)
+    monkeypatch.setattr(run_prices, "pronosticar", lambda engine: hechos.append("pronóstico"))
+    monkeypatch.setattr(run_prices, "informar", lambda engine: hechos.append("informe"))
+    monkeypatch.setattr(run_prices, "ultima_fecha", lambda engine: date(2026, 9, 10))
+    problemas = run_prices.actualizar(None, AHORA)
+    assert hechos == [date(2026, 9, 18), "catálogo", "pronóstico", "informe"]
+    assert len(problemas) == 2 and "no responde" in problemas[0] and "hace 6 días hábiles" in problemas[1]
 
 
-def test_normalizar_soap_descarta_invalidos_y_limpia_min_max():
-    filas = pd.DataFrame([
-        _fila(promedioKg="0"),                                   # precio 0 -> se descarta
-        _fila(artiNombre="Zanahoria", promedioKg="abc"),         # no numérico -> se descarta
-        _fila(artiNombre="Yuca*", promedioKg="9999999"),         # fuera de rango -> se descarta
-        _fila(artiNombre="Tomate*", minimoKg="1500", maximoKg="1000", promedioKg="1100"),  # min/max incoherentes
-        _fila(artiNombre="Lulo", muniId="5"),                    # municipio inválido -> queda sin código
-    ])
-    df = normalizar_soap(filas).set_index("producto")
-    assert set(df.index) == {"Tomate", "Lulo"}
-    assert pd.isna(df.loc["Tomate", "precio_min_kg"]) and pd.isna(df.loc["Tomate", "precio_max_kg"])
-    assert df.loc["Tomate", "precio_prom_kg"] == 1100          # el promedio se conserva
-    assert pd.isna(df.loc["Lulo", "id_municipio"])
+def test_termina_con_error_y_avisa_si_algo_fallo(monkeypatch):
+    avisos = []
+    monkeypatch.setattr(run_prices, "get_engine", lambda: None)
+    monkeypatch.setattr(run_prices, "init_schema", lambda engine: None)
+    monkeypatch.setattr(run_prices, "enviar_alerta", lambda titulo, detalle: avisos.append(detalle))
+    monkeypatch.setattr(run_prices, "actualizar", lambda engine, ahora: [])
+    assert run_prices.main([]) == 0 and avisos == []
+    monkeypatch.setattr(run_prices, "actualizar", lambda engine, ahora: ["boletín: caído"])
+    assert run_prices.main([]) == 1 and avisos == ["boletín: caído"]
 
 
-def test_normalizar_soap_fusiona_alias_de_mercado():
-    filas = pd.DataFrame([
-        _fila(fuenNombre="Cali, Santa Elena", minimoKg="900", maximoKg="1100", promedioKg="1000"),
-        _fila(fuenNombre="Cali, Santa Helena", minimoKg="1000", maximoKg="1300", promedioKg="1200"),
-    ])
-    df = normalizar_soap(filas)
-    assert len(df) == 1
-    r = df.iloc[0]
-    assert r.mercado == "Cali, Santa Elena"
-    assert r.precio_prom_kg == 1100 and r.precio_min_kg == 900 and r.precio_max_kg == 1300
+def test_cargar_el_historial_tambien_pone_al_dia_el_catalogo(monkeypatch):
+    hechos = []
+    monkeypatch.setattr(run_prices, "get_engine", lambda: None)
+    monkeypatch.setattr(run_prices, "init_schema", lambda engine: None)
+    monkeypatch.setattr(run_prices, "cargar_servicio_web", lambda engine: hechos.append("precios"))
+    monkeypatch.setattr(run_prices, "actualizar_catalogo", lambda engine: hechos.append("catálogo"))
+    assert run_prices.main(["--mode", "historial"]) == run_prices.main(["--mode", "catalogo"]) == 0
+    assert hechos == ["precios", "catálogo", "catálogo"]
 
 
-# ── Excel diario ─────────────────────────────────────────────────────────
-def _excel_bytes() -> bytes:
-    openpyxl = pytest.importorskip("openpyxl")
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.append([None])
-    ws.append(["Viernes 18 de septiembre de 2026"])
-    ws.append(["Precio $/Kg", "Barranquilla", None, "Bogotá, Corabastos", None, "Ibagué, \nLa 21", None])
-    ws.append([None, "Precio", "Var %", "Precio", "Var %", "Precio", "Var %"])
-    ws.append(["Verduras y hortalizas"])                                   # fila de categoría
-    ws.append(["Ahuyama", "n.d.", "n.d.", 2275, 0.03, 1350, 0])
-    ws.append(["Papa  criolla", 4000, 0.01, 3500, -0.02, "n.d.", "n.d."])
-    ws.append(["*Variedad predominante en el mercado"])                    # nota
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue()
+def test_el_aviso_es_opcional_y_no_publica_la_direccion_del_webhook(monkeypatch, caplog):
+    monkeypatch.setattr(alertas, "ALERT_WEBHOOK_URL", None)
+    assert alertas.enviar_alerta("t", "d") is False
 
+    def rechazar(url, **_):
+        raise alertas.requests.ConnectionError(f"sin red: {url}")
 
-def test_parse_boletin_formato_largo():
-    df = parse_boletin(_excel_bytes())
-    assert set(df.columns) == {"fecha", "mercado", "producto", "precio_prom_kg"}
-    assert (df["fecha"] == pd.Timestamp("2026-09-18")).all()
-    # 'n.d.' no genera fila; categorías y notas tampoco
-    assert len(df) == 4
-    ahuyama = df[df.producto == "Ahuyama"].set_index("mercado").precio_prom_kg
-    assert ahuyama["Bogotá, Corabastos"] == 2275 and "Barranquilla" not in ahuyama.index
-
-
-def test_normalizar_excel_omite_ciudades_agregadas_y_marca_fuente():
-    df = normalizar_excel(parse_boletin(_excel_bytes()))
-    assert "Barranquilla" not in set(df.mercado)                 # es promedio de sus mercados, no un mercado
-    assert set(df.mercado) == {"Bogotá, Corabastos", "Ibagué, La 21"}
-    assert set(df.fuente) == {"excel"}
-    assert df[df.producto_norm == "PAPA CRIOLLA"].precio_prom_kg.tolist() == [3500]
-    assert df.precio_min_kg.isna().all()                        # el Excel no trae mín/máx
-
-
-# ── Orquestación: cuándo consultar el SOAP ──────────────────────────────
-class _Motor:
-    """Los pasos reciben `engine` pero los accesos a BD se sustituyen con monkeypatch."""
-
-
-@pytest.fixture
-def orquestador(monkeypatch):
-    import load.load_precios as lp
-    import run_prices as rp
-
-    estado = {"max_soap": date(2026, 9, 17), "full": None, "ultimo": None, "llamadas": []}
-    monkeypatch.setattr(lp, "fecha_max_precios", lambda engine, fuente=None: estado["max_soap"])
-
-    def _ultimo_run(engine, fuente, status=None, source_ref=None):
-        return estado["full"] if source_ref == "full" else estado["ultimo"]
-
-    monkeypatch.setattr(lp, "ultimo_run", _ultimo_run)
-    monkeypatch.setattr(rp, "run_soap", lambda engine, desde: estado["llamadas"].append(desde) or {"status": "ok"})
-    return rp, estado
-
-
-AHORA = datetime(2026, 9, 19, 15, 0, tzinfo=timezone.utc)
-
-
-def test_soap_sin_backfill_se_omite(orquestador):
-    rp, estado = orquestador
-    estado["max_soap"] = None
-    assert rp.run_soap_si_corresponde(_Motor(), date(2026, 9, 18), AHORA)["motivo"] == "sin_backfill"
-    assert estado["llamadas"] == []
-
-
-def test_soap_reconciliacion_semanal(orquestador):
-    rp, estado = orquestador
-    estado["full"] = {"finished_at": AHORA - timedelta(days=8)}
-    rp.run_soap_si_corresponde(_Motor(), date(2026, 9, 17), AHORA)
-    assert estado["llamadas"] == [None]                         # None = historial completo
-
-
-def test_soap_atrasado_carga_incremental_una_vez_cada_2_horas(orquestador):
-    rp, estado = orquestador
-    estado["full"] = {"finished_at": AHORA - timedelta(days=1)}
-
-    estado["ultimo"] = {"started_at": AHORA - timedelta(hours=3)}
-    rp.run_soap_si_corresponde(_Motor(), date(2026, 9, 18), AHORA)
-    assert estado["llamadas"] == [date(2026, 9, 17) - timedelta(days=rp.SOAP_VENTANA_DIAS)]
-
-    estado["llamadas"].clear()
-    estado["ultimo"] = {"started_at": AHORA - timedelta(minutes=30)}
-    assert rp.run_soap_si_corresponde(_Motor(), date(2026, 9, 18), AHORA)["status"] == "espera"
-    assert estado["llamadas"] == []
-
-
-def test_soap_al_dia_no_descarga(orquestador):
-    rp, estado = orquestador
-    estado["full"] = {"finished_at": AHORA - timedelta(days=1)}
-    estado["max_soap"] = date(2026, 9, 18)
-    assert rp.run_soap_si_corresponde(_Motor(), date(2026, 9, 18), AHORA)["status"] == "al_dia"
-    assert estado["llamadas"] == []
+    monkeypatch.setattr(alertas, "ALERT_WEBHOOK_URL", "https://avisos.example/secreto")
+    monkeypatch.setattr(alertas.requests, "post", rechazar)
+    assert alertas.enviar_alerta("t", "d") is False
+    assert "ConnectionError" in caplog.text and "secreto" not in caplog.text

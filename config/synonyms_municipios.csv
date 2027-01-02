@@ -1,10 +1,76 @@
-sinonimo,divipola
-Santa Fe de Bogota,11001
-Bogota D.C.,11001
-Bogota DC,11001
-Cartagena,13001
-San Jose de Cucuta,54001
-Cucuta,54001
-Santiago de Cali,76001
-Ibague,73001
-El Espinal,73268
+sinonimo,departamento,divipola
+bogota,,11001
+bogota dc,,11001
+bogota d.c.,,11001
+distrito capital,,11001
+medellin,,05001
+cali,,76001
+cartagena,,13001
+cartagena de indias,,13001
+cucuta,,54001
+san jose de cucuta,,54001
+santa marta,,47001
+san andres,,88001
+san andres isla,,88001
+providencia,,88564
+quibdo,,27001
+buenaventura,,76109
+barranquilla,,08001
+pereira,,66001
+bucaramanga,,68001
+ibague,,73001
+monteria,,23001
+pasto,,52001
+popayan,,19001
+sincelejo,,70001
+tunja,,15001
+valledupar,,20001
+neiva,,41001
+villavicencio,,50001
+armenia,,63001
+manizales,,17001
+florencia,,18001
+yopal,,85001
+mocoa,,86001
+rioacha,,44001
+riohacha,,44001
+arauca,,81001
+mitu,,97001
+puerto carreno,,99001
+inirida,,94001
+san jose del guaviare,,95001
+leticia,,91001
+santander,amazonas,91669
+carmen de viboral,antioquia,05148
+don matias,antioquia,05237
+san andres,antioquia,05647
+san pedro,antioquia,05664
+san vicente,antioquia,05674
+santuario,antioquia,05697
+mompos,bolivar,13468
+rioviejo,bolivar,13600
+guican,boyaca,15332
+pisva,boyaca,15550
+villa de leiva,boyaca,15407
+montanita,caqueta,18410
+lopez,cauca,19418
+piendamo,cauca,19548
+sotara,cauca,19760
+becerrill,cesar,20045
+el carmen,choco,27245
+san antonio de tequendama,cundinamarca,25645
+ubate,cundinamarca,25843
+barranco mina,guainia,94343
+mapiripana,guainia,94343
+hato nuevo,la guajira,44378
+pivijai,magdalena,47551
+cuaspud,narino,52224
+el tablon,narino,52258
+santa cruz,narino,52699
+tumaco,narino,52835
+el carmen,santander,68235
+since,sucre,70742
+tolu,sucre,70820
+tolu viejo,sucre,70823
+mariquita,tolima,73443
+buga,valle del cauca,76111

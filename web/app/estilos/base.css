@@ -1,0 +1,88 @@
+/* Reglas de toda la página: letra, enlaces, estructura, foco y movimiento. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { --tapado: calc(var(--barra) + var(--espacio-4)); scroll-padding-top: var(--tapado); -webkit-text-size-adjust: 100%; }
+/* Sin desplazamiento suave en ninguna página: si se pulsa «atrás» mientras uno sigue en marcha, Chrome descarta el lugar
+   donde estaba la lista y la deja al comienzo. */
+body {
+  margin: 0; color: var(--tinta);
+  font-family: var(--letra); font-size: var(--letra-texto); font-weight: var(--peso-normal); line-height: var(--renglon-texto);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+/* El fondo de toda la página: una malla de degradados con grano, quieta mientras el contenido pasa por encima. */
+html { background: var(--fondo); }
+body::before { content: ""; position: fixed; inset: 0; z-index: var(--capa-fondo); background: var(--grano), var(--malla-dia); pointer-events: none; }
+h1, h2, h3, h4 { margin: 0; font: inherit; font-weight: var(--peso-fuerte); line-height: var(--renglon-corto); letter-spacing: var(--tramo-subtitulo); text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+strong, b, th, dt { font-weight: var(--peso-fuerte); }
+small { font-size: inherit; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+img { max-width: 100%; }
+code { padding: 0 var(--espacio-1); border-radius: var(--redondeo-1); background: var(--pista); font: inherit; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+
+/* Estructura */
+.app { min-height: 100svh; display: flex; flex-direction: column; }
+.main { flex: 1; overflow-x: clip; }
+.main:focus { outline: none !important; box-shadow: none !important; }
+.container { max-width: var(--pagina); margin: 0 auto; padding: 0 var(--margen); }
+.section { padding: var(--espacio-9) 0; }
+.section.page-top { padding-top: 0; }
+.section-gray { background: linear-gradient(transparent, color-mix(in srgb, var(--rocio) 40%, transparent) 22% 78%, transparent); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espacio-6); }
+.spaced { margin-top: var(--espacio-6); }
+
+/* Color del texto */
+.muted { color: var(--tinta-suave); }
+.pos { color: var(--bien); }
+.neg { color: var(--riesgo); }
+.junto { white-space: nowrap; }
+.icono { flex-shrink: 0; }
+.icono-tono { fill: var(--tono-icono, currentColor); opacity: 0.24; }
+
+/* Accesibilidad */
+.solo-lector { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip-link {
+  position: absolute; top: -80px; left: var(--espacio-4); z-index: var(--capa-salto);
+  padding: var(--espacio-3) var(--espacio-4); border-radius: var(--redondeo-2);
+  background: var(--aviso); color: var(--claro); font-weight: var(--peso-fuerte); transition: top var(--tiempo-1);
+}
+.skip-link:focus { top: var(--espacio-3); }
+:is(a, button, summary, video, [tabindex]):focus-visible { outline: 3px solid var(--foco, var(--atencion)); outline-offset: 2px; box-shadow: 0 0 0 2px var(--foco-borde, var(--tarjeta)) !important; }
+:is(.nav, .nav-mobile, .portada, .cabeza, .vuelo, .pasos, .cierre, .pie, .noche, .con-texto) { --foco: var(--naranja-claro); --foco-borde: var(--campo-hondo); }
+.notice-bar { --foco: var(--atencion); --foco-borde: var(--tarjeta); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  :is(a, button):is(:hover, :active), :is(a, button):hover .arrow { transform: none !important; }
+}
+
+/* Movimiento */
+/* Mientras llega la respuesta a un filtro, la lista de antes sigue a la vista. Solo se atenúa si tarda, para que no parpadee. */
+[aria-busy=true] { opacity: 0.55; transition: opacity var(--tiempo-1) var(--tiempo-1) !important; }
+/* Al cambiar de página la franja verde está desde el principio; lo que entra es lo escrito en ella y lo que sigue. */
+:is(.fade-in, .pagina.entra .cabeza > *, .pagina.entra .cabeza ~ *) { animation: entra var(--tiempo-2) var(--curva) backwards; }
+.pagina { min-height: calc(100svh - var(--barra)); }      /* mientras llegan los datos, el pie no sube */
+:where(.result-card:not(:has(.result-filled)), .chat-main, .model-grid .table-scroll) { box-shadow: var(--sombra-1); }
+/* Las tarjetas suben un poco al pasar el cursor. La franja de abajo también cuenta como tarjeta: si no, al subir dejaría de
+   estar bajo el cursor y temblaría. */
+:where(.card, .ficha, .prior-fila, .form-card, .result-filled, .metric-tile, .limit-item, .chat-sidebar-card, .future-card, .transp-card, .dev-details, .muestrario li) { position: relative; box-shadow: var(--sombra-1); transition: translate var(--tiempo-2) var(--curva), box-shadow var(--tiempo-2) var(--curva); }
+@media (hover: hover) {
+  :where(.card, .ficha, .prior-fila, .form-card, .result-filled, .metric-tile, .limit-item, .chat-sidebar-card, .future-card, .transp-card, .dev-details, .muestrario li):hover { translate: 0 var(--alza); box-shadow: var(--sombra-2); }
+  :where(.card, .ficha, .prior-fila, .form-card, .result-filled, .metric-tile, .limit-item, .chat-sidebar-card, .future-card, .transp-card, .dev-details, .muestrario li):hover::after { content: ""; position: absolute; inset: 100% 0 auto; height: calc(-1 * var(--alza)); }
+}
+@keyframes deriva { to { transform: translate3d(-4%, 3%, 0) scale(1.08); } }
+@keyframes cae    { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes entra  { from { opacity: 0; transform: translateY(8px); } }
+@keyframes descubre { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes aguarda { from { visibility: hidden; } }
+@keyframes cede   { to { visibility: hidden; } }
+@keyframes blink  { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); } 40% { opacity: 1; transform: scale(1); } }
+@keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes spin   { to { transform: rotate(360deg); } }
+
+@media (max-width: 900px) {
+  .grid-3 { grid-template-columns: minmax(0, 1fr); }
+}
