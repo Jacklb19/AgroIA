@@ -79,6 +79,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   if (visible) ultima.current = visible;
   const elegida = visible ?? (texto && ultima.current?.value === actual ? ultima.current : null);
   const buscador = Boolean(consulta) || lista.length >= CON_BUSCADOR;
+  const cambiar = (v) => { if (v !== actual) onCambio(v); };       // tocar la opción que ya estaba elegida no cambia nada
   const abrir = (si) => { if (si) setLado(ladoPara(boton.current, lista.length, buscador)); setAbierta(si); };
   const escondida = { opacity: 0, y: lado === "top" ? 10 : -10, scale: 0.97 };
   /* Base UI deja la lista en la página después de abrirla por primera vez: desde ahí solo se muestra y se esconde. */
@@ -98,7 +99,7 @@ export default function Selector({ id, etiqueta, todos, guia = todos, valor, opc
   const grupos = [...new Set(quedan.map((o) => o.grupo ?? ""))].map((g) => [g, quedan.filter((o) => (o.grupo ?? "") === g)]);
 
   const cuerpo = (
-    <Select.Root items={lista} value={elegida?.value ?? (todos ? "" : null)} onValueChange={(v) => onCambio(v ?? "")} open={abierta} onOpenChange={abrir} onItemHighlighted={(v) => { setResaltada(v); if (v) onAsomar?.(v); }} modal={false} {...resto}>
+    <Select.Root items={lista} value={elegida?.value ?? (todos ? "" : null)} onValueChange={(v) => cambiar(v ?? "")} open={abierta} onOpenChange={abrir} onItemHighlighted={(v) => { setResaltada(v); if (v) onAsomar?.(v); }} modal={false} {...resto}>
       <div className={`selector ${clase}`}>
         <Select.Label className={oculta ? "solo-lector" : "selector-etiqueta"}>{etiqueta}</Select.Label>
         <Select.Trigger ref={boton} id={id} className="selector-boton">

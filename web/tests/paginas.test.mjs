@@ -2122,7 +2122,85 @@ test("en el teléfono, de un pronóstico se pasa a otro cultivo sin volver al fo
   await elegir(q, "#f-cultivo", "Maíz");
   await conDireccion(q, "/prediccion?municipio=73268&cultivo=1&anio=2026");
   assert.deepEqual([await texto(q, ".result-aviso"), await q.evaluar(() => document.querySelectorAll("[data-vieja]").length)], [null, 0]);
+  /* Y lo que ya se consultó deja de ser un cambio pendiente: «Predicción», en el menú, lleva al formulario sin resultado al primer clic. */
+  await elegir(q, "#f-cultivo", otro.nombre);
+  await pulsar(q, "form button[type=submit]");
+  assert.equal(await texto(q, ".result-head h2"), otro.nombre);
+  await pulsar(q, "header a", "Predicción");
+  await conDireccion(q, "/prediccion");
+  assert.equal(await q.evaluar(() => document.querySelectorAll(".hoja").length), 0);
   await q.cerrar();
+});
+
+test("cambiar de idea a mitad de una consulta no desordena la página", { skip: omitir }, async () => {
+  const cultivos = await fetch(`${web.datos.url}/api/cultivos?muni=73268`).then((r) => r.json()), idDe = (nombre) => String(cultivos.find((c) => c.nombre === nombre).id);
+  const direccion = (nombre) => `/prediccion?municipio=73268&cultivo=${idDe(nombre)}&anio=2026`;
+  const p = await abrir("datos", direccion("Maíz"), { ancho: 390, alto: 844 });
+  /* La red, a mano: qué cultivos se piden, cuál falla y si las respuestas se quedan en camino hasta soltarlas. */
+  await p.evaluar(() => {
+    const original = window.fetch;
+    window.red = { pedidas: [], falla: null, enCamino: null };
+    window.fetch = async (url, opciones, ...resto) => {
+      if (url !== "/api/prediccion") return original(url, opciones, ...resto);
+      const { id_cultivo } = JSON.parse(opciones.body);
+      window.red.pedidas.push(id_cultivo);
+      if (window.red.enCamino) await new Promise((llega) => window.red.enCamino.push(llega));
+      if (id_cultivo === window.red.falla) throw new TypeError("sin red");
+      return original(url, opciones, ...resto);
+    };
+  });
+  const red = (cambios) => p.evaluar((c) => { Object.assign(window.red, c); }, cambios);
+  const soltar = async () => { await p.evaluar(() => { const esperan = window.red.enCamino; window.red.enCamino = null; esperan.forEach((llega) => llega()); }); await p.reposo(); };
+  /* Dónde queda la página cuando deja de moverse. */
+  const lugar = () => p.evaluar(async () => {
+    for (let antes = -1; antes !== scrollY;) { antes = scrollY; await new Promise((r) => setTimeout(r, 150)); }
+    return scrollY;
+  });
+  const quedaEn = async (nombre, mensaje) => {
+    await conDireccion(p, direccion(nombre));
+    assert.deepEqual([await elegida(p, "#f-cultivo"), await texto(p, ".result-head h2"), await p.evaluar(() => document.querySelectorAll("[data-vieja]").length)], [nombre, nombre, 0], mensaje);
+  };
+
+  /* Tocar lo que ya estaba elegido no es un cambio. Elegir otro y volver tampoco pide nada ni mueve la página, que en el teléfono baja al
+     llegar un resultado. */
+  const entradas = await p.evaluar(() => history.length);
+  await elegir(p, "#f-cultivo", "Maíz");
+  assert.deepEqual([await p.evaluar(() => history.length), await texto(p, ".result-aviso")], [entradas, null]);
+  await elegir(p, "#f-cultivo", "Arroz");
+  const antes = await lugar();
+  await elegir(p, "#f-cultivo", "Maíz");
+  await quedaEn("Maíz", "se vuelve a lo que ya estaba");
+  assert.deepEqual([await p.evaluar(() => window.red.pedidas), await lugar()], [[], antes]);
+
+  /* Si lo nuevo falla y se vuelve al de antes, queda ese y no el que falló. */
+  await red({ falla: idDe("Arroz") });
+  await elegir(p, "#f-cultivo", "Arroz");
+  await pulsar(p, "form button[type=submit]");
+  assert.match(await texto(p, ".result-aviso"), /^No pudimos obtener el pronóstico/);
+  await elegir(p, "#f-cultivo", "Maíz");
+  await quedaEn("Maíz", "tras un fallo se vuelve al de antes");
+
+  /* Se pide otro desde la tarjeta y, antes de que llegue, se cambia el formulario: la tarjeta no se vacía y el foco no salta a ella. */
+  await red({ falla: null, enCamino: [] });
+  await elegir(p, "#otro-cultivo", "Arroz");
+  await elegir(p, "#f-cultivo", "Papaya");
+  assert.deepEqual([await texto(p, ".result-head h2"), (await texto(p, ".result-aviso")).slice(0, 21)], ["Maíz", "Cambiaste la consulta"]);
+  await pulsar(p, "form button[type=submit]");
+  await soltar();
+  await quedaEn("Papaya", "vale lo último que se pidió");
+  assert.equal(await p.evaluar(() => document.activeElement.type), "submit");
+
+  /* Con la lista de la tarjeta abierta se pulsa «atrás» y se elige otro antes de que llegue el anterior. */
+  await elegir(p, "#otro-cultivo", "Maíz");
+  await quedaEn("Maíz");
+  await red({ enCamino: [] });
+  await tocar(p, "#otro-cultivo");
+  await p.evaluar(() => history.back());
+  await conDireccion(p, direccion("Papaya"));
+  await tocar(p, "[role=option]", "Arroz");
+  await soltar();
+  await quedaEn("Arroz", "la lista que quedó abierta sigue sirviendo");
+  await p.cerrar();
 });
 
 test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omitir }, async () => {

@@ -75,8 +75,9 @@
 .selector.otro-cultivo { display: none; flex: none; margin-left: auto; }
 .selector.otro-cultivo .selector-boton { gap: var(--espacio-2); height: var(--toque); padding: 0; background: none; box-shadow: none; color: var(--aviso); font-weight: var(--peso-fuerte); }
 .selector.otro-cultivo .selector-boton:hover .selector-valor { text-decoration: underline; text-underline-offset: 4px; }
-/* De un pronóstico a otro la tarjeta no se mueve: el aviso va encima y solo sale si la respuesta tarda. */
+/* De un pronóstico a otro la tarjeta no se mueve: si la respuesta tarda, el aviso ocupa el lugar del encabezado de antes. */
 .result-aviso[data-encima] { position: absolute; z-index: var(--capa-sobre); inset: var(--espacio-4) var(--espacio-4) auto; animation: aguarda 0s var(--tiempo-3) backwards; }
+.result-aviso[data-encima] ~ .hoja .result-head { animation: cede 0s var(--tiempo-3) forwards; }
 .result-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-4) var(--espacio-6); padding-bottom: var(--espacio-5); }
 .result-main > div { flex: 1 1 230px; min-width: 0; }
 .result-main > .ci-block { flex: 2 1 300px; }

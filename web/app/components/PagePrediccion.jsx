@@ -368,9 +368,8 @@ export default function PagePrediccion() {
   }, [ajeno]);
   /* Un enlace que solo trae el municipio se completa con el cultivo y el año que propone el formulario: quien llega ve un pronóstico. */
   const aMedias = Boolean(pedido.municipio && listo && cultivo && !ajeno && !completa);
-  useEffect(() => {
-    if (aMedias) ponerDireccion({ municipio: muni.id, cultivo: cultivo.id, anio });
-  }, [aMedias]);
+  const consultar = () => ponerDireccion({ municipio: muni.id, cultivo: cultivo.id, anio });
+  useEffect(() => { if (aMedias) consultar(); }, [aMedias]);
 
   const pronostico = useConsulta(enviada && "/api/prediccion", enviada);
   const r = pronostico.datos?.sin_datos ? null : pronostico.datos;
@@ -379,7 +378,11 @@ export default function PagePrediccion() {
      página daría un salto. */
   const ultimo = useRef(null);
   const [cambiada, setCambiada] = useState(false);
-  useEffect(() => { if (r) ultimo.current = r; }, [r]);
+  useEffect(() => {
+    if (!r) return;
+    ultimo.current = r;
+    setCambiada(false);
+  }, [r]);
   useEffect(() => {
     const alVolver = () => setCambiada(false);
     window.addEventListener("popstate", alVolver);
@@ -387,9 +390,16 @@ export default function PagePrediccion() {
   }, []);
   const esperando = Boolean(enviada || comprobando || aMedias);
   const viejo = !pronostico.datos && (esperando || cambiada) ? ultimo.current : null, hoja = r ?? viejo;
-  /* Si se vuelve a elegir lo que ya estaba, no hay nada que consultar: se deshace el cambio. */
-  const deshecho = Boolean(cambiada && !completa && viejo && cultivo && claveDe(viejo) === claveDe({ municipio: muni, cultivo, anio }));
-  useEffect(() => { if (deshecho) window.history.back(); }, [deshecho]);
+  /* De dónde salió la consulta que está en camino: de la «lista» de otros cultivos de la tarjeta, de una «vuelta» a lo que ya estaba o,
+     si está vacío, del botón o de un enlace. */
+  const origen = useRef("");
+  /* Si en el formulario se vuelve a elegir lo que ya estaba, el pronóstico se muestra otra vez sin esperar al botón. */
+  const deVuelta = Boolean(cambiada && !completa && viejo && cultivo && claveDe(viejo) === claveDe({ municipio: muni, cultivo, anio }));
+  useEffect(() => {
+    if (!deVuelta) return;
+    origen.current = "vuelta";
+    consultar();
+  }, [deVuelta]);
   const caidas = [lista, modelo].filter((c) => c.error);
 
   const tourRefs = {
@@ -401,7 +411,8 @@ export default function PagePrediccion() {
      nueva ocupa la entrada del formulario sin consultar: «atrás» va de un pronóstico al anterior. */
   const elegir = (cambio) => {
     setAviso("");
-    if (r) setCambiada(true);
+    origen.current = "";
+    if (hoja) setCambiada(true);
     setBorrador({ ...eleccion, ...cambio });
     if (completa) ponerDireccion({}, "pushState");
     else ponerDireccion();
@@ -411,26 +422,26 @@ export default function PagePrediccion() {
     e.preventDefault();
     if (!cultivo || !anio) return;
     setAviso("");
-    ponerDireccion({ municipio: muni.id, cultivo: cultivo.id, anio });
+    origen.current = "";
+    consultar();
     pronostico.reintentar();     // aunque la consulta sea la misma, se pide de nuevo
   };
 
   const opciones = cultivos.map((c) => [c.id, c.nombre, { foto: cultivoVisual(c.nombre).mini }]);
 
-  /* En pantallas angostas el resultado queda debajo del formulario. De ahí se pasa a otro cultivo del mismo municipio sin volver a él, y como
-     la tarjeta que llega es nueva, se le devuelve el foco a su lista. */
-  const desdeElResultado = useRef(false);
+  /* En pantallas angostas el resultado queda debajo del formulario y, al llegar, se baja hasta él; en una «vuelta» no, porque la persona sigue
+     en el formulario. Desde la «lista» se pasa a otro cultivo sin volver al formulario: como la tarjeta que llega es nueva, se le devuelve
+     el foco a la suya. */
   useEffect(() => {
     if (!pronostico.datos && !pronostico.error) return;
-    if (window.innerWidth <= 900) tourRefs.result.current.scrollIntoView();
-    if (desdeElResultado.current) document.getElementById("otro-cultivo")?.focus({ preventScroll: true });
-    desdeElResultado.current = false;
+    if (window.innerWidth <= 900 && origen.current !== "vuelta") tourRefs.result.current.scrollIntoView();
+    if (origen.current === "lista") document.getElementById("otro-cultivo")?.focus({ preventScroll: true });
+    origen.current = "";
   }, [pronostico.datos, pronostico.error]);
   const verOtro = (id) => {
     setAviso("");
-    setCambiada(false);
-    desdeElResultado.current = true;
-    ponerDireccion({ municipio: r.municipio.id, cultivo: id, anio: r.anio }, "pushState");
+    origen.current = "lista";
+    ponerDireccion({ ...pedido, cultivo: id }, "pushState");     // lo de la dirección, que es lo que vale si se pulsó «atrás» con la lista abierta
   };
 
   return (

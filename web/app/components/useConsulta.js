@@ -31,7 +31,7 @@ export default function useConsulta(url, cuerpo, { recordar = false } = {}) {
   const clave = url ? JSON.stringify([intento, url, cuerpo]) : null;
 
   useEffect(() => {
-    if (!clave) return;
+    if (!clave || (resultado.clave === clave && resultado.datos)) return;     // lo que ya llegó no se pide otra vez
     const control = new AbortController();
     const terminar = (r) => {
       if (control.signal.aborted) return;
@@ -39,7 +39,10 @@ export default function useConsulta(url, cuerpo, { recordar = false } = {}) {
       setResultado({ clave, ...r });
     };
     pedir(url, { signal: control.signal, cuerpo }).then((datos) => terminar({ datos }), (err) => terminar({ error: err.message }));
-    return () => control.abort();
+    return () => {
+      control.abort();
+      setResultado((r) => (r.error ? {} : r));     // un error no se guarda: si se vuelve a pedir, se espera la respuesta nueva
+    };
   }, [clave]);
 
   const { datos, error } = clave && resultado.clave === clave ? resultado : {};
