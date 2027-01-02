@@ -2334,7 +2334,7 @@ test("la guía retiene el foco, se cierra con Escape y lo devuelve", { skip: omi
 });
 
 test("la guía no tapa el campo que explica, tampoco con el teléfono acostado", { skip: omitir }, async () => {
-  for (const [ancho, alto] of [[844, 390], [740, 290], [667, 325], [568, 320], [915, 412], [932, 430], [390, 664], [375, 553], [800, 500], [900, 800], [1366, 641]]) {
+  for (const [ancho, alto] of [[844, 390], [740, 290], [667, 325], [568, 320], [915, 412], [932, 430], [390, 450], [360, 512], [390, 664], [375, 553], [800, 500], [900, 800], [1366, 641]]) {
     const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho, alto, movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");
     for (let paso = 1; paso <= 4; paso++) {
@@ -2350,9 +2350,11 @@ test("la guía no tapa el campo que explica, tampoco con el teléfono acostado",
 });
 
 test("si se gira el teléfono con la guía abierta, se sigue viendo el campo que explica", { skip: omitir }, async () => {
-  for (const [antes, despues] of [[[844, 390], [390, 844]], [[390, 844], [844, 390]], [[768, 1024], [1024, 768]]]) {
-    const p = await abrir("datos", "/prediccion?municipio=73268&cultivo=1&anio=2026", { ancho: antes[0], alto: antes[1], movimientoReducido: true });
+  /* También si la ventana cambia mucho de alto: en el paso 4 y en el último, sin haber consultado. */
+  for (const [antes, despues, paso = 1] of [[[844, 390], [390, 844]], [[390, 844], [844, 390]], [[768, 1024], [1024, 768]], [[1280, 450], [1280, 800], 4], [[390, 844], [390, 420], 5]]) {
+    const p = await abrir("datos", `/prediccion${paso === 1 ? "?municipio=73268&cultivo=1&anio=2026" : ""}`, { ancho: antes[0], alto: antes[1], movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");
+    for (let i = 1; i < paso; i++) await pulsar(p, ".tour-next");
     await p.cdp("Emulation.setDeviceMetricsOverride", { width: despues[0], height: despues[1], deviceScaleFactor: 1, mobile: true });
     await p.reposo();
     const r = await p.evaluar(() => {
@@ -2374,7 +2376,7 @@ test("si se gira el teléfono con la guía abierta, se sigue viendo el campo que
 });
 
 test("el último paso de la guía muestra la cifra principal o, sin consulta, dónde saldrá", { skip: omitir }, async () => {
-  const CON = "?municipio=73268&cultivo=1&anio=2026", tamanos = [[1280, 720], [900, 800], [800, 500], [375, 812], [375, 553], [320, 568], [915, 412], [844, 390], [740, 290], [667, 375], [568, 320]];
+  const CON = "?municipio=73268&cultivo=1&anio=2026", tamanos = [[1280, 720], [900, 800], [800, 500], [375, 812], [375, 553], [360, 512], [320, 568], [915, 412], [844, 390], [740, 290], [667, 375], [568, 320]];
   for (const [ancho, alto, consulta] of [...tamanos.map((t) => [...t, CON]), [390, 844, ""], [740, 290, ""], [568, 320, ""]]) {
     const p = await abrir("datos", `/prediccion${consulta}`, { ancho, alto, movimientoReducido: true });
     await pulsar(p, ".btn-tour-start");

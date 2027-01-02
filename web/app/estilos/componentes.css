@@ -124,6 +124,7 @@
 /* La sombra de un borde dice que la tabla sigue hacia ese lado. Cuando ya no hay más la tapa el fondo, que se mueve con la tabla. */
 .datos-tabla .table-scroll { --sombra-lado: color-mix(in srgb, var(--campo) 24%, transparent), transparent; max-height: 320px; border-radius: var(--redondeo-2); background: linear-gradient(90deg, var(--hueco) 40%, transparent) left / 36px 100% no-repeat local, linear-gradient(-90deg, var(--hueco) 40%, transparent) right / 36px 100% no-repeat local, linear-gradient(90deg, var(--sombra-lado)) left / 12px 100% no-repeat, linear-gradient(-90deg, var(--sombra-lado)) right / 12px 100% no-repeat, var(--hueco); }
 .datos-tabla .data-table { min-width: 460px; }
+.datos-tabla .data-table :is(th, td):first-child { position: sticky; left: 0; background: var(--hueco); box-shadow: 1px 0 var(--linea); }      /* al correrla se sigue sabiendo de qué es cada fila */
 
 /* ── Pestañas (Radix Tabs) ── */
 .tabs { display: flex; gap: var(--espacio-1); width: fit-content; max-width: 100%; margin-bottom: var(--espacio-5); padding: var(--espacio-1); border-radius: var(--redondeo-total); background: var(--tema-suave, color-mix(in srgb, var(--rocio) 55%, var(--tarjeta))); }

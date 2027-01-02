@@ -7,7 +7,7 @@ const entre = (min, v, max) => Math.max(min, Math.min(v, max));
 /* Lo que cabe en la pantalla. En una ventana baja, como un teléfono acostado, el globo es una franja (estilos/paginas.css) y va más cerca.
    Si es baja o angosta, no cabe al lado de lo que explica: va debajo o encima. */
 function espacio() {
-  const { innerWidth: w, innerHeight: h } = window, baja = matchMedia("(max-height: 480px)").matches;
+  const { innerWidth: w, innerHeight: h } = window, baja = matchMedia("(max-height: 540px)").matches;
   return { w, h, apilado: baja || w <= 900, borde: baja ? 8 : 16, lejos: PAD + (baja ? 8 : 22) };
 }
 
@@ -44,11 +44,11 @@ export default function TourOverlay({ steps, refs, onClose }) {
   }, []);
 
   useEffect(() => {
-    let el, ancho;
+    let el, ancho, alto;
     const medir = () => setMedidas({ rect: el.getBoundingClientRect(), ancho: globo.current.offsetWidth, alto: globo.current.offsetHeight });
     const colocar = () => {
       const { w, h, apilado, borde, lejos } = espacio(), todo = refs[current.refKey].current;
-      ancho = w;
+      [ancho, alto] = [w, h];
       /* Si lo que se explica y el globo no caben uno debajo del otro, se resalta solo lo principal. */
       const caben = MENU + todo.offsetHeight + lejos + globo.current.offsetHeight + borde <= h;
       el = (apilado && !caben && todo.querySelector("[data-principal]")) || todo;
@@ -56,8 +56,9 @@ export default function TourOverlay({ steps, refs, onClose }) {
       el.scrollIntoView({ block: apilado || el.offsetHeight > h - MENU ? "start" : "center" });
       medir();
     };
-    /* Al girar el teléfono se coloca de nuevo. Si solo cambia el alto, es el navegador que esconde su barra: mover la página estorbaría. */
-    const alCambiar = () => (window.innerWidth === ancho ? medir() : colocar());
+    /* Al girar el teléfono o cambiar mucho el alto se coloca de nuevo. Un cambio pequeño es el navegador que esconde su barra: mover la
+       página estorbaría. */
+    const alCambiar = () => (window.innerWidth === ancho && Math.abs(window.innerHeight - alto) < 140 ? medir() : colocar());
     colocar();
     window.addEventListener("resize", alCambiar);
     window.addEventListener("scroll", medir, true);

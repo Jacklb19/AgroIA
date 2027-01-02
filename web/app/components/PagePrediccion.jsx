@@ -481,7 +481,7 @@ export default function PagePrediccion() {
                   <Selector id="f-depto" etiqueta="Departamento" guia={lista.error ? "No disponible" : lista.datos ? "Sin municipios" : "Cargando…"} valor={muni?.departamento} disabled={!muni}
                     opciones={deptos.map((d) => [d, d])} onCambio={(d) => elegir({ municipio: municipios.find((m) => m.departamento === d).id })} />
                 </div>
-                <div className="field">
+                <div className="field" data-principal>
                   <Selector id="f-muni" etiqueta="Municipio" guia="—" valor={muni?.id} disabled={!muni} onCambio={(id) => elegir({ municipio: id })}
                     opciones={municipios.filter((m) => m.departamento === muni?.departamento).map((m) => [m.id, m.nombre])} />
                 </div>
